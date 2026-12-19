@@ -1,0 +1,565 @@
+import * as T from 'three'
+import { grid, paint, section, spinnerSides, canopyFrames, workshop, type P } from './geometry'
+import { aviator } from './pilot'
+import { armouredShell, stormWing, stabiliser, nacelle, ilSpinner, intake, lowerBlue } from './vvs'
+
+const tau = Math.PI * 2
+const sides = [1, -1]
+const signed = (a: number, p: number) => Math.sign(a) * Math.abs(a) ** p
+
+// Stations in metres aft of the spinner. Top, bottom, half-width and
+// exponent describe a rounded rectangle at the armour and an oval aft.
+const body = [
+  [0.61, 0.349, -0.385, 0.37, 1],
+  [0.668, 0.371, -0.45, 0.391, 0.91],
+  [1.112, 0.417, -0.542, 0.462, 0.814],
+  [1.759, 0.487, -0.62, 0.478, 0.735],
+  [2.28, 0.537, -0.654, 0.498, 0.7],
+  [2.821, 0.637, -0.698, 0.554, 0.687],
+  [3.336, 0.778, -0.742, 0.574, 0.729],
+  [3.52, 0.796, -0.744, 0.571, 0.71],
+  [3.879, 0.492, -0.737, 0.555, 0.516],
+  [4.689, 0.479, -0.67, 0.544, 0.51],
+  [5.776, 0.48, -0.564, 0.517, 0.532],
+  [6.061, 0.668, -0.513, 0.506, 0.803],
+  [6.63, 0.661, -0.45, 0.489, 0.892],
+  [7.573, 0.653, -0.329, 0.46, 0.974],
+  [8.704, 0.646, -0.126, 0.419, 0.963],
+  [9.136, 0.632, 0.058, 0.343, 0.9],
+  [10.021, 0.603, 0.162, 0.213, 0.987],
+  [10.763, 0.468, 0.214, 0.127, 1],
+  [11.397, 0.374, 0.279, 0.062, 1],
+  [11.6, 0.318, 0.312, 0.004, 1],
+]
+const fin = [
+  [8.699, 0.581, 0.412, 0.101],
+  [9.027, 0.722, 0.402, 0.138],
+  [9.384, 1.304, 0.395, 0.151],
+  [9.922, 2.025, 0.363, 0.149],
+  [10.101, 2.13, 0.345, 0.148],
+  [10.348, 2.222, 0.303, 0.14],
+  [10.686, 2.122, 0.286, 0.117],
+  [10.931, 1.759, 0.279, 0.094],
+  [11.301, 0.677, 0.28, 0.053],
+  [11.574, 0.332, 0.31, 0.006],
+]
+const duct = [
+  [0.812, 0.503, 0.302, 0.228, 0.62],
+  [1.016, 0.548, 0.311, 0.284, 0.606],
+  [2.137, 0.681, 0.386, 0.362, 0.579],
+  [2.785, 0.764, 0.501, 0.406, 0.588],
+  [3.42, 0.797, 0.706, 0.33, 0.79],
+]
+const pod = [
+  [2.208, -0.343, -0.346, 0.002],
+  [2.229, -0.294, -0.419, 0.082],
+  [2.292, -0.229, -0.525, 0.149],
+  [2.427, -0.154, -0.616, 0.241],
+  [2.708, -0.146, -0.735, 0.306],
+  [3.301, -0.196, -0.775, 0.307],
+  [3.856, -0.236, -0.743, 0.297],
+  [4.523, -0.317, -0.593, 0.222],
+  [5.143, -0.338, -0.402, 0.052],
+  [5.221, -0.359, -0.369, 0.007],
+]
+// Straight outer panels with a lightly swept leading edge, not the later
+// swept-back planform. Each station gives the two edges, datum and depth.
+const wing = [
+  [0, 2.248, 6.439, -0.305, 0.642],
+  [0.454, 2.275, 6.277, -0.304, 0.631],
+  [0.567, 2.283, 6.079, -0.299, 0.621],
+  [0.883, 2.307, 5.935, -0.296, 0.594],
+  [1.705, 2.394, 5.735, -0.292, 0.547],
+  [2.092, 2.431, 5.627, -0.292, 0.525],
+  [2.206, 2.444, 5.601, -0.288, 0.51],
+  [3.842, 2.703, 5.333, -0.166, 0.404],
+  [5.924, 3.012, 4.987, -0.011, 0.252],
+  [6.557, 3.096, 4.79, 0.042, 0.198],
+  [6.953, 3.196, 4.564, 0.074, 0.144],
+  [7.204, 3.382, 4.256, 0.093, 0.092],
+  [7.3, 3.702, 3.775, 0.101, 0.006],
+]
+const tail = [
+  [0, 8.48, 11.413, 0.302, 0.219],
+  [0.412, 8.862, 11.29, 0.306, 0.202],
+  [2.129, 9.791, 10.96, 0.307, 0.137],
+  [2.362, 9.946, 10.824, 0.307, 0.102],
+  [2.485, 10.338, 10.465, 0.307, 0.006],
+]
+
+export function buildIl2() {
+  const plane = new T.Group()
+  plane.name = 'Ilyushin Il-2 · Kursk'
+  plane.position.x = -4.82
+  const { mesh, rod, tube, block, oval } = workshop(plane)
+  const green = paint('#545936', 0.49, 0.18),
+    charcoal = paint('#272a24', 0.52, 0.19),
+    grey = paint('#535851', 0.44, 0.32)
+  const steel = paint('#8a8b83', 0.36, 0.71),
+    dark = paint('#141715', 0.51, 0.34),
+    carbon = paint('#0c0e0d', 0.87, 0.02)
+  const oxide = paint('#5a4336', 0.55, 0.61),
+    blue = paint(lowerBlue, 0.48, 0.16),
+    rubber = paint('#23221e', 0.86, 0.02)
+  const white = paint('#e2e0cc', 0.69, 0.035),
+    red = paint('#ac2e1d'),
+    metal = paint('#454745', 0.33, 0.79)
+  const gearPaint = nacelle()
+  const topTail = stabiliser(true),
+    bottomTail = stabiliser(false)
+  function loft(rows: number[][], side: number, m: T.Material, name: string, steps: number) {
+    const start = rows[0][0],
+      len = rows.at(-1)![0] - start
+    const part = mesh(
+      grid(
+        steps,
+        40,
+        (u, v) => {
+          const x = start + len * u,
+            [hi, lo, w, k = 0.857] = section(rows, x),
+            a = Math.PI * v
+          const y = (hi + lo + (hi - lo) * signed(Math.cos(a), k)) * 0.5
+          const z = side * w * Math.sin(a) ** k
+          if (rows === duct) return [x, y, z, (x - 0.812) / 2.608, side > 0 ? v : 1 - v]
+          return rows === pod
+            ? [x, y, z, (x - 2.16) / 3.11, (0.155 - y) / 1.2]
+            : [x, y, z, x / 11.6, (2.4 - y) / 3.4]
+        },
+        side > 0,
+      ),
+      m,
+    )
+    part.name = name
+    return part
+  }
+  for (const s of sides) {
+    const m = armouredShell(s)
+    loft(body, s, m, 'Armour shell and rear fuselage', 254)
+    loft(fin, s, m, 'Fin and fabric rudder', 89)
+    for (const y of [0.758, 1.317, 1.963]) block([10.36, y, 0.132 * s], [0.064, 0.047, 0.021], metal, 0.006)
+    // Undercarriage retracted into the projecting centre-section fairings.
+    const z = 1.727 * s
+    for (const side of sides) {
+      loft(pod, side, gearPaint, 'Undercarriage fairing', 57).position.z = z
+      tube(
+        [
+          [2.442, -0.59, z + 0.12 * side],
+          [2.981, -0.733, z + 0.13 * side],
+          [3.707, -0.729, z + 0.127 * side],
+          [4.408, -0.615, z + 0.086 * side],
+        ],
+        0.009,
+        grey,
+      )
+    }
+    oval([3.664, -0.746, z], [0.394, 0.04, 0.143], carbon)
+    const tyreCentre: P = [3.668, -0.473, z]
+    mesh(new T.TorusGeometry(0.309, 0.098, 18, 54), rubber, tyreCentre).name = 'Retracted wheel'
+    for (let j = -1; j < 2; j++)
+      mesh(new T.TorusGeometry(0.401 - Math.abs(j) * 0.005, 0.006, 6, 54), carbon, [
+        tyreCentre[0],
+        tyreCentre[1],
+        z + j * 0.033,
+      ])
+    // Hinges along the split fairing doors and small inspection covers.
+    for (const x of [2.846, 3.216, 3.709, 4.13]) {
+      const [hi, lo, w] = section(pod, x)
+      block([x, (hi + lo) * 0.5 - 0.105, z + s * (w - 0.027)], [0.085, 0.024, 0.024], grey, 0.008)
+    }
+    rod([11.002, 0.232, 0.088 * s], [11.183, -0.058, 0.064 * s], 0.032, grey, 0.021)
+    rod([10.667, 0.196, 0.035 * s], [11.043, 0.161, 0.084 * s], 0.021, metal)
+    rod([10.834, 0.184, 0.073 * s], [11.155, -0.061, 0.069 * s], 0.017, steel)
+  }
+  mesh(new T.TorusGeometry(0.149, 0.061, 16, 40), rubber, [11.166, -0.062, 0])
+  rod([11.166, -0.062, -0.074], [11.166, -0.062, 0.074], 0.097, green, 0.097, 32)
+  rod([11.166, -0.062, -0.09], [11.166, -0.062, 0.09], 0.041, steel)
+
+  // The aileron sits behind a narrow, recessed hinge line. Sample both
+  // skins at matching span stations so ribs and camouflage line up.
+  function airfoil(rows: number[][], s: number, upper: number, skin: T.Material) {
+    const main = rows === wing,
+      span = rows.at(-1)![0]
+    const point = (u: number, z: number): P => {
+      const [le, te, y, h] = section(rows, z),
+        x = le + u * (te - le)
+      const thick =
+        5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4)
+      const camber = (main ? 0.036 : 0.008) * Math.sin(u * Math.PI)
+      const taper = 1 - T.MathUtils.smoothstep(z, span - 0.065, span)
+      const hinge = main ? te - 0.454 : 10.407
+      const groove = main && (z < 3.839 || z > 6.863) ? 0 : 0.009 * Math.exp(-(((x - hinge) / 0.019) ** 2))
+      // Turn the root up into the armoured hull instead of an abrupt seam.
+      const fillet =
+        main && upper > 0
+          ? 0.191 * (1 - T.MathUtils.smoothstep(z, 0.392, 0.88)) ** 2 * Math.sin(u * Math.PI) ** 0.65
+          : 0
+      return [
+        x,
+        y + fillet + (camber * h + (h * thick - groove) * upper) * taper - (main ? 0.047 * u : 0),
+        s * z,
+      ]
+    }
+    mesh(
+      grid(
+        main ? 68 : 40,
+        main ? 142 : 46,
+        (u, v) => {
+          const z = span * (1 - (1 - v) ** 1.285)
+          const [x, y, t] = point((1 - Math.cos(Math.PI * u)) * 0.5, z)
+          return [x, y, t, main ? (x - 2.02) / 4.4 : (x - 8.55) / 3, z / (main ? 7.3 : 2.55)]
+        },
+        s === upper,
+      ),
+      skin,
+    ).name = main ? 'Straight wing' : 'Tailplane and elevator'
+    const from = main ? 3.846 : 0.319,
+      to = main ? 6.86 : 2.44
+    const hingePoint = (z: number): P => {
+      const [le, te] = section(rows, z)
+      return point(((main ? te - 0.454 : 10.407) - le) / (te - le), z)
+    }
+    tube(
+      Array.from({ length: 36 }, (_, i) => hingePoint(from + ((to - from) * i) / 35)),
+      0.009,
+      dark,
+    )
+    for (const z of [from, to]) {
+      const [le, te] = section(rows, z)
+      const fraction = (hingePoint(z)[0] - le) / (te - le)
+      tube(
+        Array.from({ length: 10 }, (_, i) => point(fraction + ((1 - fraction) * i) / 9, z)),
+        0.005,
+        metal,
+      )
+    }
+  }
+  for (const s of sides) {
+    for (const face of sides) {
+      airfoil(wing, s, face, stormWing(s, face > 0))
+      airfoil(tail, s, face, face > 0 ? topTail : bottomTail)
+    }
+    // Cannon fairings, shallow gun ports, pitot and empty underwing rails.
+    const z = 2.756 * s
+    oval([2.684, -0.247, z], [0.336, 0.108, 0.096], green)
+    rod([1.793, -0.249, z], [2.475, -0.249, z], 0.024, metal, 0.044, 28)
+    rod([1.785, -0.249, z], [1.899, -0.249, z], 0.036, dark, 0.034, 24)
+    rod([1.781, -0.249, z], [1.786, -0.249, z], 0.022, carbon)
+    rod([2.429, -0.274, 2.304 * s], [2.61, -0.274, 2.304 * s], 0.034, metal)
+    rod([2.427, -0.274, 2.304 * s], [2.432, -0.274, 2.304 * s], 0.021, carbon)
+    for (const t of [3.414, 3.913]) {
+      const [le, , y, depth] = section(wing, t)
+      const by = y - depth * 0.51 - 0.089
+      for (const d of [0.382, 1.02]) rod([le + d, y - depth * 0.285, t * s], [le + d, by, t * s], 0.026, grey)
+      block([le + 0.719, by, t * s], [1.208, 0.037, 0.081], grey, 0.005)
+      block([le + 0.719, by - 0.033, t * s], [1.193, 0.041, 0.039], metal, 0.004)
+      block([le + 0.719, by - 0.054, t * s], [1.19, 0.012, 0.082], dark, 0.002)
+    }
+    for (const t of [4.04, 5.26, 6.631]) {
+      const [, te, y] = section(wing, t)
+      rod([te - 0.532, y - 0.112, t * s], [te - 0.311, y - 0.12, t * s], 0.015, grey)
+      rod([te - 0.332, y - 0.12, t * s], [te - 0.176, y - 0.066, t * s], 0.008, steel)
+    }
+    oval([3.661, 0.092, s * 7.24], [0.085, 0.046, 0.054], s > 0 ? red : paint('#226e53', 0.18, 0.2))
+  }
+  rod([1.913, -0.163, -3.804], [2.796, -0.163, -3.804], 0.012, steel, 0.018)
+  rod([2.26, -0.163, -3.804], [2.731, -0.163, -3.804], 0.025, grey)
+  // Recessed port landing light in the leading edge.
+  const reflector = paint('#cbd2c8', 0.146, 0.78)
+  const lampCover = new T.MeshPhysicalMaterial({
+    color: '#dae3e1',
+    transparent: true,
+    opacity: 0.23,
+    roughness: 0.09,
+    clearcoat: 1,
+    depthWrite: false,
+  })
+  oval([2.801, -0.153, 4.027], [0.115, 0.096, 0.142], dark)
+  rod([2.689, -0.153, 4.027], [2.763, -0.153, 4.027], 0.076, reflector, 0.054, 32)
+  oval([2.682, -0.153, 4.027], [0.011, 0.036, 0.036], white)
+  oval([2.758, -0.153, 4.027], [0.095, 0.099, 0.132], lampCover)
+
+  // Dorsal inlet feeds the recessed cooler. The rolled edge and dark
+  // recessed face remain visible between the spinner and engine covers.
+  const scoopPaint = intake()
+  for (const s of sides) loft(duct, s, scoopPaint, 'Dorsal air scoop', 63)
+  block([0.808, 0.419, 0], [0.016, 0.169, 0.421], dark, 0.034)
+  block([0.795, 0.434, 0], [0.017, 0.11, 0.375], carbon, 0.035)
+  for (let j = -8; j < 9; j++) rod([0.786, 0.392, j * 0.021], [0.786, 0.476, j * 0.021], 0.003, metal)
+  for (const s of sides) {
+    tube(
+      [
+        [0.793, 0.381, s * 0.216],
+        [0.822, 0.441, s * 0.234],
+        [0.872, 0.5, s * 0.172],
+        [0.901, 0.515, 0],
+      ],
+      0.013,
+      grey,
+    )
+    // Cowl latches and the six hollow, flared exhaust stubs of each bank.
+    const bank = oval([1.753, 0.176, s * 0.475], [0.612, 0.096, 0.043], carbon)
+    bank.rotation.y = -s * 0.037
+    for (let j = 0; j < 6; j++) {
+      const x = 1.257 + j * 0.169,
+        z = s * (0.47 + 0.006 * j)
+      const at: P = [x + 0.106, 0.18, z + 0.103 * s],
+        end: P = [x + 0.137, 0.179, z + 0.113 * s]
+      tube([[x, 0.178, z - 0.028 * s], [x + 0.013, 0.177, z + 0.047 * s], at], 0.067, oxide)
+      rod(at, end, 0.067, grey, 0.073, 26)
+      rod(end, [end[0] + 0.002, 0.179, end[2] + s * 0.001], 0.057, carbon, 0.06, 26)
+    }
+    tube(
+      [
+        [1.128, 0.281, s * 0.42],
+        [1.622, 0.288, s * 0.459],
+        [2.244, 0.284, s * 0.485],
+      ],
+      0.015,
+      steel,
+    )
+    for (let j = 0; j < 5; j++)
+      block([1.249 + 0.237 * j, -0.076, s * (0.461 + 0.008 * j)], [0.069, 0.037, 0.019], metal, 0.005)
+    for (let j = 0; j < 3; j++)
+      block([2.53 + j * 0.056, 0.158, 0.53 * s], [0.029, 0.141, 0.032], dark).rotation.z = 0.21
+  }
+  // Starboard screened intake and ventral cooler with individual louvers.
+  oval([2.011, -0.302, -0.537], [0.395, 0.152, 0.147], charcoal)
+  block([1.897, -0.305, -0.652], [0.388, 0.17, 0.041], dark)
+  for (let j = 0; j < 8; j++) block([1.746 + j * 0.043, -0.313, -0.679], [0.01, 0.153, 0.008], steel)
+  for (let j = 0; j < 4; j++) block([1.905, -0.377 + j * 0.041, -0.681], [0.361, 0.01, 0.01], grey)
+  block([3.376, -0.782, 0], [0.792, 0.223, 0.702], blue, 0.046)
+  block([2.986, -0.793, 0], [0.046, 0.137, 0.61], carbon)
+  for (let j = -13; j <= 13; j++) block([2.957, -0.801, j * 0.021], [0.019, 0.133, 0.008], metal, 0.002)
+  block([3.823, -0.859, 0], [0.38, 0.025, 0.646], blue).rotation.z = 0.138
+  for (const x of [2.786, 3.111, 3.228]) {
+    const arc: P[] = []
+    for (let j = -12; j <= 12; j++) {
+      const z = j * 0.03,
+        k = x - 0.281 * (z / 0.36) ** 2
+      const [hi, lo, w, t] = section(duct, k)
+      arc.push([
+        k,
+        (hi + lo + (hi - lo) * Math.max(0, 1 - Math.abs(z / w) ** (2 / t)) ** (t * 0.5)) / 2 + 0.004,
+        z,
+      ])
+    }
+    tube(arc, 0.0053, white)
+  }
+  rod([2.682, 0.736, 0], [2.682, 0.913, 0], 0.011, dark, 0.007)
+  oval([2.682, 0.911, 0], [0.014, 0.012, 0.011], steel)
+  // Two open wells in the cockpit deck. The gunner sits behind the
+  // pilot's armoured partition, with the rear of the hood cut short.
+  block([4.776, 0.49, 0], [2.043, 0.044, 0.83], carbon)
+  for (const x of [4.272, 5.368]) {
+    const rear = x > 5
+    const crew = aviator(plane, true)
+    crew.position.set(x, rear ? 0.431 : 0.475, 0)
+    if (rear) {
+      crew.rotation.y = Math.PI
+      crew.name = 'Rear gunner'
+    }
+    const back = x + (rear ? -0.178 : 0.181)
+    block([back, 0.674, 0], [0.053, 0.429, 0.452], green)
+    block([back, 0.918, 0], [0.071, 0.198, 0.252], rubber, 0.035)
+    for (const s of sides) {
+      rod([back, 0.604, s * 0.271], [back, 0.949, 0.102 * s], 0.021, metal)
+      block([x, 0.531, s * 0.324], [0.682, 0.098, 0.095], grey)
+      for (let i = 0; i < 4; i++)
+        rod(
+          [x - 0.21 + i * 0.08, 0.564, s * 0.32],
+          [x - 0.23 + i * 0.08, 0.605, s * 0.32],
+          0.013,
+          i === 2 ? red : dark,
+        )
+    }
+  }
+  rod([4.027, 0.511, -0.036], [4.074, 0.714, -0.036], 0.018, grey)
+  rod([4.057, 0.608, -0.036], [4.074, 0.723, -0.036], 0.024, dark)
+  rod([4.078, 0.721, -0.036], [4.079, 0.727, -0.036], 0.009, red)
+  rod([4.087, 0.562, 0.291], [4.067, 0.681, 0.212], 0.012, metal)
+  rod([4.067, 0.681, 0.18], [4.067, 0.681, 0.259], 0.019, dark)
+  block([3.893, 0.668, 0], [0.091, 0.311, 0.622], dark)
+  for (let row = 0; row < 2; row++)
+    for (let i = -2; i <= 2; i++) {
+      const y = 0.635 + row * 0.112,
+        z = i * 0.111
+      rod([3.928, y, z], [3.954, y, z], 0.05, steel, 0.045, 24)
+      rod([3.954, y, z], [3.956, y, z], 0.039, carbon, 0.039, 24)
+      rod([3.957, y, z], [3.957, y + 0.024, z + 0.009 * i], 0.0024, white)
+    }
+  block([3.864, 0.824, 0], [0.146, 0.074, 0.122], dark)
+  block(
+    [3.9, 0.886, 0],
+    [0.007, 0.091, 0.116],
+    new T.MeshPhysicalMaterial({ color: '#adbdae', transparent: true, opacity: 0.32 }),
+    0.003,
+  ).rotation.z = 0.235
+  block([4.668, 0.727, 0], [0.074, 0.44, 0.735], green)
+  block([4.669, 0.983, 0], [0.068, 0.235, 0.518], grey)
+  block([4.867, 0.65, 0], [0.328, 0.304, 0.484], charcoal)
+  for (let i = -2; i <= 2; i++) rod([4.995, 0.714, i * 0.086], [5.052, 0.714, i * 0.086], 0.026, metal)
+  for (const s of sides) {
+    tube(
+      [
+        [4.541, 0.528, s * 0.352],
+        [4.897, 0.918, s * 0.119],
+        [5.13, 0.53, s * 0.349],
+      ],
+      0.014,
+      grey,
+    )
+    tube(
+      [
+        [4.649, 0.723, s * 0.202],
+        [4.83, 0.832, s * 0.21],
+        [5.095, 0.622, s * 0.291],
+      ],
+      0.009,
+      dark,
+    )
+  }
+  const hood = [
+    [3.493, 0.592, 0.789, 0.39],
+    [3.83, 0.533, 1.135, 0.478],
+    [3.969, 0.524, 1.156, 0.485],
+    [4.612, 0.514, 1.152, 0.485],
+    [4.72, 0.503, 1.115, 0.463],
+    [5.168, 0.505, 1.107, 0.457],
+    [5.723, 0.507, 1.099, 0.437],
+  ]
+  function pane(x: number, v: number): P {
+    const [base, top, w] = section(hood, x),
+      t = Math.min(v, 1 - v)
+    const [h, width] = section(
+      [
+        [0, 0, 1],
+        [0.24, 0.767, 0.944],
+        [0.31, 0.966, 0.81],
+        [0.362, 1, 0.551],
+        [0.5, 1.012, 0],
+      ],
+      t,
+    )
+    return [x, base + (top - base) * h, w * width * (v > 0.5 ? -1 : 1)]
+  }
+  const glass = new T.MeshPhysicalMaterial({
+    color: '#8dadae',
+    transparent: true,
+    opacity: 0.225,
+    roughness: 0.083,
+    metalness: 0.27,
+    clearcoat: 1,
+    depthWrite: false,
+  })
+  mesh(
+    grid(92, 64, (u, v) => [...pane(3.493 + 2.23 * u, v), u, v]),
+    glass,
+  ).name = 'Perspex hood'
+  mesh(
+    grid(18, 64, (u, v) => {
+      const [x, y, z] = pane(4.264 + 0.35 * u, v)
+      return [x, 0.51 + (y - 0.51) * 1.012, z * 1.014, u, v]
+    }),
+    green,
+  ).name = 'Armoured canopy'
+  const bars = canopyFrames(plane, green, dark, steel)
+  for (const x of [3.51, 3.825, 3.949, 4.264, 4.609, 4.714, 5.161, 5.229, 5.715]) {
+    bars(
+      Array.from({ length: 33 }, (_, i) => pane(x, i / 32)),
+      x === 3.825 || x === 4.609 || x === 5.161 ? 0.024 : 0.016,
+    )
+  }
+  for (const s of sides) {
+    for (const v of [0.012, 0.239, 0.358]) {
+      const start = v === 0.239 ? 3.815 : 3.532
+      bars(
+        Array.from({ length: 34 }, (_, i) => pane(start + ((5.723 - start) * i) / 33, s > 0 ? v : 1 - v)),
+        v === 0.012 ? 0.024 : 0.013,
+      )
+    }
+    block([4.166, 0.52, 0.479 * s], [0.851, 0.035, 0.038], green, 0.007)
+    rod([3.835, 0.54, 0.483 * s], [4.503, 0.539, 0.483 * s], 0.009, steel)
+    block([4.036, 0.594, 0.491 * s], [0.117, 0.027, 0.02], steel, 0.009)
+    block([4.329, 0.881, 0.464 * s], [0.109, 0.021, 0.029], dark)
+    for (const x of [4.304, 4.569])
+      for (let i = 0; i < 5; i++) {
+        const [a, y, z] = pane(x, 0.043 + i * 0.04)
+        oval([a, y, z * 1.018 * s], [0.005, 0.005, 0.005], steel)
+      }
+  }
+  // Rear flexible mount, sight, and ammunition box.
+  rod([5.569, 0.631, -0.213], [5.752, 0.704, -0.046], 0.013, dark)
+  rod([5.569, 0.631, -0.256], [5.569, 0.631, -0.185], 0.018, metal)
+  rod([5.564, 0.618, 0.031], [5.688, 0.726, 0.039], 0.017, metal)
+  rod([5.712, 0.619, 0.319], [5.712, 0.619, -0.319], 0.023, metal)
+  block([5.871, 0.719, 0], [0.449, 0.102, 0.107], metal)
+  block([5.822, 0.695, 0.126], [0.216, 0.143, 0.122], green)
+  rod([5.981, 0.739, 0], [6.633, 0.753, 0], 0.028, dark, 0.018, 24)
+  rod([6.536, 0.751, 0], [6.631, 0.753, 0], 0.022, metal, 0.03)
+  rod([6.63, 0.753, 0], [6.633, 0.753, 0], 0.019, carbon)
+  for (const s of sides) rod([5.744, 0.711, 0.044 * s], [5.598, 0.566, 0.142 * s], 0.019, dark)
+  rod([5.838, 0.76, -0.044], [5.844, 0.861, -0.093], 0.006, metal)
+  mesh(new T.TorusGeometry(0.051, 0.003, 6, 36), metal, [5.844, 0.87, -0.093]).rotation.y = Math.PI / 2
+  rod([5.159, 1.065, 0], [5.142, 1.554, 0], 0.035, green, 0.012)
+  rod([5.142, 1.553, 0], [10.363, 2.185, 0], 0.0035, metal, 0.0035, 6)
+  rod([7.184, 1.801, 0], [7.255, 0.638, 0], 0.0028, dark, 0.0028, 6)
+  for (const x of [5.326, 10.072]) oval([x, 1.553 + 0.121 * (x - 5.142), 0], [0.043, 0.009, 0.009], white)
+
+  const spinner = [
+    [0, 0.002],
+    [0.066, 0.062],
+    [0.302, 0.237],
+    [0.487, 0.327],
+    [0.61, 0.353],
+  ]
+  mesh(
+    grid(55, spinnerSides, (u, v) => {
+      const x = 0.61 * u,
+        r = section(spinner, x)[0]
+      return [x, r * Math.sin(tau * v), r * Math.cos(tau * v), u, v]
+    }),
+    ilSpinner(),
+  ).name = 'Spinner'
+  rod([0.602, 0, 0], [0.636, 0, 0], 0.353, dark, 0.356, 84)
+  const prop = new T.Group()
+  prop.name = 'Propeller'
+  plane.add(prop)
+  const blade = [
+    [0.293, 0.068, 0.054],
+    [0.54, 0.09, 0.049],
+    [0.87, 0.128, 0.03],
+    [1.381, 0.115, 0.019],
+    [1.69, 0.085, 0.011],
+    [1.781, 0.052, 0.007],
+    [1.8, 0.002, 0.001],
+  ]
+  const w = workshop(prop)
+  for (let i = 0; i < 3; i++) {
+    const a = (tau * i) / 3 + 0.485,
+      sn = Math.sin(a),
+      cs = Math.cos(a)
+    const local = (r: number, z = 0): P => [0.463, r * cs - z * sn, r * sn + z * cs]
+    w.rod(local(0.257), local(0.398), 0.09, metal, 0.081, 28)
+    w.mesh(
+      grid(
+        47,
+        24,
+        (u, v) => {
+          const r = 0.293 + 1.507 * u,
+            [b, h] = section(blade, r)
+          const q = b * Math.cos(tau * v),
+            n = h * Math.sin(tau * v),
+            angle = 0.772 - 0.315 * r
+          const [x, y, z] = local(
+            r,
+            0.017 * Math.sin(u * Math.PI) + q * Math.cos(angle) - n * Math.sin(angle),
+          )
+          return [x + q * Math.sin(angle) + n * Math.cos(angle), y, z, u, v]
+        },
+        true,
+      ),
+      dark,
+    ).name = 'Propeller blade'
+  }
+  return plane
+}

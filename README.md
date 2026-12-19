@@ -1,0 +1,123 @@
+# Airframe — Kursk, Stalingrad & the English Channel · Edition 5.3
+
+**[Open Airframe](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all three aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
+
+## Choose an aircraft
+
+The aircraft selector opens on **Ilyushin Il-2 Sturmovik** over Kursk. Choose a scene from the menu, or append its identifier to the viewer address.
+
+| Aircraft | Scene | Identifier |
+| --- | --- | --- |
+| Ilyushin Il-2 Sturmovik | Tank battle near Kursk, July 1943 | [`#il2`](https://vip32.github.io/3diorama/#il2) |
+| Junkers Ju 87 D-3 Stuka | Stalingrad, winter 1942–43 | [`#stuka`](https://vip32.github.io/3diorama/#stuka) |
+| Supermarine Spitfire Mk IX | English Channel, 1943 | [`#spitfire`](https://vip32.github.io/3diorama/#spitfire) |
+
+Press **Tab** to hide the whole HUD. Press **Tab** again or **Esc** to restore it. This works from either mode, even with photo guides or aircraft information open. In photo mode the image expands within the selected crop. **Shift+Tab** still moves keyboard focus backwards.
+
+Use **Historical** in the top bar or tap the filmstrip icon on smaller screens. **Off** keeps the original colours and is the default. **B&W** gives a warm monochrome print. **Colour** gives a vintage colour print with cooler shadows and warm highlights. Both historical looks have more visible grain than in 5.1.
+
+Press **F** for B&W or **C** for historical colour. Press the same key again to return to Off. Both shortcuts work with the HUD hidden. The look stays set across aircraft and camera changes and applies to saved photos. Monochrome filenames include `Historical` and historical colour filenames include `Historical-Colour`.
+
+The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of the Il-2 or Stuka. On the Stuka, the released bomb moves with the aircraft. There is no timeline or flight simulation.
+
+## Explore the scene
+
+Drag to orbit, scroll to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. The crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
+
+All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in Environment restores its defaults.
+
+**Propeller blur** starts on. The shutter selector changes the arc of the three Il-2 or Stuka blades or the four yellow-tipped Spitfire blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
+
+## Take a photograph
+
+Press **P** or select **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
+
+For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the pilot’s canopy. A gold circle marks the focus point briefly. The focus stays on that part of the aircraft as you orbit and bank. **Reset focus** returns to the orbit centre. A higher f-number brings more of the airframe into focus. Exposure is controlled independently in EV. For a low sun over the clouds, try Fair around 19:35 with Sun rotation at 0° and orbit a little toward the port side.
+
+**Environment** lets you change the conditions while looking through the same frame. Select **Camera** to return. **Save photo** downloads a PNG with no interface or grid. The HD, QHD and 4K settings use 1920, 2560 and 3840 pixels on the long edge. Press **Esc** to back out.
+
+- [Kursk in July](photos/Il-2.png) was captured at 3840 × 2160.
+- Compare the Il-2 in [historical colour](photos/Il-2-Historical-Colour.png) and [B&W](photos/Il-2-Historical.png) at 3840 × 2160.
+- [Winter Stalingrad](photos/Ju-87-D-3.png) was captured at 3840 × 2160.
+- Compare the Stuka in [historical colour](photos/Ju-87-D-3-Historical-Colour.png) and [B&W](photos/Ju-87-D-3-Historical.png) at 3840 × 2160.
+- [Stuka cockpit](photos/Ju-87-Cockpit.png) was captured at 2560 × 1440.
+- [Evening over the Channel](photos/Spitfire-Mk-IX.png) was captured at 3840 × 2160.
+- Compare the Spitfire in [historical colour](photos/Spitfire-Mk-IX-Historical-Colour.png) and [B&W](photos/Spitfire-Mk-IX-Historical.png) at 3840 × 2160.
+- [Storm front](photos/Storm.png) was captured at 1536 × 1920.
+- [Under the wing](photos/Underside.png) was captured at 2560 × 1440.
+- [Chase view](photos/Chase.png) was captured at 2560 × 1440.
+- [Cockpit detail](photos/Cockpit.png) was captured at 2560 × 1707.
+
+## Regenerate
+
+Use a recent Node.js release (tested with Node 26). From this directory run the following.
+
+```sh
+npm ci
+npm run dev
+```
+
+- `npm run build` type-checks the code and bundles the viewer into one HTML file.
+- `npm run clouds` regenerates the seamless 128³ density texture in `assets/billows.bin` from four scales of cellular noise.
+- `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb) and [the Spitfire](models/Spitfire-Mk-IX.glb). Use `npm run model -- il2`, `npm run model -- stuka` or `npm run model -- spitfire` to rebuild one. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
+- `npm run check` runs the model generator and then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included. `npm run preview` serves the production build.
+
+The browser and exporter share the same TypeScript geometry and procedural paint generators. Each GLB is in metres with Y up, the nose along negative X and the port wing along positive Z. Each contains the unbanked aircraft, crew and solid propeller. The Stuka also contains a separate group named `Released bomb` that can be hidden or removed in a model editor. Embedded colour, metalness, roughness and normal maps describe the paint, fasteners, wear and exposed metal. The viewer derives bump shading from the original height channel and adds environment lighting, canopy reflections, cast shadows and the shutter effect. Use the HTML viewer for weather, atmosphere, camera optics and photo exports.
+
+Rendering is on demand. The browser uses fewer pixels and fewer cloud samples while the camera or controls are moving, then resolves the still at higher quality. PNG captures use a separate quality setting for the cloud pass. A hardware-accelerated browser gives the smoothest controls. A 4K print can take tens of seconds on software WebGL. Use HD on memory-limited devices.
+
+## Publishing
+
+Each push to `main` starts the [GitHub Pages workflow](https://github.com/vip32/3diorama/actions/workflows/pages.yml). It installs the locked dependencies on Node.js 26, type-checks the project, builds the standalone viewer and publishes `dist/`. The last successful deployment stays live if the build fails. To republish the same commit, select **Run workflow** on `main` in GitHub Actions.
+
+For aircraft geometry changes, run `npm run model -- <id>` locally and commit the regenerated occlusion data and GLB with the source changes. The workflow uses the checked-in assets. The photos and downloadable models remain in the repository.
+
+## Adding another aircraft
+
+1. Create a model factory in `src/`. Use metres and the same axis conventions. The existing optics expect a mesh named `Perspex hood`, a mesh named `Spinner` with `spinnerSides` segments, and a group named `Propeller` for the solid blades.
+2. Add a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, propeller, cockpit, terrain, lighting defaults and six camera presets. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
+3. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
+
+## Light and optics
+
+A WebGL 2 pass integrates light along curved-Earth atmospheric paths using separate Rayleigh and Mie phase functions and a simplified ozone absorption layer. The resulting sky radiance is indexed by elevation and solar azimuth. The sun direction is shared by the sky, direct light, cloud shadows and Perspex highlights. The model uses single scattering, an approximate cloud bounce and an artistic sun path. It does not simulate a date-specific sky. See [Bruneton’s implementation notes on atmospheric scattering](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/functions.glsl) for the underlying physics.
+
+The viewer renders a full spherical light map around the aircraft from the same sky shader and cloud density field as the visible background. Three.js prefilters this map for different surface roughnesses. The direct sun is omitted from the light map to avoid counting its energy twice. A second, local cube map captures the aircraft exterior for reflections in the curved hood. These maps are cached across camera moves. The local map uses a single viewpoint near the pilot, so reflections are approximate at the ends of the canopy.
+
+The scene is rendered in linear colour with a floating-point target where available. A depth pass drives a thin-lens approximation, followed by highlight bloom, ACES tone mapping, lens falloff and fine grain. This screen-space depth of field can soften silhouettes at very wide apertures. The sky and model render are reused for refocusing and exposure adjustments. The photo grid, focus marker and controls are excluded from the PNG.
+
+The historical B&W filter converts the light to monochrome before tone mapping, then applies a print contrast curve and warm highlights. Historical colour uses overlapping dye responses, different contrast curves for each channel and a little warm glow around bright areas. Both add gentle edge falloff and stationary grain weighted toward midtones. The looks are artistic interpretations of period prints.
+
+## Reconstruction notes
+
+### Ilyushin Il-2 Sturmovik
+
+This early two-seat aircraft has a straight wing, green and black camouflage, pale blue undersides, a short rear canopy and a white lightning arrow. The [photographs and colour profiles collected by Massimo Tessitori](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm) and his [three-view drawing](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-fl-al-3view-whitearrow.jpg) guided the silhouette, markings and paint layout. The [Smithsonian collection](https://airandspace.si.edu/collection-objects/ilyushin-il-2-shturmovik/nasm_A19950142000) gives a span of 14.6 m and a length of 11.6 m. See the [1943 variant notes](https://il2sturmovik.com/museum/sturmoviks/il-2-mod1943/) for the engine and crew configuration. The cockpit, crew, armament details and wear are interpretive.
+
+The landscape evokes the [fighting near Prokhorovka](https://www.ospreypublishing.com/us/osprey-blog/2014/sunday-photo-battle-of-prokhorovka/) in July 1943. The aircraft, unit and tank positions do not represent a documented encounter. The renderer projects two oblique views of the fighting and blends into a third view looking straight down. The tanks, smoke and fields are part of the imagery and may repeat or blend together during an orbit. Only the aircraft and its fittings are included in the exported GLB.
+
+### Junkers Ju 87 D-3
+
+The model is an interpretation of a short-wing Stuka with fixed faired wheels, a three-bladed propeller, slotted trailing surfaces, a glazed tandem cockpit and a heavily worn winter finish. The 11.00 m length and 13.80 m span follow the [Italian Air Force museum specifications](https://www.aeronautica.difesa.it/en/2023/10/05/junkers_ju_87/). The [D-series three-view drawing](https://www.passionair1940.fr/Forces%20en%20presences/Forces%20Axes/Allemagne/JU87/Photos/ju87d2_3v.jpg) and [D-3 type notes](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) informed the contours and equipment.
+
+[Winter photographs](https://www.gruppofalchi.com/files/1977-AircamAirwar_004_Luftwaffe_GroundAttack_1939-45.pdf#page=34) and [a Bundesarchiv photograph](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-393-1402-06A,_Russland,_Junkers_Ju_87.jpg) informed the livery. The markings, crew, damage, release pose and city are illustrative. No particular sortie or individual is identified. The winter city uses an oblique [Volga panorama](assets/stalingrad.png) and a [downward aerial](assets/volga.png). Both are generated backgrounds, with a transition at steep viewing angles. The buildings have no individual geometry. Patterns can recur in an orbit.
+
+### Supermarine Spitfire Mk IX
+
+The visual reference is Spitfire MH434 in No. 222 Squadron ZD-B markings. This is an interpretation of the restored aircraft, with an imagined pilot and a modelled cockpit. The nominal span is 11.23 m and length is 9.47 m. Cross sections, internal cockpit details, camouflage, rivets, wear, fillets and small fittings are approximations. The model was generated from code, without an imported aircraft mesh.
+
+- [The Old Flying Machine Company](https://ofmc.co.uk/supermarine-spitfire-ixb-mh434/history/) documents the individual aircraft.
+- [Italian Air Force specifications](https://www.aeronautica.difesa.it/en/2023/05/26/spitfire-v-ix/) give the nominal dimensions.
+- [Eduard's Mk IX guide, page 24](https://www.eduard.com/out/media/R0013-CZ.pdf#page=24) provided the visual reference for the outlines and panel layout.
+- [Reference photograph of MH434](https://commons.wikimedia.org/wiki/File%3ASupermarine_Spitfire_IXc_%E2%80%98MH434_-_ZD-B%E2%80%99_%28G-ASJV%29_%2836224463622%29.jpg) shows the squadron markings.
+- [Airfix’s MH434 feature](https://uk.airfix.com/community/blog-and-news/news/airfix-advent-special-worlds-most-famous-spitfire) describes the Mylcraine inscription.
+
+In V4, wing stations, fairings, aileron boundaries and the relationship between the radiator intakes and wheel bays were revised using the plan and underside views in the Eduard drawing. The tyres sit in circular openings with curved covers, and the radiator grilles sit behind the inlet lips. The [Noarderljocht flight photographs](https://www.noarderljocht.com/mh434.html) and [banked view of MH434](https://www.noarderljocht.com/duxfords-spitfires.html) informed the placement of the markings and the finish of the restored paint. The photos were used for visual comparison only.
+
+The cockpit and flying gear draw on the [Mk IX cockpit at Prague Kbely](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), the [Australian War Memorial’s wired helmet and goggles](https://www.awm.gov.au/collection/C1009822) and the [Smithsonian’s equipment description](https://www.si.edu/object/nasm_A19751485000). The pilot, instrument readings and costume are illustrative. No individual pilot is depicted.
+
+### Weather and artwork
+
+The closest clouds in Fair, Overcast and Storm have volume. A shader samples a 3D density field along each viewing ray and toward the sun. Cloud level raises the layer relative to the aircraft. Clear skips this pass. The open sky combines computed light and high cirrus with generated panoramas for the distant cloud banks, weather and English Channel landscape. They can repeat on a full orbit. Lighting, visibility, time of day and the scale of the clouds are artistic approximations.
+
+The built-in image generator produced [channel.png](assets/channel.png), [weather.png](assets/weather.png), [nadir.png](assets/nadir.png), both winter backgrounds and the three Kursk views ([wide](assets/salient.png), [close](assets/kursk.png) and [overhead](assets/steppe.png)). See [the complete prompts](assets/art-direction.md). Library, icon and font notices are included in the standalone HTML.

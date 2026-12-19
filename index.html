@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Airframe — Aircraft dioramas</title>
+    <meta name="theme-color" content="#111a24" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231c3d6c'/%3E%3Ccircle cx='16' cy='16' r='10' fill='white'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23bc4032'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main>
+      <div id="view">
+        <canvas
+          tabindex="0"
+          aria-label="Interactive aircraft diorama. Drag to orbit, scroll to zoom, right drag to pan."
+        ></canvas>
+        <div id="grid" hidden></div>
+        <div id="marker" hidden></div>
+      </div>
+      <div id="shade"></div>
+      <div id="loading" role="status">Preparing diorama…</div>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 64 32" width="56" fill="currentColor" aria-hidden="true">
+            <path
+              d="M0 5h20l3 5H5zm6.8 7.3H22l.8 4.7H12zm7.6 7.1H23l3.6 5H20zM64 5H44l-3 5h18zm-6.8 7.3H42l-.8 4.7H52zm-7.6 7.1H41l-3.6 5H44z"
+            />
+            <circle cx="32" cy="15.3" r="9.4" fill="none" stroke="currentColor" stroke-width="2.8" />
+            <circle cx="32" cy="15.3" r="4.3" />
+          </svg>
+          <span>AIRFRAME</span>
+        </div>
+        <button id="leave" class="pill glass"><i data-lucide="arrow-left"></i>Back to diorama</button>
+        <div id="historical" class="pill glass" role="group" aria-label="Historical film" data-style="off">
+          <i data-lucide="film"></i><span>Historical</span>
+          <button value="off" aria-pressed="true" title="Original colours">Off</button>
+          <button
+            value="mono"
+            aria-pressed="false"
+            aria-keyshortcuts="F"
+            title="Historical black-and-white film (F)"
+          >
+            B&amp;W
+          </button>
+          <button
+            value="colour"
+            aria-pressed="false"
+            aria-keyshortcuts="C"
+            title="Historical colour film (C)"
+          >
+            Colour
+          </button>
+          <select id="filmStyle" aria-label="Historical film">
+            <option value="off">Off · Original colours</option>
+            <option value="mono">Historical B&amp;W</option>
+            <option value="colour">Historical colour</option>
+          </select>
+        </div>
+        <div class="actions">
+          <label class="picker glass pill" title="Select aircraft">
+            <i data-lucide="plane"></i><span id="current"></span><i data-lucide="chevron-down"></i>
+            <select id="aircraft" aria-label="Select aircraft and setting" disabled></select>
+          </label>
+          <button id="adjust" class="pill glass"><i data-lucide="sliders-horizontal"></i>Environment</button>
+          <button id="backCamera" class="pill glass"><i data-lucide="camera"></i>Camera</button>
+          <button id="full" class="icon glass" aria-label="Enter fullscreen" title="Enter fullscreen">
+            <i data-lucide="maximize"></i>
+          </button>
+          <button id="enter" class="pill white"><i data-lucide="camera"></i>Photo mode</button>
+        </div>
+      </header>
+      <section id="identity">
+        <div class="eyebrow" id="maker"></div>
+        <h1 id="name"></h1>
+        <div class="meta">
+          <span class="badge"></span><span id="service"></span><span class="dot"></span
+          ><span id="setting"></span><span class="dot"></span><span id="era"></span>
+          <button id="info" class="icon" aria-label="Aircraft information" title="Aircraft information">
+            <i data-lucide="info"></i>
+          </button>
+        </div>
+      </section>
+      <aside id="environment" class="panel glass" aria-label="Environment">
+        <div class="panel-head">
+          <i data-lucide="sliders-horizontal"></i>
+          <h2>Environment</h2>
+          <button class="icon" id="resetEnv" title="Reset environment" aria-label="Reset environment">
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+          <button class="icon" id="collapse" title="Hide environment" aria-label="Hide environment">
+            <i data-lucide="chevron-right"></i>
+          </button>
+        </div>
+        <div class="weather">
+          <h3>Weather</h3>
+          <div class="options" role="group" aria-label="Weather">
+            <button><i data-lucide="sun"></i>Clear</button>
+            <button><i data-lucide="cloud-sun"></i>Fair</button>
+            <button><i data-lucide="cloud"></i>Overcast</button>
+            <button><i data-lucide="cloud-lightning"></i>Storm</button>
+          </div>
+        </div>
+        <div class="sliders" id="settings"></div>
+        <div class="row shutter">
+          <label for="blur"><i data-lucide="fan"></i>Propeller blur</label>
+          <input id="blur" type="checkbox" role="switch" checked />
+        </div>
+        <div class="row speed">
+          <label for="shutter"><i data-lucide="aperture"></i>Shutter</label>
+          <select id="shutter" title="Simulated exposure time for the propeller">
+            <option value="100">1/100 s</option>
+            <option value="125">1/125 s</option>
+            <option value="200">1/200 s</option>
+            <option value="320" selected>1/320 s</option>
+            <option value="500">1/500 s</option>
+            <option value="800">1/800 s</option>
+            <option value="1250">1/1250 s</option>
+            <option value="2000">1/2000 s</option>
+          </select>
+        </div>
+      </aside>
+      <button id="expand" class="glass pill" aria-label="Show environment">
+        <i data-lucide="sliders-horizontal"></i>Environment
+      </button>
+      <div id="tools">
+        <span><i data-lucide="rotate-3d"></i>Drag to orbit</span>
+        <span><i data-lucide="mouse"></i>Scroll to zoom</span>
+        <span><i data-lucide="move"></i>Right-drag to pan</span>
+        <span><kbd>Tab</kbd> Hide HUD</span>
+        <button id="home" class="icon glass" aria-label="Reset view" title="Reset view (R)">
+          <i data-lucide="scan"></i>
+        </button>
+      </div>
+      <aside id="photo" class="panel glass" aria-label="Photo mode">
+        <div class="panel-head">
+          <i data-lucide="camera"></i>
+          <h2>Photo mode</h2>
+          <button class="icon" id="resetCamera" title="Reset camera" aria-label="Reset camera">
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </div>
+        <div class="frame-controls">
+          <h3>Aspect ratio</h3>
+          <div class="options" id="ratios" role="group" aria-label="Aspect ratio">
+            <button aria-pressed="true">16:9</button><button>3:2</button><button>1:1</button
+            ><button>4:5</button>
+          </div>
+        </div>
+        <div class="row view-option">
+          <label for="preset"><i data-lucide="view"></i>View</label>
+          <select id="preset">
+            <option value="custom" disabled>Free orbit</option>
+            <option value="formation">Formation</option>
+            <option value="cockpit">Cockpit</option>
+            <option value="profile">Profile</option>
+            <option value="nose">Head-on</option>
+            <option value="chase">Chase</option>
+            <option value="underside">Underside</option>
+          </select>
+        </div>
+        <div id="cameraSliders" class="sliders"></div>
+        <button
+          id="focusMode"
+          disabled
+          title="Click or tap the aircraft to focus. The focus point follows the aircraft."
+        >
+          Tap aircraft to focus
+        </button>
+        <div class="row">
+          <label for="guides"><i data-lucide="grid-3x3"></i>Show grid</label
+          ><input id="guides" type="checkbox" role="switch" />
+        </div>
+        <div class="row">
+          <label for="quality"><i data-lucide="image"></i>Resolution</label>
+          <select id="quality" aria-label="Photo resolution">
+            <option value="1920">HD</option>
+            <option value="2560">QHD</option>
+            <option value="3840" selected>4K</option>
+          </select>
+        </div>
+        <button id="save" class="pill white"><i data-lucide="download"></i>Save photo</button>
+        <div id="resolution"></div>
+      </aside>
+      <div id="toast" role="status" hidden></div>
+    </main>
+    <dialog>
+      <div class="panel-head">
+        <span class="badge"></span>
+        <h2>Aircraft information</h2>
+        <button id="close" class="icon" aria-label="Close information"><i data-lucide="x"></i></button>
+      </div>
+      <h3 id="airframe"></h3>
+      <p id="description"></p>
+      <dl>
+        <dt>Wingspan</dt>
+        <dd id="span"></dd>
+        <dt>Length</dt>
+        <dd id="length"></dd>
+        <dt>Engine</dt>
+        <dd id="engine"></dd>
+        <dt>Configuration</dt>
+        <dd id="configuration"></dd>
+      </dl>
+      <p class="note" id="note"></p>
+      <a target="_blank" rel="noopener" id="reference"
+        ><span id="history"></span><i data-lucide="arrow-up-right"></i
+      ></a>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

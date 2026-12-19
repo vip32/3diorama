@@ -1,0 +1,540 @@
+import * as T from 'three'
+import { grid, paint, section, spinnerSides, canopyFrames, workshop, type P } from './geometry'
+import { aviator } from './pilot'
+import { stukaBody, stukaWing, winterPart } from './winter'
+
+const tau = 2 * Math.PI
+const signed = (v: number, k: number) => Math.sign(v) * Math.abs(v) ** k
+const sides = [1, -1]
+
+// Side elevation in metres from the spinner. Rows give the station, upper
+// and lower ordinates, half-breadth and roundness of the cross-section.
+const fuselage = [
+  [0.68, 0.37, -0.37, 0.37, 1],
+  [0.81, 0.427, -0.457, 0.412, 0.94],
+  [1.13, 0.492, -0.528, 0.432, 0.74],
+  [1.71, 0.56, -0.581, 0.45, 0.69],
+  [2.48, 0.634, -0.658, 0.476, 0.72],
+  [3.25, 0.78, -0.684, 0.489, 0.72],
+  [3.38, 0.571, -0.694, 0.49, 0.59],
+  [3.74, 0.474, -0.685, 0.493, 0.58],
+  [4.42, 0.451, -0.65, 0.484, 0.57],
+  [5.55, 0.44, -0.572, 0.46, 0.54],
+  [5.87, 0.578, -0.543, 0.444, 0.68],
+  [6.21, 0.542, -0.512, 0.418, 0.78],
+  [7.655, 0.458, -0.39, 0.317, 0.83],
+  [8.46, 0.44, -0.317, 0.234, 0.87],
+  [9.55, 0.466, -0.24, 0.148, 0.85],
+  [10.405, 0.389, -0.186, 0.097, 0.87],
+  [10.911, 0.195, -0.04, 0.04, 0.89],
+  [11, 0.066, 0.037, 0.005, 0.9],
+]
+const fin = [
+  [8.44, 0.433, 0.32, 0.05, 1],
+  [8.95, 0.681, 0.193, 0.094, 0.72],
+  [9.61, 1.77, 0.018, 0.116, 0.74],
+  [9.774, 1.835, -0.087, 0.114, 0.74],
+  [10.51, 1.828, -0.098, 0.091, 0.7],
+  [10.74, 1.746, -0.055, 0.066, 0.71],
+  [10.837, 1.49, -0.032, 0.05, 0.79],
+  [10.971, 0.511, 0.014, 0.025, 0.78],
+  [11, 0.128, 0.067, 0.004, 0.95],
+]
+
+export function buildStuka() {
+  const model = new T.Group()
+  model.name = 'Junkers Ju 87 D-3 · Winter'
+  model.position.x = -4.5
+  const { mesh, rod, block, tube, oval } = workshop(model)
+  const enamel = paint('#c5c6b8', 0.56, 0.16),
+    ash = paint('#959c95'),
+    slate = paint('#849397'),
+    green = paint('#3c453d', 0.62, 0.15),
+    black = paint('#131818', 0.59, 0.23),
+    rubber = paint('#1c1b19', 0.87, 0.01),
+    steel = paint('#737270', 0.34, 0.83),
+    iron = paint('#332c24', 0.49, 0.62),
+    red = paint('#902f24')
+  const tyre = winterPart('tyre'),
+    tail = winterPart('tail')
+  function loft(rows: number[][], side: number, m: T.Material, name: string, steps = 96) {
+    const first = rows[0][0],
+      len = rows.at(-1)![0] - first
+    mesh(
+      grid(
+        steps,
+        34,
+        (u, v) => {
+          const x = first + u * len,
+            [hi, lo, w, k] = section(rows, x),
+            a = v * Math.PI
+          const y = (hi + lo + (hi - lo) * signed(Math.cos(a), k)) / 2,
+            z = side * w * Math.sin(a) ** k
+          return [x, y, z, x / 11, (2 - y) / 2.85]
+        },
+        side > 0,
+      ),
+      m,
+    ).name = name
+  }
+  // Long Jumo cowling and chin oil cooler.
+  const chin = [
+    [1.51, -0.467, -0.779, 0.289, 0.58],
+    [1.582, -0.423, -0.833, 0.329, 0.51],
+    [2.24, -0.463, -0.812, 0.355, 0.49],
+    [2.572, -0.581, -0.639, 0.24, 0.89],
+  ]
+  block([1.51, -0.646, 0], [0.019, 0.275, 0.565], black)
+  for (let j = -13; j <= 13; j++) rod([1.495, -0.533, j * 0.02], [1.495, -0.761, j * 0.02], 0.0044, steel)
+  for (const y of [-0.57, -0.693, -0.752]) rod([1.495, y, -0.269], [1.495, y, 0.269], 0.0054, ash)
+  block([2.35, -0.797, 0], [0.355, 0.032, 0.609], slate).rotation.z = -0.106
+  rod([0.65, 0, 0], [0.739, 0, 0], 0.379, black, 0.385, 72)
+  for (const s of sides) {
+    const m = stukaBody(s)
+    loft(fuselage, s, m, 'Fuselage', 239)
+    loft(fin, s, m, 'Fin and rudder')
+    loft(chin, s, m, 'Oil cooler', 34)
+    for (const y of [0.458, 1.082, 1.648]) block([10.386, y, 0.082 * s], [0.064, 0.058, 0.024], green)
+    block([1.573, -0.134, 0.45 * s], [1.253, 0.159, 0.043], black).rotation.y = -s * 0.036
+    block([1.529, -0.032, 0.469 * s], [1.323, 0.023, 0.091], ash).rotation.y = -s * 0.035
+    for (let i = 0; i < 6; i++) {
+      const x = 1.035 + i * 0.196,
+        z = (0.434 + i * 0.006) * s
+      const exhaust: P[] = [
+        [x, -0.135, z],
+        [x + 0.017, -0.138, z + 0.059 * s],
+        [x + 0.137, -0.134, z + 0.113 * s],
+      ]
+      tube(exhaust, 0.062, iron).scale.y = 1.04
+      const tip = exhaust[2]
+      const end: P = [tip[0] + 0.018, -0.141, tip[2] + s * 0.007]
+      rod(tip, end, 0.064, steel, 0.067, 24)
+      rod(end, [end[0] + 0.002, end[1], end[2] + s * 0.001], 0.055, black, 0.056, 24)
+    }
+    for (let j = 0; j < 4; j++)
+      block([2.316 + j * 0.058, 0.259, 0.462 * s], [0.031, 0.127, 0.022], iron, 0.009).rotation.z = -0.16
+    oval([2.814, -0.374, 0.433 * s], [0.113, 0.088, 0.083], slate)
+    tube(
+      [
+        [2.46, 0.447, s * 0.351],
+        [2.03, 0.389, s * 0.345],
+        [1.284, 0.284, s * 0.36],
+      ],
+      0.01,
+      ash,
+    )
+  }
+  oval([1.897, 0.318, -0.441], [0.537, 0.135, 0.146], enamel)
+  rod([1.378, 0.304, -0.493], [1.5, 0.304, -0.486], 0.125, ash, 0.14, 36)
+  rod([1.372, 0.304, -0.493], [1.383, 0.304, -0.493], 0.11, black)
+
+  // The bend directly above each wheel divides the negative-dihedral centre
+  // section from the tapered outer panels. Keep a real slot ahead of the flaps.
+  const plan = [
+    [0, 2.935, 6.225, -0.262, 0.502],
+    [0.6, 2.96, 6.207, -0.364, 0.493],
+    [1.41, 2.984, 6.004, -0.554, 0.426],
+    [1.5, 2.99, 5.984, -0.558, 0.42],
+    [1.603, 2.996, 5.961, -0.544, 0.41],
+    [4.09, 3.126, 5.342, -0.138, 0.284],
+    [6.56, 3.278, 4.234, 0.252, 0.117],
+    [6.73, 3.301, 4.123, 0.276, 0.106],
+    [6.853, 3.409, 3.981, 0.294, 0.083],
+    [6.9, 3.647, 3.701, 0.302, 0.017],
+  ]
+  const profile = (u: number) =>
+    5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4)
+  function surface(z: number, t: number, face: number, flap = false): P {
+    const [le, te, y, root] = section(plan, z)
+    const thick = root * (1 - T.MathUtils.smoothstep(z, 6.815, 6.9))
+    const chord = te - le
+    const span =
+      z <= 6.68
+        ? chord - Math.min(0.344, chord * 0.164)
+        : chord * (0.836 + 0.164 * T.MathUtils.smoothstep(z, 6.68, 6.88))
+    if (flap)
+      return [
+        le + span + 0.038 + (chord - span - 0.038) * t,
+        y - 0.067 - 0.037 * t + face * profile(t) * 0.052,
+        z,
+      ]
+    return [le + span * t, y + thick * (face * profile(t) + 0.097 * Math.sin(Math.PI * t)) - 0.043 * t, z]
+  }
+  for (const s of sides) {
+    for (const face of sides) {
+      const skin = stukaWing(s, face > 0)
+      function airfoil(lo: number, hi: number, flap: boolean) {
+        mesh(
+          grid(
+            flap ? 18 : 53,
+            flap ? 23 : 104,
+            (u, v) => {
+              const [x, y, z] = surface(lo + v * (hi - lo), 0.5 - 0.5 * Math.cos(Math.PI * u), face, flap)
+              return [x, y, z * s, (x - 2.7) / 4, z / 7]
+            },
+            s === face,
+          ),
+          skin,
+        ).name = flap ? 'Slotted flap and aileron' : 'Inverted gull wing'
+      }
+      airfoil(0.009, 6.9, false)
+      for (const [a, b] of [
+        [0.562, 1.468],
+        [1.51, 4.064],
+        [4.108, 6.648],
+      ])
+        airfoil(a, b, true)
+      mesh(
+        grid(
+          36,
+          38,
+          (u, v) => {
+            const z = 2.476 * (1 - (1 - v) ** 1.39),
+              [a, b] = section(
+                [
+                  [0, 9.23, 10.744],
+                  [0.45, 9.308, 10.73],
+                  [2.26, 9.457, 10.677],
+                  [2.425, 9.518, 10.652],
+                  [2.476, 9.602, 10.415],
+                ],
+                z,
+              )
+            const x = a + u * (b - a)
+            const closure = 1 - T.MathUtils.smoothstep(z, 2.38, 2.476)
+            return [
+              x,
+              0.583 + face * profile(u) * (0.196 - 0.037 * z) * closure,
+              s * z,
+              (x - 8.99) / 2,
+              z / 2.6,
+            ]
+          },
+          s === face,
+        ),
+        face > 0 ? tail : slate,
+      ).name = 'Horizontal stabiliser'
+    }
+    // Trailing-edge hinges, slatted dive brake, wing radiator ducts.
+    for (const z of [0.74, 1.329, 1.829, 2.879, 3.884, 4.289, 5.558, 6.45]) {
+      const [x, y] = surface(z, 1, -1)
+      rod([x - 0.238, y - 0.026, s * z], [x + 0.111, y - 0.094, s * z], 0.0145, green)
+      rod([x + 0.11, y - 0.09, s * z], [x + 0.102, y - 0.041, s * z], 0.012, steel)
+      oval([x + 0.105, y - 0.092, s * z], [0.037, 0.022, 0.028], iron)
+    }
+    for (const x of [3.479, 3.577, 3.675]) {
+      rod([x, -0.884, 1.815 * s], [x, -0.478, 3.852 * s], 0.021, slate)
+      block([x, -0.683, 2.833 * s], [0.077, 0.018, 2.077], ash, 0.006).rotation.x = -s * 0.196
+    }
+    // Cover plates, cooling flaps and shaded underside of the tailplane.
+    for (const z of [0.32, 0.55, 0.78, 1.01, 1.24, 1.47, 1.7, 1.93, 2.16]) {
+      const y = 0.583 - 0.455 * (0.196 - 0.037 * z)
+      oval([10.182, y, z * s], [0.059, 0.008, 0.035], ash)
+    }
+    for (const z of [1.857, 2.691, 3.809]) {
+      const y = surface(z, 0.241, -1)[1]
+      rod([3.56, y + 0.022, z * s], [3.56, -0.878 + (z - 1.815) * 0.199, s * z], 0.017, iron)
+    }
+    const bath = new T.Group()
+    bath.position.set(4.843, -0.667, 0.961 * s)
+    bath.rotation.x = 0.175 * s
+    model.add(bath)
+    const b = workshop(bath)
+    b.block([0, 0, 0], [0.732, 0.267, 0.589], slate, 0.065)
+    b.block([-0.37, -0.045, 0], [0.022, 0.127, 0.471], black)
+    b.block([0.455, -0.103, 0], [0.311, 0.028, 0.556], ash).rotation.z = 0.193
+    for (let j = -8; j <= 8; j++) b.block([-0.384, -0.049, j * 0.026], [0.007, 0.115, 0.008], steel)
+    oval([3.393, -0.319, 1.948 * s], [0.493, 0.114, 0.105], enamel).rotation.z = 0.064
+    rod([2.875, -0.435, 1.952 * s], [3.113, -0.435, 1.952 * s], 0.058, iron)
+    rod([2.868, -0.435, 1.952 * s], [2.881, -0.435, 1.952 * s], 0.037, black)
+    oval([3.987, -0.278, 4.17 * s], [0.572, 0.083, 0.162], slate)
+    for (const z of [4.085, 4.261]) block([4.074, -0.344, z * s], [0.627, 0.102, 0.034], green)
+    oval([3.663, 0.299, s * 6.864], [0.107, 0.046, 0.036], s > 0 ? red : paint('#2f695e'))
+    rod([9.598, -0.119, 0.09 * s], [9.793, 0.573, 1.291 * s], 0.033, ash, 0.026)
+    // Fixed main gear. A fluted gaiter over the strut and a teardrop spat
+    // open below the axle to expose the running surface of the wheel.
+    const z = s * 1.491
+    oval([3.323, -0.727, z], [0.547, 0.23, 0.204], slate)
+    rod([3.348, -0.742, z], [3.139, -1.519, z], 0.159, ash, 0.112)
+    for (let i = 0; i < 9; i++) {
+      const f = i / 9,
+        x = 3.302 - 0.124 * f,
+        y = -0.918 - 0.434 * f
+      rod([x, y, z], [x - 0.007, y - 0.03, z], 0.152 - f * 0.027, i < 2 ? iron : slate, 0.159 - f * 0.029, 32)
+    }
+    const spat = [
+      [2.479, -1.717, -1.859, 0.051],
+      [2.566, -1.535, -1.967, 0.159],
+      [2.901, -1.389, -1.978, 0.231],
+      [3.27, -1.392, -1.929, 0.209],
+      [3.925, -1.562, -1.705, 0.074],
+      [4.036, -1.619, -1.659, 0.013],
+    ]
+    mesh(
+      grid(49, 44, (u, v) => {
+        const x = 2.479 + u * 1.557,
+          [h, l, w] = section(spat, x)
+        const a = tau * v
+        const y = (h + l + (h - l) * signed(Math.sin(a), 0.75)) * 0.5
+        return [x, y, z + w * signed(Math.cos(a), 0.721), (x - 2.405) / 1.7, -y - 1.25]
+      }),
+      tyre,
+    ).name = 'Wheel fairing'
+    mesh(new T.TorusGeometry(0.279, 0.11, 24, 64), rubber, [2.949, -1.85, z])
+    rod([2.949, -1.85, z - 0.09], [2.949, -1.85, z + 0.09], 0.19, iron, 0.19, 36)
+    for (const d of sides) {
+      rod([2.949, -1.85, z + d * 0.09], [2.949, -1.85, z + d * 0.106], 0.128, slate, 0.116, 28)
+      rod([10.026, -0.166, 0.066 * d], [10.193, -0.546, 0.067 * d], 0.038, steel)
+    }
+  }
+  mesh(new T.TorusGeometry(0.117, 0.052, 16, 36), rubber, [10.184, -0.559, 0])
+  rod([10.184, -0.559, -0.079], [10.184, -0.559, 0.079], 0.073, slate, 0.073, 24)
+  rod([9.791, -0.176, 0], [10.117, -0.456, 0], 0.044, ash)
+  // Two seats under a continuous faceted hood. The gunner faces the tail.
+  block([4.637, 0.462, 0], [2.189, 0.071, 0.74], black)
+  for (const x of [4.035, 5.313]) {
+    const rear = x > 5
+    const seated = aviator(model, true)
+    seated.name = rear ? 'Radio operator' : 'Pilot'
+    seated.position.set(x, rear ? 0.34 : 0.392, 0)
+    if (rear) seated.rotation.y = Math.PI
+    const back = x + (rear ? -0.173 : 0.177)
+    block([back, 0.656, 0], [0.062, 0.45, 0.449], green)
+    block([back, 0.898, 0], [0.083, 0.211, 0.218], iron, 0.032)
+    for (const s of sides) rod([x - 0.357, 0.488, s * 0.301], [x + 0.344, 0.491, s * 0.301], 0.028, green)
+  }
+  block([3.682, 0.644, 0], [0.099, 0.28, 0.58], black)
+  for (let row = 0; row < 2; row++)
+    for (let i = -2; i <= 2; i++) {
+      const y = 0.598 + 0.106 * row,
+        z = i * 0.103
+      rod([3.729, y, z], [3.745, y, z], 0.042, steel, 0.044, 24)
+      rod([3.744, y, z], [3.749, y, z], 0.036, black, 0.036, 24)
+      rod([3.75, y, z], [3.75, y + 0.019, z + 0.008 * i], 0.0023, enamel)
+    }
+  block([3.701, 0.798, 0], [0.138, 0.061, 0.099], green)
+  block(
+    [3.746, 0.86, 0],
+    [0.009, 0.095, 0.103],
+    new T.MeshPhysicalMaterial({ color: '#a9c2b9', transparent: true, opacity: 0.28 }),
+    0.002,
+  ).rotation.z = 0.15
+  block([4.679, 0.626, 0], [0.367, 0.282, 0.548], green)
+  for (const s of sides) {
+    for (let i = 0; i < 4; i++) block([4.61, 0.547 + 0.044 * i, 0.279 * s], [0.159, 0.022, 0.03], black)
+    rod([4.363, 0.537, 0.315 * s], [4.575, 0.962, 0], 0.022, green)
+    const gunZ = s * 0.055
+    rod([5.479, 0.615, gunZ], [6.278, 0.781, gunZ], 0.023, black, 0.016)
+    rod([6.249, 0.775, gunZ], [6.306, 0.787, gunZ], 0.022, steel, 0.024)
+    block([5.712, 0.671, gunZ], [0.339, 0.08, 0.063], iron).rotation.z = 0.199
+    rod([5.633, 0.69, gunZ], [5.562, 0.557, s * 0.14], 0.023, black)
+    block([5.742, 0.678, s * 0.136], [0.09, 0.064, 0.125], green)
+    mesh(new T.TorusGeometry(0.056, 0.003, 6, 36), iron, [5.877, 0.835, s * 0.112]).rotation.y = Math.PI / 2
+    rod([5.873, 0.668, gunZ], [5.877, 0.837, s * 0.112], 0.006, black)
+  }
+  // Station profiles sweep over the roof from the port sill to starboard.
+  const hood = [
+    [3.25, 0.573, 0.789, 0.32],
+    [3.45, 0.558, 0.954, 0.363],
+    [3.676, 0.544, 1.094, 0.369],
+    [3.819, 0.538, 1.118, 0.373],
+    [4.241, 0.532, 1.113, 0.375],
+    [4.61, 0.521, 1.089, 0.359],
+    [4.858, 0.519, 1.053, 0.346],
+    [5.125, 0.513, 1.023, 0.332],
+    [5.493, 0.51, 0.967, 0.314],
+    [5.719, 0.509, 0.888, 0.281],
+    [5.955, 0.514, 0.609, 0.18],
+  ]
+  function pane(x: number, v: number): P {
+    const [base, top, w] = section(hood, x),
+      t = Math.min(v, 1 - v)
+    const edge = [
+      [0, 0, 1],
+      [0.239, 0.79, 0.839],
+      [0.33, 0.977, 0.59],
+      [0.5, 1, 0],
+    ]
+    let i = 1
+    while (edge[i][0] < t) i++
+    const a = edge[i - 1],
+      b = edge[i],
+      k = (t - a[0]) / (b[0] - a[0])
+    return [
+      x,
+      base + (top - base) * T.MathUtils.lerp(a[1], b[1], k),
+      w * (v > 0.5 ? -1 : 1) * T.MathUtils.lerp(a[2], b[2], k),
+    ]
+  }
+  const paneMat = new T.MeshPhysicalMaterial({
+    color: '#8aadaf',
+    transparent: true,
+    opacity: 0.238,
+    roughness: 0.088,
+    metalness: 0.29,
+    clearcoat: 1,
+    depthWrite: false,
+  })
+  mesh(
+    grid(103, 48, (u, v) => [...pane(3.25 + 2.705 * u, v), u, v]),
+    paneMat,
+  ).name = 'Perspex hood'
+  const strut = canopyFrames(model, green, black, steel)
+  for (const x of [3.265, 3.664, 3.731, 3.989, 4.271, 4.586, 4.671, 5.082, 5.538, 5.603, 5.89]) {
+    const heavy = [3.664, 4.586, 5.082, 5.603].includes(x)
+    strut(
+      Array.from({ length: 29 }, (_, i) => pane(x, i / 28)),
+      heavy ? 0.023 : 0.012,
+      heavy ? ash : green,
+    )
+  }
+  for (const s of sides) {
+    const f = (t: number) => (s > 0 ? t : 1 - t)
+    mesh(
+      grid(
+        54,
+        4,
+        (u, v) => {
+          const x = 3.331 + u * 2.479
+          const [, base, z] = pane(x, f(0))
+          return [x, base - 0.136 * v, s * (Math.abs(z) + 0.042 * v), x / 11, (2 - base + 0.136 * v) / 2.85]
+        },
+        s > 0,
+      ),
+      enamel,
+    )
+    tube(
+      Array.from({ length: 37 }, (_, i) => {
+        const [x, y, z] = pane(3.399 + (2.356 * i) / 36, f(0))
+        return [x, y - 0.048, z + 0.031 * s]
+      }),
+      0.013,
+      ash,
+    )
+    for (const v of [0, 0.156, 0.318]) {
+      strut(
+        Array.from({ length: 33 }, (_, i) => pane(3.26 + (2.595 * i) / 32, f(v))),
+        v === 0 ? 0.025 : 0.011,
+        v === 0 ? enamel : green,
+      )
+    }
+    for (const [a, b] of [
+      [4.274, 4.625],
+      [5.084, 4.652],
+      [5.591, 5.085],
+    ]) {
+      strut(
+        Array.from({ length: 10 }, (_, i) => pane(a + ((b - a) * i) / 9, f((0.325 * i) / 9))),
+        0.012,
+      )
+    }
+    for (let j = 0; j < 20; j++) {
+      const [x, y, z] = pane(3.57 + j * 0.109, f(0))
+      oval([x, y - 0.048, z + 0.043 * s], [0.006, 0.006, 0.007], steel)
+    }
+  }
+  rod([4.992, 1.016, 0], [5.015, 1.839, 0], 0.039, green, 0.014)
+  rod([4.994, 1.058, 0], [4.997, 1.185, 0], 0.059, ash, 0.04)
+  rod([5.015, 1.837, 0], [9.727, 1.827, 0], 0.0032, iron, 0.0032, 6)
+  rod([5.277, 1.835, 0], [5.371, 0.971, 0], 0.0022, iron, 0.0022, 6)
+  for (const x of [5.138, 9.443]) oval([x, 1.833, 0], [0.046, 0.01, 0.01], enamel)
+
+  const spinner = [
+    [0, 0.002],
+    [0.042, 0.125],
+    [0.164, 0.242],
+    [0.324, 0.313],
+    [0.535, 0.358],
+    [0.68, 0.37],
+  ]
+  mesh(
+    grid(48, spinnerSides, (u, v) => {
+      const x = u * 0.68,
+        r = section(spinner, x)[0]
+      return [x, r * Math.sin(tau * v), r * Math.cos(tau * v), u, v]
+    }),
+    winterPart('spinner'),
+  ).name = 'Spinner'
+  const prop = new T.Group()
+  prop.name = 'Propeller'
+  model.add(prop)
+  const blade = [
+    [0.32, 0.081, 0.067],
+    [0.495, 0.092, 0.057],
+    [0.96, 0.144, 0.034],
+    [1.274, 0.149, 0.025],
+    [1.638, 0.125, 0.015],
+    [1.792, 0.074, 0.008],
+    [1.82, 0.002, 0.001],
+  ]
+  const w = workshop(prop)
+  for (let i = 0; i < 3; i++) {
+    const a = (tau * i) / 3 + 0.485,
+      sn = Math.sin(a),
+      cs = Math.cos(a)
+    const local = (r: number, z = 0): P => [0.482, r * cs - z * sn, r * sn + z * cs]
+    w.rod(local(0.292), local(0.398), 0.105, black, 0.091, 32)
+    w.mesh(
+      grid(
+        40,
+        28,
+        (u, v) => {
+          const r = 0.32 + 1.5 * u,
+            [b, h] = section(blade, r)
+          const q = b * Math.cos(tau * v),
+            n = h * Math.sin(tau * v),
+            angle = 0.756 - 0.307 * r
+          const [x, y, z] = local(
+            r,
+            0.023 * Math.sin(u * Math.PI) + q * Math.cos(angle) - n * Math.sin(angle),
+          )
+          return [x + q * Math.sin(angle) + n * Math.cos(angle), y, z, u, v]
+        },
+        true,
+      ),
+      black,
+    ).name = 'Propeller blade'
+  }
+  // A separate frozen subject, clear of the empty centreline rack.
+  for (const s of sides) {
+    rod([3.457, -0.618, 0.182 * s], [3.082, -1.067, s * 0.184], 0.025, green)
+    rod([3.921, -0.614, 0.182 * s], [3.085, -1.064, s * 0.184], 0.016, steel)
+  }
+  rod([3.082, -1.067, -0.207], [3.082, -1.067, 0.207], 0.023, steel)
+  const release = new T.Group()
+  release.name = 'Released bomb'
+  release.position.set(2.128, -3.285, 0)
+  release.rotation.z = 0.274
+  model.add(release)
+  const bomb = workshop(release)
+  const shell = [
+    [0, 0.003],
+    [0.06, 0.089],
+    [0.257, 0.172],
+    [0.456, 0.182],
+    [1.011, 0.182],
+    [1.423, 0.124],
+    [1.849, 0.061],
+  ]
+  bomb.mesh(
+    grid(44, 40, (u, v) => {
+      const x = u * 1.849,
+        r = section(shell, x)[0]
+      return [x - 0.93, r * Math.sin(tau * v), r * Math.cos(tau * v), u, v]
+    }),
+    paint('#404337', 0.48, 0.43),
+  )
+  bomb.rod([-0.364, 0, 0], [-0.335, 0, 0], 0.184, paint('#aa8028'), 0.184, 44)
+  for (let i = 0; i < 4; i++) {
+    const a = (i * tau) / 4 + 0.785
+    bomb.block(
+      [0.797, 0.139 * Math.cos(a), 0.139 * Math.sin(a)],
+      [0.548, 0.182, 0.009],
+      green,
+      0.003,
+    ).rotation.x = a
+  }
+  bomb.mesh(new T.CylinderGeometry(0.231, 0.231, 0.059, 48, 1, true), iron, [1.016, 0, 0]).rotation.z =
+    Math.PI / 2
+  return model
+}
