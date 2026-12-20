@@ -1,6 +1,7 @@
 // The collection only needs display details. It never builds a 3D model.
 type Entry = {
   id: string
+  collection: string
   name: string
   maker: string
   setting: string
@@ -19,7 +20,17 @@ export function matchesModel(entry: Pick<Entry, 'maker' | 'name'>, query: string
   return query.split(/\s+/).every((part) => name.includes(searchText(part)))
 }
 
-export function mountCollection(entries: readonly Entry[]) {
+export function modelsInCollection<T extends Pick<Entry, 'collection' | 'name' | 'maker'>>(
+  entries: readonly T[],
+  collection: string,
+  query = '',
+) {
+  return entries.filter((entry) => entry.collection === collection && (!query || matchesModel(entry, query)))
+}
+
+export function mountCollection(entries: readonly Entry[], collections: Record<string, string>) {
+  const filters = document.querySelector<HTMLElement>('.collection-filters')!
+  const choice = document.querySelector<HTMLSelectElement>('#collectionSelect')!
   const search = document.querySelector<HTMLInputElement>('#modelSearch')!
   const clear = document.querySelector<HTMLButtonElement>('#clearSearch')!
   const status = document.getElementById('modelCount')!
@@ -30,6 +41,8 @@ export function mountCollection(entries: readonly Entry[]) {
     query: '?url',
     import: 'default',
   })
+
+  for (const [id, name] of Object.entries(collections)) choice.add(new Option(name, id))
 
   const cards = entries.map((entry) => {
     const link = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement
@@ -44,14 +57,27 @@ export function mountCollection(entries: readonly Entry[]) {
     return { entry, link }
   })
   function filter() {
-    let count = 0
-    for (const { entry, link } of cards) {
-      link.hidden = !matchesModel(entry, search.value)
-      if (!link.hidden) count++
-    }
+    const matches = new Set(modelsInCollection(entries, choice.value, search.value))
+    for (const { entry, link } of cards) link.hidden = !matches.has(entry)
     clear.hidden = !search.value
-    status.textContent = count ? count + (count === 1 ? ' model' : ' models') : 'No models found'
-    status.classList.toggle('empty', count === 0)
+    const count = matches.size
+    status.textContent = !choice.value
+      ? ''
+      : count
+        ? count + (count === 1 ? ' model' : ' models')
+        : 'No models found'
+    status.classList.toggle('empty', !!choice.value && count === 0)
+  }
+  function changeCollection() {
+    search.disabled = !choice.value
+    search.value = ''
+    filter()
+  }
+  // Direct links and history can enter a collection without using the menu.
+  function select(id: string) {
+    if (choice.value === id) return
+    choice.value = id
+    changeCollection()
   }
   function reset() {
     search.value = ''
@@ -59,23 +85,26 @@ export function mountCollection(entries: readonly Entry[]) {
     search.focus()
   }
   status.classList.remove('pending')
-  search.disabled = false
+  filters.hidden = false
+  choice.onchange = changeCollection
   search.oninput = filter
   clear.onclick = reset
-  filter()
+  changeCollection()
 
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
     const { key } = event
-    if (key === 'Escape' && search.value) {
-      event.preventDefault()
-      reset()
-      return
-    }
     const typing = document.activeElement === search
     if (key === '/' && !typing) {
       event.preventDefault()
-      search.select()
+      if (search.disabled) choice.focus()
+      else search.select()
+      return
+    }
+    if (search.disabled || document.activeElement === choice) return
+    if (key === 'Escape' && search.value) {
+      event.preventDefault()
+      reset()
       return
     }
     const links = cards.map(({ link }) => link).filter((link) => !link.hidden)
@@ -96,5 +125,5 @@ export function mountCollection(entries: readonly Entry[]) {
     if (card && !card.link.hidden) card.link.focus({ preventScroll: true })
     else search.focus({ preventScroll: true })
   }
-  return { keydown, restore }
+  return { keydown, restore, select }
 }

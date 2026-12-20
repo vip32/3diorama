@@ -14,29 +14,44 @@
     <section id="collection" role="main" aria-labelledby="brand">
       <div class="collection-inner">
         <h1 id="brand"><img src="/assets/collection/mark.svg" alt="" width="144" height="116" />3Diorama</h1>
-        <div class="model-filter" role="search">
-          <i data-lucide="search"></i>
-          <input
-            type="search"
-            id="modelSearch"
-            aria-label="Filter by model name or manufacturer"
-            aria-keyshortcuts="/"
-            placeholder="Search models"
-            autocomplete="off"
-            spellcheck="false"
-            aria-controls="modelList"
-            disabled
-          />
-          <kbd aria-hidden="true">/</kbd>
-          <button id="clearSearch" class="icon" aria-label="Clear search" hidden>
-            <i data-lucide="x"></i>
-          </button>
+        <div class="collection-filters" role="search" hidden>
+          <label class="collection-choice">
+            <i data-lucide="layout-grid"></i>
+            <select
+              id="collectionSelect"
+              aria-label="Collection"
+              aria-controls="modelSearch modelList"
+              autocomplete="off"
+              required
+            >
+              <option value="" selected disabled>Choose a collection</option>
+            </select>
+            <i data-lucide="chevron-down"></i>
+          </label>
+          <div class="model-filter">
+            <i data-lucide="search"></i>
+            <input
+              type="search"
+              id="modelSearch"
+              aria-label="Filter by model name or manufacturer"
+              aria-keyshortcuts="/"
+              placeholder="Search models"
+              autocomplete="off"
+              spellcheck="false"
+              aria-controls="modelList"
+              disabled
+            />
+            <kbd aria-hidden="true">/</kbd>
+            <button id="clearSearch" class="icon" aria-label="Clear search" hidden>
+              <i data-lucide="x"></i>
+            </button>
+          </div>
         </div>
-        <div id="modelCount" role="status" class="pending">Loading collection…</div>
+        <div id="modelCount" role="status" class="pending">Loading collections…</div>
         <nav id="modelList" aria-label="Choose a model"></nav>
         <template id="modelCard">
           <a class="model-card">
-            <img class="model-preview" alt="" width="1080" height="608" />
+            <img class="model-preview" loading="lazy" alt="" width="1080" height="608" />
             <span class="model-caption">
               <span class="model-maker"></span>
               <strong class="model-title"></strong>

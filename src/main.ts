@@ -1,4 +1,4 @@
-import { mountCollection } from './collection'
+import { modelsInCollection, mountCollection } from './collection'
 import { tuningEnabled } from './tuning'
 import {
   createIcons,
@@ -49,7 +49,7 @@ import { adjacentPreset, cycleChoice, scenes, randomScene, sceneKeys } from './v
 import type { FilmStyle } from './lens'
 import projectDefaults from './project-defaults.json'
 import { factory, type ProjectDefaults } from './settings'
-import { models, type Settings, type Model } from './models'
+import { collections, models, type Settings, type Model } from './models'
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 const icons = {
@@ -115,7 +115,7 @@ if (import.meta.hot) {
 }
 const stage = el('viewer')
 const collection = el('collection')
-const catalogue = mountCollection(models)
+const catalogue = mountCollection(models, collections)
 let model = selectedModel() ?? models[0]
 const saved = new Map<string, Settings>()
 const state: Settings = { ...model.defaults }
@@ -131,7 +131,6 @@ const body = document.body,
   dialog = document.querySelector('dialog')!
 const updateInfo = aircraftInfo(dialog)
 const picker = el<HTMLSelectElement>('aircraft')
-for (const m of models) picker.add(new Option(m.name + ' · ' + m.setting, m.id))
 function identify() {
   const name = model.maker + ' ' + model.name
   if (!stage.hidden) document.title = '3Diorama — ' + name
@@ -142,6 +141,8 @@ function identify() {
       model.setting +
       '. Drag to orbit, scroll or use plus and minus to zoom, right drag to pan. Left and right arrows change presets. Add Shift to switch aircraft. Tab toggles the HUD.',
   )
+  const members = modelsInCollection(models, model.collection)
+  picker.replaceChildren(...members.map((m) => new Option(m.name + ' · ' + m.setting, m.id)))
   picker.value = model.id
   scenePreset.replaceChildren(new Option('Original scene', 'original'))
   scenes[model.id].forEach((shot, index) => scenePreset.add(new Option(shot.name, String(index))))
@@ -665,7 +666,8 @@ window.addEventListener('keydown', (e) => {
     if (e.repeat || !viewer) return
     const direction = e.key === 'ArrowRight' ? 1 : -1
     if (e.shiftKey) {
-      location.hash = cycleChoice(models, selectedModel() ?? model, direction).id
+      const current = selectedModel() ?? model
+      location.hash = cycleChoice(modelsInCollection(models, current.collection), current, direction).id
     } else {
       const next = adjacentPreset(model.id, sceneTarget ?? scenePreset.value, direction)
       if (sceneTarget !== undefined) sceneTarget = next
@@ -730,6 +732,7 @@ function navigate() {
   const entering = stage.hidden
   stage.hidden = false
   collection.hidden = true
+  catalogue.select(next.collection)
   if (!started) {
     started = true
     model = next

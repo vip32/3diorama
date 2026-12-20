@@ -6,10 +6,14 @@ import type { P } from './geometry'
 
 import { factory, type Settings, type AircraftId } from './settings'
 export type { Settings } from './settings'
+export const collections = {
+  ww2: 'WW2',
+}
 export type Propeller = { x: number; radius: number; blades: number; yellowTips: boolean }
 type View = [bearing: number, elevation: number, span: number, extent: number, lens: number]
 export interface Model {
   id: AircraftId
+  collection: keyof typeof collections
   name: string
   maker: string
   setting: string
@@ -45,6 +49,7 @@ const il2Profiles =
 export const models: Model[] = [
   {
     id: 'il2',
+    collection: 'ww2',
     name: 'Il-2 Sturmovik',
     maker: 'Ilyushin',
     service: 'Soviet Air Force',
@@ -84,6 +89,7 @@ export const models: Model[] = [
   },
   {
     id: 'stuka',
+    collection: 'ww2',
     name: 'Ju 87 D-3 Stuka',
     maker: 'Junkers',
     service: 'Luftwaffe',
@@ -122,6 +128,7 @@ export const models: Model[] = [
   },
   {
     id: 'spitfire',
+    collection: 'ww2',
     name: 'Spitfire Mk IX',
     maker: 'Supermarine',
     service: 'Royal Air Force',

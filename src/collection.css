@@ -24,10 +24,14 @@
   width: min(86%, 1220px);
   margin: 0 auto;
   min-height: 100%;
-  padding: clamp(22px, 16svh - 4.1vw, 18svh) 0 4svh;
+  padding: clamp(16px, 13svh - 4.1vw, 16svh) 0 3svh;
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+.collection-inner:has(#collectionSelect:invalid) {
+  justify-content: center;
+  padding-block: 20px;
 }
 #brand {
   display: flex;
@@ -48,14 +52,20 @@
   height: auto;
   filter: drop-shadow(0 3px 11px #12192370);
 }
+.collection-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: min(100%, 418px);
+  margin: clamp(16px, 3vh, 36px) 0 clamp(22px, 5vh, 75px);
+}
+.collection-choice,
 .model-filter {
   display: flex;
   align-items: center;
   gap: 12px;
   height: 50px;
   padding: 0 14px 0 19px;
-  width: min(100%, 418px);
-  margin: clamp(22px, 3.6vh, 40px) 0 clamp(40px, 7.8vh, 104px);
   border: 1px solid #fff5;
   border-radius: 30px;
   background: #09172696;
@@ -63,6 +73,44 @@
     0 5px 25px #0e162a25,
     inset 0 1px 5px #05131f1a;
   backdrop-filter: blur(20px);
+}
+.collection-choice {
+  position: relative;
+  justify-content: space-between;
+  padding-right: 18px;
+  background: #142334d9;
+  color: var(--gold);
+  border-color: #ffda908c;
+}
+.collection-choice:has(select:invalid) {
+  color: #192330;
+  background: var(--gold);
+}
+.collection-choice svg.lucide {
+  color: inherit;
+  pointer-events: none;
+}
+.collection-choice select {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 48px 0 50px;
+  border-radius: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.collection-choice select:hover {
+  background: #ffffff19;
+}
+.collection-choice option {
+  background: #182534;
+  color: #fffaf0;
+}
+.model-filter:has(input:disabled) {
+  opacity: 0.65;
 }
 .model-filter:focus-within {
   border-color: var(--gold);
@@ -110,9 +158,6 @@
   text-align: center;
   color: #f9f7f2;
   text-shadow: 0 1px 7px #06101f;
-}
-.model-filter:has(input:disabled) {
-  display: none;
 }
 #modelCount.pending {
   margin-top: 36px;
@@ -278,8 +323,8 @@
   .collection-inner {
     width: min(86%, 150svh);
   }
-  .model-filter {
-    margin-bottom: 5vh;
+  .collection-filters {
+    margin-bottom: 3.5vh;
   }
 }
 @media (max-width: 539px), (max-width: 760px) and (min-height: 576px), (max-aspect-ratio: 4/5) {
@@ -288,7 +333,7 @@
   }
   .collection-inner {
     width: min(92%, 600px);
-    padding-block: clamp(22px, 25svh - 127px, 14svh) 20px;
+    padding-block: clamp(12px, 25svh - 152px, 14svh) 16px;
   }
   #brand {
     font-size: clamp(54px, 15vw, 90px);
@@ -297,10 +342,14 @@
   #brand img {
     width: clamp(68px, 20vw, 110px);
   }
-  .model-filter {
-    margin: clamp(20px, 3svh, 36px) 0 clamp(20px, 4.7svh, 60px);
-    height: 46px;
+  .collection-filters {
+    margin: clamp(12px, 2.5svh, 32px) 0 clamp(15px, 3.5svh, 48px);
     width: 100%;
+    gap: 10px;
+  }
+  .collection-choice,
+  .model-filter {
+    height: 46px;
   }
   .model-filter input {
     font-size: 16px;
@@ -343,11 +392,7 @@
     width: 12px;
   }
 }
-@media (max-height: 575px) and (min-width: 540px) {
-  .collection-inner {
-    padding-block: clamp(12px, 12svh - 32px, 48px);
-    width: min(94%, 200svh, 950px);
-  }
+@media (max-height: 630px) {
   #brand {
     flex-direction: row;
     gap: 12px;
@@ -356,9 +401,40 @@
   #brand img {
     width: 52px;
   }
+}
+@media (max-height: 575px) and (min-width: 540px), (max-height: 630px) and (min-width: 761px) {
+  .collection-inner {
+    padding-block: clamp(12px, 12svh - 32px, 48px);
+    width: min(94%, 200svh, 950px);
+  }
+  .collection-filters {
+    margin-block: 10px 14px;
+    gap: 8px;
+  }
+  .collection-choice,
   .model-filter {
-    margin-block: 14px 20px;
     height: 40px;
+  }
+}
+@media (max-height: 460px) and (min-width: 540px) {
+  .collection-inner:has(#collectionSelect:valid) {
+    display: grid;
+    grid-template-columns: 45% 51%;
+    justify-content: space-between;
+    align-content: start;
+    row-gap: 14px;
+  }
+  #brand {
+    justify-content: center;
+    font-size: min(6.6vw, 48px);
+  }
+  .collection-filters:has(#collectionSelect:valid) {
+    margin: 0;
+  }
+  #modelList,
+  #modelCount {
+    grid-column: 1 / -1;
+    justify-self: center;
   }
 }
 @media (max-height: 575px) and (min-width: 540px) and (max-width: 800px) {

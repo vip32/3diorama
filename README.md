@@ -4,11 +4,11 @@
 
 ## Choose a model
 
-3Diorama opens on the **Collection**. Pick a preview to load the 3D scene. The grid button at the top left of the viewer takes you back to the collection and keeps your search. Browser Back and Forward work between the collection and individual models.
+Choose a collection above the search box to see its models. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka and Spitfire Mk IX. Pick a preview to load the 3D scene. The grid button at the top left of the viewer takes you back with your collection and search intact. Choosing a different collection clears the search.
 
 Type a model name or manufacturer into **Search models** to filter as you type. For example, `IL 2` and `Il-2` both find the Sturmovik. Press **/** to focus search, **Enter** to open the first match, or **Esc** to clear the filter. Use **↓** to focus the first match and **←** or **→** to browse the results.
 
-You can also open a model directly by adding its identifier to the viewer address.
+Direct model links select the corresponding collection automatically. Browser Back and Forward work between the collection and individual models. The viewer’s model menu and **Shift + ← / →** shortcuts stay within the current collection.
 
 | Aircraft | Scene | Identifier |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ For aircraft geometry changes, run `npm run model -- <id>` locally and commit th
 1. Create a model factory in `src/`. Use metres and the same axis conventions. The existing optics expect a mesh named `Perspex hood`, a mesh named `Spinner` with `spinnerSides` segments, and a group named `Propeller` for the solid blades.
 2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, propeller, cockpit, terrain, lighting defaults and six camera presets. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
 3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts). Import at least one credited photo from `assets/references/` in [src/referencePhotos.ts](src/referencePhotos.ts) for the aircraft’s Photos tab.
-4. Save a landscape preview as `assets/collection/models/your-id.webp`. The collection uses the model’s name, maker, setting and era from the catalogue.
+4. Assign the model a `collection` key, such as `ww2`. For a new collection, add its key and display name to `collections` in [src/models.ts](src/models.ts). Save a landscape preview as `assets/collection/models/your-id.webp`. The collection uses the model’s name, maker, setting and era from the catalogue.
 5. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
 
 ## Light and optics
