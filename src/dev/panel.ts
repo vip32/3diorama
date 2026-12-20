@@ -392,6 +392,7 @@ ${
       e.altKey ||
       e.metaKey ||
       e.repeat ||
+      bridge.view.closest('[hidden]') ||
       document.body.classList.contains('hud-hidden') ||
       document.querySelector('dialog[open]')
     )

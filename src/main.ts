@@ -1,7 +1,12 @@
+import { mountCollection } from './collection'
 import { tuningEnabled } from './tuning'
 import {
   createIcons,
   Layers,
+  ArrowRight,
+  LayoutGrid,
+  Search,
+  MapPin,
   Shuffle,
   Maximize,
   Minimize,
@@ -49,6 +54,10 @@ import { models, type Settings, type Model } from './models'
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 const icons = {
   Layers,
+  ArrowRight,
+  LayoutGrid,
+  Search,
+  MapPin,
   Shuffle,
   Maximize,
   Minimize,
@@ -85,7 +94,7 @@ const icons = {
   Compass,
 }
 function selectedModel() {
-  return models.find((m) => m.id === location.hash.slice(1)) ?? models[0]
+  return models.find((m) => m.id === location.hash.slice(1))
 }
 // The Vite plugin validates the JSON before serving or bundling it.
 // TypeScript infers a plain string for the film choice in imported JSON.
@@ -104,7 +113,10 @@ if (import.meta.hot) {
     syncPanel?.()
   })
 }
-let model = selectedModel()
+const stage = el('viewer')
+const collection = el('collection')
+const catalogue = mountCollection(models)
+let model = selectedModel() ?? models[0]
 const saved = new Map<string, Settings>()
 const state: Settings = { ...model.defaults }
 let hudHidden = false
@@ -122,7 +134,7 @@ const picker = el<HTMLSelectElement>('aircraft')
 for (const m of models) picker.add(new Option(m.name + ' · ' + m.setting, m.id))
 function identify() {
   const name = model.maker + ' ' + model.name
-  document.title = '3Diorama — ' + name
+  if (!stage.hidden) document.title = '3Diorama — ' + name
   canvas.setAttribute(
     'aria-label',
     name +
@@ -197,7 +209,8 @@ function rendering() {
 }
 function ready() {
   loading.hidden = true
-  loading.removeAttribute('data-startup')
+  // Keep the backdrop over an intermediate frame if another choice is queued.
+  if (stage.hidden || selectedModel() === model) loading.removeAttribute('data-startup')
   view.setAttribute('aria-busy', 'false')
   picker.disabled = scenePreset.disabled = shuffle.disabled = false
 }
@@ -206,8 +219,9 @@ function ready() {
 async function loadSelection() {
   if (!viewer || picker.disabled || selectedModel() === model) return
   try {
-    while (selectedModel() !== model) {
+    for (;;) {
       const next = selectedModel()
+      if (!next || next === model) break
       await building(next)
       if (next !== selectedModel()) continue
       changeModel(next)
@@ -225,11 +239,10 @@ async function loadSelection() {
 picker.onchange = () => {
   location.hash = picker.value
 }
-window.addEventListener('hashchange', loadSelection)
 const quality = el<HTMLSelectElement>('quality')
 const defaultQuality = quality.value
 const filmControl = el('historical')
-const filmButtons = filmControl.querySelectorAll<HTMLButtonElement>('button')
+const filmName = el('filmName')
 const filmMenu = el<HTMLSelectElement>('filmStyle')
 const filmSuffix: Record<FilmStyle, string> = { off: '', mono: '-Historical', colour: '-Historical-Colour' }
 // An explicit film choice follows the user between aircraft.
@@ -238,7 +251,7 @@ function syncFilm() {
   const style = state.film
   filmControl.dataset.style = style
   filmMenu.value = style
-  filmButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.value === style)))
+  filmName.textContent = style === 'off' ? 'Historical' : filmMenu.selectedOptions[0].text
 }
 function selectFilm(style: FilmStyle) {
   filmOverride = state.film = style
@@ -247,9 +260,6 @@ function selectFilm(style: FilmStyle) {
   syncPanel?.()
 }
 filmMenu.onchange = () => selectFilm(filmMenu.value as FilmStyle)
-filmButtons.forEach((button) => {
-  button.onclick = () => selectFilm(button.value as FilmStyle)
-})
 const guides = el<HTMLInputElement>('guides')
 const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.weather button'))
 type Key = 'time' | 'azimuth' | 'cloud' | 'visibility' | 'bank' | 'dive' | 'lens' | 'exposure' | 'aperture'
@@ -444,6 +454,7 @@ function syncResolution() {
     Math.round(edge * Math.min(1, ratio)) + ' × ' + Math.round(edge * Math.min(1, 1 / ratio)) + '  ·  PNG'
 }
 function dimensions() {
+  if (stage.hidden) return
   const w = innerWidth,
     h = innerHeight
   const portrait = compact.matches && w < h
@@ -477,7 +488,9 @@ function dimensions() {
   Object.assign(view.style, { width: vw + 'px', height: vh + 'px', left: x + 'px', top: y + 'px' })
   viewer?.resize(vw, vh, right, bottom)
 }
+const hints = el('hints')
 function layout() {
+  if (hints.matches(':popover-open')) hints.hidePopover()
   if (!isPhoto) {
     adjusting = false
     photoEdits.clear()
@@ -604,6 +617,10 @@ save.onclick = async () => {
   }
 }
 window.addEventListener('keydown', (e) => {
+  if (stage.hidden) {
+    catalogue.keydown(e)
+    return
+  }
   if (e.ctrlKey || e.altKey || e.metaKey) return
   if ((e.key === 'Tab' && !e.shiftKey) || (e.key === 'Escape' && hudHidden)) {
     e.preventDefault()
@@ -617,6 +634,11 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog.open) return
+  if (e.key === '?' && !e.isComposing && !e.defaultPrevented) {
+    if (!e.repeat && el('help').getClientRects().length) hints.togglePopover()
+    return
+  }
+  if (e.key === 'Escape' && hints.matches(':popover-open')) return
   if (e.key === '+' || e.key === '=' || e.key === '-') {
     if (e.defaultPrevented || e.isComposing || !viewer || picker.disabled) return
     if (
@@ -643,7 +665,7 @@ window.addEventListener('keydown', (e) => {
     if (e.repeat || !viewer) return
     const direction = e.key === 'ArrowRight' ? 1 : -1
     if (e.shiftKey) {
-      location.hash = cycleChoice(models, selectedModel(), direction).id
+      location.hash = cycleChoice(models, selectedModel() ?? model, direction).id
     } else {
       const next = adjacentPreset(model.id, sceneTarget ?? scenePreset.value, direction)
       if (sceneTarget !== undefined) sceneTarget = next
@@ -690,59 +712,98 @@ compact.addEventListener('change', () => {
   layout()
 })
 window.addEventListener('resize', dimensions)
-identify()
-update()
-layout()
-loading.textContent = 'Loading scenery…'
-makeScene(
-  canvas,
-  state,
-  model,
-  () => {
-    preset.value = 'custom'
-    syncScene()
-  },
-  {
-    scenery(done, total) {
-      if (!loading.classList.contains('failed'))
-        loading.textContent = 'Loading scenery · ' + done + '/' + total
-    },
-    beforeBuild: () => building(model),
-  },
-)
-  .then(async (scene) => {
-    viewer = scene
+
+// Keep one viewer for the session, but don't initialise WebGL until a model
+// is requested. The same routes work in the offline HTML and on Pages.
+let started = false
+function navigate() {
+  const next = selectedModel()
+  if (!next) {
+    if (dialog.open) dialog.close()
+    if (hints.matches(':popover-open')) hints.hidePopover()
+    stage.hidden = true
+    collection.hidden = false
+    document.title = '3Diorama'
+    if (started) catalogue.restore(model.id)
+    return
+  }
+  const entering = stage.hidden
+  stage.hidden = false
+  collection.hidden = true
+  if (!started) {
+    started = true
+    model = next
+    Object.assign(state, model.defaults)
+    identify()
+    update()
     layout()
-    await rendering()
-    ready()
-    await loadSelection()
-    if (tuningEnabled) {
-      import('./dev/panel').then(({ mountPanel }) => {
-        syncPanel = mountPanel({
-          state,
-          view,
-          dimensions,
-          current: () => model,
-          locked: () => locks[model.id],
-          apply(settings, drag) {
-            if (settings.film !== state.film) filmOverride = settings.film
-            photoEdits.forgetChanged(settings)
-            environmentEdits.forgetChanged(settings)
-            Object.assign(state, settings)
-            update(drag)
-          },
-          loadDefaults,
-          setBefore: scene.setBefore!,
-          setShadowView: scene.setShadowView!,
-        })
-      })
+    startViewer()
+  } else {
+    if (entering) {
+      if (next !== model) loading.dataset.startup = ''
+      hudHidden = isPhoto = false
+      layout()
+      document.title = '3Diorama — ' + model.maker + ' ' + model.name
     }
-  })
-  .catch((error) => {
-    console.error(error)
-    view.setAttribute('aria-busy', 'false')
-    loading.hidden = false
-    loading.classList.add('failed')
-    loading.textContent =
-      'Unable to start 3D view. Open this page in a WebGL 2 browser with graphics acceleration enabled.'
-  })
+    void loadSelection()
+  }
+  if (entering) canvas.focus({ preventScroll: true })
+}
+window.addEventListener('hashchange', navigate)
+navigate()
+
+function startViewer() {
+  loading.textContent = 'Loading scenery…'
+  makeScene(
+    canvas,
+    state,
+    model,
+    () => {
+      preset.value = 'custom'
+      syncScene()
+    },
+    {
+      scenery(done, total) {
+        if (!loading.classList.contains('failed'))
+          loading.textContent = 'Loading scenery · ' + done + '/' + total
+      },
+      beforeBuild: () => building(model),
+    },
+  )
+    .then(async (scene) => {
+      viewer = scene
+      layout()
+      await rendering()
+      ready()
+      await loadSelection()
+      if (tuningEnabled) {
+        import('./dev/panel').then(({ mountPanel }) => {
+          syncPanel = mountPanel({
+            state,
+            view,
+            dimensions,
+            current: () => model,
+            locked: () => locks[model.id],
+            apply(settings, drag) {
+              if (settings.film !== state.film) filmOverride = settings.film
+              photoEdits.forgetChanged(settings)
+              environmentEdits.forgetChanged(settings)
+              Object.assign(state, settings)
+              update(drag)
+            },
+            loadDefaults,
+            setBefore: scene.setBefore!,
+            setShadowView: scene.setShadowView!,
+          })
+        })
+      }
+    })
+    .catch((error) => {
+      console.error(error)
+      view.setAttribute('aria-busy', 'false')
+      loading.hidden = false
+      loading.classList.add('failed')
+      loading.textContent =
+        'Unable to start 3D view. Open this page in a WebGL 2 browser with graphics acceleration enabled.'
+    })
+}

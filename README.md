@@ -2,9 +2,13 @@
 
 **[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all three aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
 
-## Choose an aircraft
+## Choose a model
 
-The aircraft selector opens on **Ilyushin Il-2 Sturmovik** over Kursk. Choose a scene from the menu, or append its identifier to the viewer address.
+3Diorama opens on the **Collection**. Pick a preview to load the 3D scene. The grid button at the top left of the viewer takes you back to the collection and keeps your search. Browser Back and Forward work between the collection and individual models.
+
+Type a model name or manufacturer into **Search models** to filter as you type. For example, `IL 2` and `Il-2` both find the Sturmovik. Press **/** to focus search, **Enter** to open the first match, or **Esc** to clear the filter. Use **↓** to focus the first match and **←** or **→** to browse the results.
+
+You can also open a model directly by adding its identifier to the viewer address.
 
 | Aircraft | Scene | Identifier |
 | --- | --- | --- |
@@ -18,7 +22,7 @@ With a tab focused, **←** and **→** switch tabs. Press **↓** to enter the 
 
 Press **Tab** to hide the whole HUD. Press **Tab** again or **Esc** to restore it. This works from either mode, even with photo guides or aircraft information open. In photo mode the image expands within the selected crop. **Shift+Tab** still moves keyboard focus backwards.
 
-Use **Historical** in the top bar or tap the filmstrip icon on smaller screens. **Off** keeps the original colours and is the default. **B&W** gives a warm monochrome print. **Colour** gives a vintage colour print with cooler shadows and warm highlights. Both historical looks have more visible grain than in 5.1.
+Open the **Historical** dropdown in the top bar or tap the filmstrip icon on smaller screens. **Off** keeps the original colours and is the default. **B&W** gives a warm monochrome print. **Colour** gives a vintage colour print with cooler shadows and warm highlights. Both historical looks have more visible grain than in 5.1.
 
 Press **F** for B&W or **C** for historical colour. Press the same key again to return to Off. Both shortcuts work with the HUD hidden. The look stays set across aircraft and camera changes and applies to saved photos. Monochrome filenames include `Historical` and historical colour filenames include `Historical-Colour`.
 
@@ -44,7 +48,7 @@ Orbit or adjust the shot to turn it into a **Custom scene**. Choose **Original s
 
 A small indicator shows scenery loading, aircraft assembly and rendering. It clears when the first frame is ready. During photo export, **Save photo** shows the rendering and PNG encoding stages. Both indicators respect the browser’s reduced-motion preference.
 
-Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
+Press **?** or click the **?** button beside Reset view to show or hide the controls guide. Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
 
 All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
@@ -74,7 +78,7 @@ For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the 
 
 ## Tune a scene
 
-Open [the viewer with live tuning](https://vip32.github.io/3diorama/?debug) or add `?debug` before the aircraft identifier, for example `/?debug#stuka`. The normal public URL keeps the panel disabled. In local development, run `npm run dev` and press **D** or click **Tune**. The nine groups cover atmosphere, clouds, lighting, shadows, aircraft, weathering, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
+Open [the collection with live tuning](https://vip32.github.io/3diorama/?debug) and select a model, or add `?debug` before the aircraft identifier, for example `/?debug#stuka`. The normal public URL keeps the panel disabled. In local development, run `npm run dev`, open a model and press **D** or click **Tune**. The nine groups cover atmosphere, clouds, lighting, shadows, aircraft, weathering, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
 
 - **Before** uses the settings from when you opened the panel. **Set before** saves the current settings for comparison. **After** shows your live edits.
 - **Split** shows both looks through one camera. Drag the divider or use the slider. Orbit, zoom, pan, focal length, focus, crop and aircraft pose stay aligned on both sides, even when you resize the window. Selecting an aircraft, a scene preset or **Random** starts a fresh comparison for that scene. PNG exports always use **After**.
@@ -136,7 +140,8 @@ For aircraft geometry changes, run `npm run model -- <id>` locally and commit th
 1. Create a model factory in `src/`. Use metres and the same axis conventions. The existing optics expect a mesh named `Perspex hood`, a mesh named `Spinner` with `spinnerSides` segments, and a group named `Propeller` for the solid blades.
 2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, propeller, cockpit, terrain, lighting defaults and six camera presets. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
 3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts). Import at least one credited photo from `assets/references/` in [src/referencePhotos.ts](src/referencePhotos.ts) for the aircraft’s Photos tab.
-4. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
+4. Save a landscape preview as `assets/collection/models/your-id.webp`. The collection uses the model’s name, maker, setting and era from the catalogue.
+5. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
 
 ## Light and optics
 

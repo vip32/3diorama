@@ -4,16 +4,50 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/collection.css" />
     <title>3Diorama</title>
     <meta name="application-name" content="3Diorama" />
     <meta name="theme-color" content="#111a24" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231c3d6c'/%3E%3Ccircle cx='16' cy='16' r='10' fill='white'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23bc4032'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="/assets/collection/mark.svg?inline" />
   </head>
   <body>
-    <main>
+    <section id="collection" role="main" aria-labelledby="brand">
+      <div class="collection-inner">
+        <h1 id="brand"><img src="/assets/collection/mark.svg" alt="" width="144" height="116" />3Diorama</h1>
+        <div class="model-filter" role="search">
+          <i data-lucide="search"></i>
+          <input
+            type="search"
+            id="modelSearch"
+            aria-label="Filter by model name or manufacturer"
+            aria-keyshortcuts="/"
+            placeholder="Search models"
+            autocomplete="off"
+            spellcheck="false"
+            aria-controls="modelList"
+            disabled
+          />
+          <kbd aria-hidden="true">/</kbd>
+          <button id="clearSearch" class="icon" aria-label="Clear search" hidden>
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div id="modelCount" role="status" class="pending">Loading collection…</div>
+        <nav id="modelList" aria-label="Choose a model"></nav>
+        <template id="modelCard">
+          <a class="model-card">
+            <img class="model-preview" alt="" width="1080" height="608" />
+            <span class="model-caption">
+              <span class="model-maker"></span>
+              <strong class="model-title"></strong>
+              <span class="model-setting"><i data-lucide="map-pin"></i><span></span></span>
+            </span>
+            <span class="model-open"><i data-lucide="arrow-right"></i></span>
+          </a>
+        </template>
+      </div>
+    </section>
+    <main id="viewer" hidden>
       <div id="view" aria-busy="true">
         <canvas
           tabindex="0"
@@ -25,32 +59,28 @@
       <div id="shade"></div>
       <div id="loading" role="status" aria-atomic="true" data-startup>Loading diorama…</div>
       <header>
+        <a
+          id="collectionLink"
+          class="glass pill"
+          href="#collection"
+          aria-label="Back to collection"
+          title="Back to collection"
+          ><i data-lucide="layout-grid"></i><span>Collection</span></a
+        >
         <button id="leave" class="pill glass"><i data-lucide="arrow-left"></i>Back to diorama</button>
-        <div id="historical" class="pill glass" role="group" aria-label="Historical film" data-style="off">
-          <i data-lucide="film"></i><span>Historical</span>
-          <button value="off" aria-pressed="true" title="Original colours">Off</button>
-          <button
-            value="mono"
-            aria-pressed="false"
-            aria-keyshortcuts="F"
-            title="Historical black-and-white film (F)"
-          >
-            B&amp;W
-          </button>
-          <button
-            value="colour"
-            aria-pressed="false"
-            aria-keyshortcuts="C"
-            title="Historical colour film (C)"
-          >
-            Colour
-          </button>
-          <select id="filmStyle" aria-label="Historical film">
+        <label
+          id="historical"
+          class="picker glass pill"
+          data-style="off"
+          title="Historical film (F for B&amp;W, C for colour)"
+        >
+          <i data-lucide="film"></i><span id="filmName">Historical</span><i data-lucide="chevron-down"></i>
+          <select id="filmStyle" aria-label="Historical film" aria-keyshortcuts="F C">
             <option value="off">Off · Original colours</option>
             <option value="mono">Historical B&amp;W</option>
             <option value="colour">Historical colour</option>
           </select>
-        </div>
+        </label>
         <div id="sceneChoices" class="pill glass" role="group" aria-label="Scene variations">
           <label for="scenePreset" title="Scene presets (← / →)">
             <i data-lucide="layers"></i><span id="sceneName">Scene presets</span
@@ -143,10 +173,22 @@
         <i data-lucide="sliders-horizontal"></i>Environment
       </button>
       <div id="tools">
-        <span><i data-lucide="rotate-3d"></i>Drag to orbit</span>
-        <span><i data-lucide="mouse"></i>Scroll or +/− to zoom</span>
-        <span><i data-lucide="move"></i>Right-drag to pan</span>
-        <span><kbd>Tab</kbd> Hide HUD</span>
+        <button
+          id="help"
+          class="icon glass"
+          popovertarget="hints"
+          aria-label="View controls"
+          aria-keyshortcuts="?"
+          title="View controls (?)"
+        >
+          ?
+        </button>
+        <div id="hints" class="glass" popover>
+          <span><i data-lucide="rotate-3d"></i>Drag to orbit</span>
+          <span><i data-lucide="mouse"></i>Scroll or +/− to zoom</span>
+          <span><i data-lucide="move"></i>Right-drag to pan</span>
+          <span><kbd>Tab</kbd> Hide HUD</span>
+        </div>
         <button id="home" class="icon glass" aria-label="Reset view" title="Reset view (R)">
           <i data-lucide="scan"></i>
         </button>

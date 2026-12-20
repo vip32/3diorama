@@ -2,12 +2,22 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'vite'
+import { models } from '../src/models'
 
-test('the offline viewer embeds the photo gallery and opt-in tuning without the project writer', async () => {
+test('the offline viewer embeds the collection, photo gallery and opt-in tuning without the project writer', async () => {
   const bundle = await build({ logLevel: 'silent', build: { write: false } })
   assert('output' in bundle)
   const page = bundle.output.find((file) => file.fileName === 'index.html')
   assert(page?.type === 'asset' && typeof page.source === 'string')
+  assert.deepEqual(
+    bundle.output.map((file) => file.fileName),
+    ['index.html'],
+  )
+  const artwork = ['valley.webp', ...models.map((model) => 'models/' + model.id + '.webp')]
+  for (const file of artwork) {
+    const data = readFileSync('assets/collection/' + file, 'base64')
+    assert(page.source.includes('data:image/webp;base64,' + data), 'Missing offline artwork ' + file)
+  }
   const references = 'assets/references'
   const photos = readdirSync(references).filter((file) => file.endsWith('.jpg'))
   assert(photos.length > 0)

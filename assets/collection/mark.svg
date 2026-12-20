@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 116" fill="none">
+  <defs>
+    <linearGradient id="light" x2="0.22" y2="1">
+      <stop stop-color="#fff5ce"/>
+      <stop offset="1" stop-color="#efb967"/>
+    </linearGradient>
+  </defs>
+  <!-- Morning sun and the far ridge -->
+  <circle cx="49" cy="31" r="13" fill="url(#light)"/>
+  <path d="m22 56 18-21 7 9 10-6 7 9-26 13z" fill="#e2ae61"/>
+  <path d="m38 55 38-47 21 28 8-7 21 27-32-3-19-9-13 9Z" fill="url(#light)"/>
+  <path d="M75 15 57 42l14-10 5 5 4-9 12 10zM104 35l-7 11 7-3 10 5z" fill="#253443"/>
+  <!-- A winding valley on an isometric plinth -->
+  <path d="M5 61 36 49l16 2-23 11 42 21 44-21-26-12 15-1 35 12-68 34z" fill="url(#light)"/>
+  <path d="M23 62c17-8 39-16 60-16-16 5-23 9-19 12 5 4 22 5 4 12L54 76z" fill="#ffe1a0"/>
+  <path d="M89 47c-14 5-21 8-15 10 11 4 24 6 6 15l-16 9 8 4 49-23z" fill="#edb665"/>
+  <path d="M5 66 69 98v11L5 77z" fill="#ffd58d"/>
+  <path d="m139 66-65 32v11l65-32z" fill="#cf914a"/>
+  <path d="M14 58V42m-5 8 5-10 5 10m-11 5 6-10 6 10m107 3V43m-5 8 5-10 5 10m-11 5 6-10 6 10" stroke="#ffdf9a" stroke-width="2.3" stroke-linejoin="round"/>
+</svg>
