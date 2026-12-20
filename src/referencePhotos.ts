@@ -5,6 +5,8 @@ import winter from '../assets/references/ju87-winter.jpg'
 import skis from '../assets/references/ju87-skis.jpg'
 import mh434 from '../assets/references/spitfire-mh434.jpg'
 import cockpit from '../assets/references/spitfire-cockpit.jpg'
+import release from '../assets/references/f4-release.jpg'
+import formation from '../assets/references/f4-formation.jpg'
 
 export const licenses = {
   'CC BY-SA 2.0': 'https://creativecommons.org/licenses/by-sa/2.0/',
@@ -24,6 +26,28 @@ type ReferencePhoto = {
 }
 
 export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePhoto[]]> = {
+  f4: [
+    {
+      src: release,
+      alt: 'Four Phantoms dropping bombs behind a twin-engine Destroyer.',
+      title: 'Bomb release · August 1966',
+      caption:
+        'A U.S. Air Force photograph captures the spacing of the bombs below four F-4Cs over North Vietnam.',
+      credit: 'U.S. Air Force, 020903-O-9999R-007',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:F-4Cs_RB-66C_bombing_Vietnam_1966.jpeg',
+    },
+    {
+      src: formation,
+      alt: 'A dark camouflaged Phantom flies alongside three light-coloured F-4Cs.',
+      title: 'Southeast Asia · 1966',
+      caption:
+        'The nearest jet wears the new camouflage scheme. The other three retain their earlier grey and white paint.',
+      credit: 'U.S. Air Force, 110330-F-DW547-004',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:F-4Cs_over_Southeast_Asia_1966.jpg',
+    },
+  ],
   il2: [
     {
       src: kursk,

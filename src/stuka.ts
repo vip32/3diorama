@@ -1,6 +1,8 @@
+import { flightKit } from './flightKit'
 import * as T from 'three'
-import { grid, paint, section, spinnerSides, canopyFrames, workshop, type P } from './geometry'
-import { aviator } from './pilot'
+import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
+import { canopyFrames } from './canopy'
+import { crewStation, instruments } from './instruments'
 import { stukaBody, stukaWing, winterPart } from './winter'
 
 const tau = 2 * Math.PI
@@ -293,33 +295,24 @@ export function buildStuka() {
   rod([9.791, -0.176, 0], [10.117, -0.456, 0], 0.044, ash)
   // Two seats under a continuous faceted hood. The gunner faces the tail.
   block([4.637, 0.462, 0], [2.189, 0.071, 0.74], black)
+  const kit = flightKit('luftwaffe')
   for (const x of [4.035, 5.313]) {
     const rear = x > 5
-    const seated = aviator(model, true)
-    seated.name = rear ? 'Radio operator' : 'Pilot'
+    const seated = crewStation(model, kit, rear)
     seated.position.set(x, rear ? 0.34 : 0.392, 0)
     if (rear) seated.rotation.y = Math.PI
-    const back = x + (rear ? -0.173 : 0.177)
-    block([back, 0.656, 0], [0.062, 0.45, 0.449], green)
-    block([back, 0.898, 0], [0.083, 0.211, 0.218], iron, 0.032)
     for (const s of sides) rod([x - 0.357, 0.488, s * 0.301], [x + 0.344, 0.491, s * 0.301], 0.028, green)
   }
-  block([3.682, 0.644, 0], [0.099, 0.28, 0.58], black)
-  for (let row = 0; row < 2; row++)
-    for (let i = -2; i <= 2; i++) {
-      const y = 0.598 + 0.106 * row,
-        z = i * 0.103
-      rod([3.729, y, z], [3.745, y, z], 0.042, steel, 0.044, 24)
-      rod([3.744, y, z], [3.749, y, z], 0.036, black, 0.036, 24)
-      rod([3.75, y, z], [3.75, y + 0.019, z + 0.008 * i], 0.0023, enamel)
-    }
-  block([3.701, 0.798, 0], [0.138, 0.061, 0.099], green)
-  block(
-    [3.746, 0.86, 0],
-    [0.009, 0.095, 0.103],
-    new T.MeshPhysicalMaterial({ color: '#a9c2b9', transparent: true, opacity: 0.28 }),
-    0.002,
-  ).rotation.z = 0.15
+  // Control column and throttle enter the palms just below the panel.
+  for (const [x, h, z] of [
+    [3.812, 0.59, -0.029],
+    [3.818, 0.593, 0.223],
+  ]) {
+    rod([x - 0.051, 0.485, z], [x, h, z], 0.014, iron)
+    rod([x, h - 0.041, z], [x, h + 0.046, z], 0.016, black)
+    rod([x, h + 0.046, z], [x, h + 0.05, z], 0.007, steel)
+  }
+  instruments(model, kit, [3.733, 0.644, 0])
   block([4.679, 0.626, 0], [0.367, 0.282, 0.548], green)
   for (const s of sides) {
     for (let i = 0; i < 4; i++) block([4.61, 0.547 + 0.044 * i, 0.279 * s], [0.159, 0.022, 0.03], black)
@@ -380,15 +373,24 @@ export function buildStuka() {
     grid(103, 48, (u, v) => [...pane(3.25 + 2.705 * u, v), u, v]),
     paneMat,
   ).name = 'Perspex hood'
-  const strut = canopyFrames(model, green, black, steel)
-  for (const x of [3.265, 3.664, 3.731, 3.989, 4.271, 4.586, 4.671, 5.082, 5.538, 5.603, 5.89]) {
-    const heavy = [3.664, 4.586, 5.082, 5.603].includes(x)
-    strut(
-      Array.from({ length: 29 }, (_, i) => pane(x, i / 28)),
-      heavy ? 0.023 : 0.012,
-      heavy ? ash : green,
-    )
-  }
+  canopyFrames(model, kit, pane, (bar) => {
+    for (const x of [3.265, 3.664, 3.731, 3.989, 4.271, 4.586, 4.671, 5.082, 5.538, 5.603, 5.89]) {
+      const heavy = [3.664, 4.586, 5.082, 5.603].includes(x)
+      bar((u) => [x, u], heavy ? 0.023 : 0.012, heavy ? '#989e96' : undefined)
+    }
+    for (const s of sides) {
+      const f = (t: number) => (s > 0 ? t : 1 - t)
+      for (const v of [0, 0.156, 0.318])
+        bar((u) => [3.26 + 2.595 * u, f(v)], v === 0 ? 0.025 : 0.011, v === 0 ? '#cbcbbd' : undefined)
+      for (const [a, b] of [
+        [4.274, 4.625],
+        [5.084, 4.652],
+        [5.591, 5.085],
+      ]) {
+        bar((u) => [a + (b - a) * u, f(0.325 * u)], 0.012)
+      }
+    }
+  })
   for (const s of sides) {
     const f = (t: number) => (s > 0 ? t : 1 - t)
     mesh(
@@ -412,23 +414,6 @@ export function buildStuka() {
       0.013,
       ash,
     )
-    for (const v of [0, 0.156, 0.318]) {
-      strut(
-        Array.from({ length: 33 }, (_, i) => pane(3.26 + (2.595 * i) / 32, f(v))),
-        v === 0 ? 0.025 : 0.011,
-        v === 0 ? enamel : green,
-      )
-    }
-    for (const [a, b] of [
-      [4.274, 4.625],
-      [5.084, 4.652],
-      [5.591, 5.085],
-    ]) {
-      strut(
-        Array.from({ length: 10 }, (_, i) => pane(a + ((b - a) * i) / 9, f((0.325 * i) / 9))),
-        0.012,
-      )
-    }
     for (let j = 0; j < 20; j++) {
       const [x, y, z] = pane(3.57 + j * 0.109, f(0))
       oval([x, y - 0.048, z + 0.043 * s], [0.006, 0.006, 0.007], steel)

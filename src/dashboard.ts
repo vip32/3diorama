@@ -1,0 +1,460 @@
+import * as T from 'three'
+import { assemble, type Service } from './flightKit'
+import { grid, paint, workshop, type P } from './geometry'
+
+// Pilot's view, in millimetres from the upper left. One dial drawing
+// drives the printed fascia, the turned bezel and the recessed glass.
+type Kind = 'scale' | 'altimeter' | 'horizon' | 'heading' | 'turn' | 'scope' | 'climb' | 'clock'
+type Dial = [x: number, y: number, radius: number, label: string, value: number, limit: number, kind?: Kind]
+export const dimensions = { raf: [512, 256], luftwaffe: [570, 268], vvs: [607, 295], usaf: [563, 268] }
+const layouts: Record<Service, Dial[]> = {
+  raf: [
+    [167, 64, 39, 'UP', 0.57, 4, 'climb'],
+    [256, 64, 40, '', 0, 0, 'horizon'],
+    [345, 64, 39, 'M.P.H.', 0.47, 500],
+    [167, 152, 34, 'ALT', 0.63, 10, 'altimeter'],
+    [256, 152, 39, '', 0.21, 0, 'heading'],
+    [345, 152, 38, 'TURN', 0.42, 0, 'turn'],
+    [48, 52, 24, 'OXYGEN', 0.62, 10],
+    [79, 153, 25, 'TRIM', 0.52, 10],
+    [35, 192, 23, 'BRAKES', 0.3, 100],
+    [431, 43, 33, 'R.P.M.', 0.58, 40],
+    [477, 105, 24, 'BOOST', 0.72, 20],
+    [467, 164, 22, 'OIL', 0.54, 120],
+    [430, 218, 23, 'FUEL', 0.62, 50],
+  ],
+  luftwaffe: [
+    [63, 54, 34, 'km/h', 0.51, 800],
+    [150, 54, 36, 'km', 0.43, 10, 'altimeter'],
+    [236, 54, 36, '', 0, 0, 'horizon'],
+    [324, 54, 34, 'm/s', 0.34, 30, 'climb'],
+    [426, 51, 35, 'ata', 0.62, 2],
+    [510, 51, 35, 'U/min', 0.68, 35],
+    [65, 140, 33, 'Höhe', 0.38, 1000],
+    [151, 140, 35, 'Wende', 0.6, 0, 'turn'],
+    [236, 140, 36, '', 0.68, 0, 'heading'],
+    [323, 140, 32, 'Druck', 0.37, 10],
+    [425, 136, 35, 'Liter', 0.69, 400],
+    [508, 130, 29, 'Öl', 0.28, 10],
+    [398, 201, 21, '°C', 0.71, 120],
+    [453, 201, 21, '°C', 0.64, 120],
+    [514, 193, 23, 'Volt', 0.82, 30],
+  ],
+  vvs: [
+    [68, 67, 39, 'км/ч', 0.58, 600],
+    [167, 67, 40, 'Высота', 0.49, 10, 'altimeter'],
+    [261, 67, 36, '', 0.31, 0, 'heading'],
+    [354, 70, 37, 'м/с', 0.37, 30, 'climb'],
+    [461, 59, 39, 'об/мин', 0.63, 30],
+    [551, 59, 35, 'Наддув', 0.58, 1500],
+    [68, 162, 36, 'Топливо', 0.61, 500],
+    [165, 163, 38, 'Поворот', 0.44, 0, 'turn'],
+    [265, 166, 43, '', 0.06, 0, 'horizon'],
+    [357, 163, 33, 'Время', 0.2, 12, 'clock'],
+    [460, 155, 40, 'Масло', 0.44, 10],
+    [546, 148, 34, 'Вода', 0.66, 120],
+    [439, 225, 23, '°C', 0.62, 120],
+    [505, 222, 21, '°C', 0.51, 120],
+    [560, 215, 19, 'В', 0.7, 30],
+  ],
+  usaf: [
+    [58, 55, 34, 'KNOTS', 0.53, 800],
+    [151, 55, 37, 'ALT', 0.28, 10, 'altimeter'],
+    [59, 141, 33, 'CLIMB', 0.46, 6, 'climb'],
+    [151, 146, 40, '', 0.2, 0, 'horizon'],
+    [272, 100, 66, '', 0, 0, 'scope'],
+    [394, 42, 27, 'R.P.M.', 0.87, 100],
+    [460, 42, 27, 'R.P.M.', 0.86, 100],
+    [524, 53, 22, 'FUEL', 0.68, 10],
+    [394, 107, 27, 'EGT', 0.66, 1000],
+    [460, 107, 27, 'EGT', 0.65, 1000],
+    [524, 114, 22, 'OIL', 0.63, 10],
+    [394, 172, 26, 'FLOW', 0.57, 10],
+    [460, 172, 26, 'FLOW', 0.58, 10],
+    [524, 174, 22, 'OIL', 0.62, 10],
+  ],
+}
+const observer: Dial[] = [
+  [56, 56, 31, 'KNOTS', 0.53, 800],
+  [140, 56, 31, 'ALT', 0.28, 10, 'altimeter'],
+  [56, 139, 32, '', 0, 0, 'horizon'],
+  [140, 139, 32, '', 0.14, 0, 'heading'],
+  [281, 114, 86, '', 0, 0, 'scope'],
+  [424, 59, 25, 'RANGE', 0.4, 100],
+  [500, 59, 25, 'AZ', 0.67, 60],
+  [456, 144, 36, '', 0.67, 0, 'heading'],
+]
+
+type Pen = CanvasRenderingContext2D
+const tau = 2 * Math.PI
+const ivory = '#e9e3ca'
+function disk(ctx: Pen, x: number, y: number, r: number, fill: string | CanvasGradient) {
+  ctx.fillStyle = fill
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, tau)
+  ctx.fill()
+}
+function label(ctx: Pen, text: string, x: number, y: number, size: number, color = ivory) {
+  ctx.font = 'bold ' + size + 'px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = color
+  ctx.fillText(text, x, y)
+}
+
+function face(ctx: Pen, [x, y, r, name, value, limit, kind = 'scale']: Dial, jet: boolean) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(r / 40, r / 40)
+  const shade = ctx.createRadialGradient(0, 6, 9, 0, 0, 36)
+  shade.addColorStop(0, kind === 'scope' ? '#375d4a' : '#242625')
+  shade.addColorStop(1, kind === 'scope' ? '#102720' : '#0a0c0e')
+  disk(ctx, 0, 0, 36, shade)
+  if (kind === 'scope') {
+    // Faint graticule under the hood of the cathode-ray tube.
+    ctx.strokeStyle = '#b8e4a866'
+    ctx.lineWidth = 0.36
+    for (let n = 1; n < 5; n++) {
+      ctx.beginPath()
+      ctx.arc(0, 0, n * 8, 0, tau)
+      ctx.stroke()
+    }
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(tau / 12)
+      ctx.fillStyle = '#cef7bc80'
+      ctx.fillRect(-0.14, -32, 0.28, 32)
+    }
+    for (let j = -15; j <= 15; j++) {
+      ctx.fillStyle = '#b6ea9218'
+      ctx.fillRect(-Math.sqrt(1000 - 4 * j * j), 2 * j, 2 * Math.sqrt(1000 - 4 * j * j), 0.34)
+    }
+  } else if (kind === 'horizon') {
+    ctx.save()
+    ctx.rotate(jet ? -0.29 : 0.24)
+    disk(ctx, 0, 0, 27, jet ? '#6c4a31' : '#393b3b')
+    ctx.beginPath()
+    ctx.arc(0, 0, 27, Math.PI, tau)
+    ctx.fillStyle = jet ? '#4c7284' : '#56646c'
+    ctx.fill()
+    ctx.fillStyle = ivory
+    for (let i = -3; i <= 3; i++) {
+      const n = i === 0 ? 27 : i % 2 ? 5 : 10
+      ctx.fillRect(-n, 6 * i, 2 * n, 0.8)
+    }
+    ctx.restore()
+    for (let n = -4; n <= 4; n++) {
+      ctx.save()
+      ctx.rotate((n * Math.PI) / 12)
+      ctx.fillStyle = ivory
+      ctx.fillRect(-0.65, -33, 1.3, n % 2 ? 3 : 6)
+      ctx.restore()
+    }
+    ctx.fillStyle = '#f9b250'
+    for (const s of [-1, 1]) ctx.fillRect(s * 7, 1, s * 14, 2)
+    disk(ctx, 0, 2, 2, '#f9b250')
+  } else if (kind === 'turn') {
+    label(ctx, name, 0, -15, 6)
+    label(ctx, 'L                 R', 0, -2, 7)
+    ctx.strokeStyle = ivory
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.arc(0, -16, 35, 0.29 * Math.PI, 0.71 * Math.PI)
+    ctx.stroke()
+    for (let i = -1; i <= 1; i++) ctx.fillRect(i * 13 - 1, 12 - i * i * 3, 2, 10)
+    disk(ctx, 2, 19, 3.8, '#929688')
+    ctx.rotate((value - 0.5) * 1.3)
+    ctx.fillRect(-1, -10, 2, 17)
+    ctx.fillRect(-14, 0, 28, 2.4)
+  } else {
+    const rose = kind === 'heading',
+      climb = kind === 'climb'
+    const clock = kind === 'clock'
+    const circular = rose || clock || kind === 'altimeter'
+    const n = rose ? 72 : clock ? 60 : climb ? (limit === 4 ? 40 : 60) : 50
+    const angle = (t: number) =>
+      rose
+        ? (t - value) * tau
+        : circular
+          ? t * tau
+          : climb
+            ? (t - 0.5) * 5.56 - Math.PI / 2
+            : (t - 0.5) * 5.46
+    const start = (t: number) => {
+      ctx.save()
+      ctx.rotate(angle(t))
+    }
+    for (let i = 0; i <= (circular ? n - 1 : n); i++) {
+      const t = i / n
+      start(t)
+      ctx.fillStyle = !circular && !climb && t > 0.88 ? '#da7556' : ivory
+      const major = i % (rose ? 6 : 5) === 0
+      ctx.fillRect(major ? -0.65 : -0.36, -33, major ? 1.3 : 0.72, major ? 6.6 : 3.1)
+      if (major) {
+        const cardinal = ['N', 'E', 'S', 'W'][i / 18]
+        const number = rose
+          ? cardinal || String(i / 2)
+          : clock && i === 0
+            ? '12'
+            : String(+(limit * (climb ? Math.abs(1 - 2 * t) : t)).toFixed(1))
+        ctx.translate(0, -22.3)
+        if (!rose) ctx.rotate(-angle(t))
+        label(ctx, number, 0, 0, number.length >= 4 ? 4.7 : 6.1)
+      }
+      ctx.restore()
+    }
+    if (rose) {
+      ctx.fillStyle = '#f1c15e'
+      ctx.fillRect(-1, -34, 2, 45)
+      ctx.fillRect(-10, -2, 20, 2)
+    } else {
+      if (name === 'UP') {
+        label(ctx, 'UP', 0, -9, 6)
+        label(ctx, 'DOWN', 0, 10, 5.5)
+      } else label(ctx, name, 0, 10, 5.6)
+      if (kind === 'altimeter' || clock) {
+        start(clock ? 0.76 : 0.18)
+        ctx.fillRect(-1.7, -16, 3.4, 19)
+        ctx.restore()
+      }
+      start(value)
+      ctx.fillStyle = '#080906'
+      ctx.fillRect(-0.1, -28, 3.2, 37)
+      ctx.fillStyle = ivory
+      ctx.beginPath()
+      ctx.moveTo(0, -31)
+      ctx.lineTo(1.7, -7)
+      ctx.lineTo(1.7, 8)
+      ctx.lineTo(-1.7, 8)
+      ctx.lineTo(-1.7, -7)
+      ctx.fill()
+      disk(ctx, 0, 0, 4, '#080909')
+      disk(ctx, 0, 0, 2, '#787668')
+      ctx.restore()
+    }
+  }
+  ctx.restore()
+}
+
+function surface(ctx: Pen, colour = false) {
+  const t = new T.CanvasTexture(ctx.canvas)
+  t.flipY = false
+  t.anisotropy = 4
+  if (colour) t.colorSpace = T.SRGBColorSpace
+  return t
+}
+
+export function dashboard(parent: T.Group, service: Service, rear = false): T.Group {
+  const result = new T.Group()
+  result.name = rear ? 'Rear instrument panel' : 'Instrument panel'
+  parent.add(result)
+  const [w, h] = dimensions[service]
+  const jet = service === 'usaf'
+  const dials = rear && jet ? observer : layouts[service]
+  const parts = new T.Group()
+  const { mesh, rod } = workshop(parts)
+  const steel = paint('#acaaa0', 0.41, 0.7),
+    rubber = paint('#1c1b19', 0.54, 0.12),
+    red = paint('#ad3423', 0.34, 0.31)
+  steel.name = 'Fascia hardware'
+  rubber.name = 'Selector grips'
+  red.name = 'Red indicator'
+  function layer() {
+    const canvas = document.createElement('canvas')
+    canvas.width = w * 3
+    canvas.height = h * 3
+    const ctx = canvas.getContext('2d')!
+    ctx.scale(3, 3)
+    return ctx
+  }
+  const c = layer(),
+    finish = layer()
+  let seed = 812
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  c.fillStyle = { raf: '#27292a', luftwaffe: '#49504e', vvs: '#555c5b', usaf: '#454b4d' }[service]
+  c.fillRect(0, 0, w, h)
+  finish.fillStyle = '#75ad36'
+  finish.fillRect(0, 0, w, h)
+  const at = (x: number, y: number, d: number): P => [d, h / 2 - y, w / 2 - x]
+  function screw(x: number, y: number, r = 2.3) {
+    c.save()
+    c.translate(x, y)
+    c.rotate(rand() * Math.PI)
+    disk(c, 0, 0, r + 1, '#0c0d0e')
+    disk(c, 0, 0, r, '#aba594')
+    disk(c, 0, 0.5, r - 0.6, '#696957')
+    c.fillStyle = '#131516'
+    c.fillRect(-r, -0.46, 2 * r, 0.92)
+    c.restore()
+    disk(finish, x, y, r, '#bb769d')
+  }
+  // Jewel pilot lamps with a broad mounting flange and domed lens.
+  const amber = paint('#ca8336', 0.23, 0.12),
+    green = paint('#477659', 0.23, 0.12)
+  amber.name = 'Amber indicator'
+  green.name = 'Green indicator'
+  function light(x: number, y: number, material: T.Material) {
+    disk(c, x, y, 6.6, '#151616')
+    rod(at(x, y, 0.1), at(x, y, 3), 5.9, steel, 4.8, 14)
+    rod(at(x, y, 3), at(x, y, 4.8), 4.4, material, 3.8, 14)
+    rod(at(x, y, 4.8), at(x, y, 6), 3.8, material, 1.3, 14)
+  }
+  function plate(x: number, y: number, width: number, height: number, color = '#242727') {
+    c.fillStyle = '#0f1113'
+    c.fillRect(x - 1, y - 1, width + 2, height + 2)
+    c.fillStyle = color
+    c.fillRect(x, y, width, height)
+    c.fillStyle = '#babcb665'
+    c.fillRect(x, y, width, 0.65)
+    finish.fillStyle = '#939e40'
+    finish.fillRect(x, y, width, height)
+    for (const dx of [5, width - 5]) for (const dy of [5, height - 5]) screw(x + dx, y + dy)
+  }
+  for (const x of [6, w - 6]) for (const y of [7, h * 0.46, h - 7]) screw(x, y, 3)
+  if (service === 'raf') {
+    plate(119, 11, 274, 190, '#333635')
+    plate(21, 88, 67, 36)
+    label(c, 'UP', 54, 98, 7, '#d7846a')
+    label(c, 'DOWN', 54, 115, 7, '#79bb80')
+    light(97, 38, red)
+    light(97, 59, green)
+    plate(398, 82, 45, 95, '#674f3d')
+    for (let i = 0; i < 3; i++) label(c, ['FUEL', 'PUMP', 'OIL'][i], 421, 99 + i * 29, 6)
+  } else if (jet) {
+    plate(14, 9, rear ? 171 : 184, 190)
+    plate(rear ? 186 : 203, 9, rear ? 190 : 149, 193)
+    plate(rear ? 383 : 359, 9, rear ? 167 : 191, 193)
+    if (rear) {
+      label(c, 'R A D A R', 281, 19, 6)
+      for (const [j, name] of ['STBY', 'XMIT', 'TEST', 'COOL'].entries()) {
+        const x = 38 + j * 42
+        light(x, 185, [amber, green, red, amber][j])
+        label(c, name, x + 16, 185, 5)
+      }
+      for (const [j, name] of ['UHF', 'IFF', 'NAV', 'AUX'].entries()) {
+        const x = 515,
+          y = 111 + j * 24
+        light(x, y, j === 2 ? amber : green)
+        label(c, name, x + 18, y, 5)
+      }
+    } else label(c, 'S C O P E', 272, 20, 6)
+  } else {
+    const x = service === 'vvs' ? 408 : 374
+    plate(16, 8, x - 37, h - 79, service === 'vvs' ? '#333938' : '#3b3e40')
+    plate(x, 8, w - x - 11, h - 38)
+    for (const [j, material] of [red, amber, green].entries()) light(x + 42 + 48 * j, h - 40, material)
+  }
+  // Selector caps, toggle shafts and hex nuts along the bottom strip.
+  const legend = {
+    raf: ['LIGHTS', 'MAG 1', 'MAG 2', 'FUEL', 'PITOT', 'RADIO'],
+    luftwaffe: ['Licht', 'Zündung', 'Funk', 'Heizung', 'Pumpe', 'Netz'],
+    vvs: ['СВЕТ', 'МАГН.', 'ПУСК', 'СЕТЬ', 'РАДИО', 'ФАРА'],
+    usaf: rear
+      ? ['POWER', 'GAIN', 'RANGE', 'FILTER', 'MODE', 'TEST']
+      : ['INST', 'OXY', 'LIGHTS', 'TEST', 'PANEL', 'FUEL'],
+  }[service]
+  const strip = jet ? w - 32 : service === 'raf' ? 308 : 350
+  const left = service === 'raf' ? 88 : 16
+  const top = service === 'raf' ? 207 : h - 58
+  plate(left, top, strip, h - top - 7)
+  for (const [i, name] of legend.entries()) {
+    const x = left + ((i + 0.5) * strip) / 6,
+      y = top + (h - top) * 0.56
+    label(c, name, x, top + 9, 6)
+    const knob = jet ? i === 1 || i === 2 || i === 4 : i === 0
+    const radius = knob ? 10 : 6
+    disk(c, x, y, radius + 2, '#111313')
+    rod(at(x, y, 0.1), at(x, y, 3), radius, steel, radius - 0.6, knob ? 22 : 6)
+    if (knob) {
+      rod(at(x, y, 3), at(x, y, 17), 10, rubber, 9, 18)
+      rod(at(x, y - 7, 17), at(x, y - 0.8, 17), 1, steel, 1, 6)
+    } else {
+      const dy = i % 3 ? -5 : 5
+      rod(at(x, y, 3), at(x, y + dy, 17), 2.6, steel, 1.7, 9)
+      rod(at(x, y + dy, 16), at(x, y + 1.4 * dy, 21), 3.3, i === 3 ? red : rubber, 3, 9)
+    }
+  }
+  const map = surface(c, true),
+    relief = surface(finish)
+  const enamel = new T.MeshStandardMaterial({
+    name: 'Engraved instrument fascia',
+    map,
+    roughnessMap: relief,
+    metalnessMap: relief,
+    bumpMap: relief,
+    bumpScale: 0.042,
+    metalness: 1,
+    roughness: 1,
+  })
+  const glass = new T.MeshPhysicalMaterial({
+    name: 'Instrument glass',
+    map,
+    roughness: 0.22,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.14,
+  })
+  mesh(
+    grid(32, 16, (u, v) => [...at(w * u, h * v, 0), u, v], true),
+    enamel,
+  )
+  for (const dial of dials) {
+    const [x, y, r, , , , kind] = dial
+    const scope = kind === 'scope'
+    const rise = scope ? 23 : 8
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) screw(x + a * (r * 0.78), y + b * (r * 0.78), r > 30 ? 2.45 : 1.75)
+    // The paint runs over the chamfer onto the inner lip. A narrow bright
+    // ring on the exposed edge simulates wear through to the underlying alloy.
+    disk(c, x, y, r + 1.4, '#121315')
+    disk(c, x, y, r, '#43433d')
+    disk(c, x, y, r - 0.75, '#1c1e20')
+    disk(c, x, y, r * 0.927, '#73756e')
+    disk(c, x, y, r * 0.909, '#1b1d1c')
+    disk(finish, x, y, r, '#80705e')
+    disk(finish, x, y, r * 0.935, '#8268bc')
+    disk(finish, x, y, r * 0.9, '#80a04e')
+    face(c, dial, jet)
+    const lip = [
+      [0.855, 1.1],
+      [0.876, rise - 1],
+      [0.9, rise],
+      [0.95, rise],
+      [0.987, rise - 1.6],
+      [1.003, -0.2],
+    ]
+    const segments = scope ? 48 : r > 28 ? 32 : 22
+    const point = (u: number, scale: number, d: number): [number, number, number, number, number] => {
+      const a = x + r * scale * Math.cos(tau * u),
+        b = y + r * scale * Math.sin(tau * u)
+      return [...at(a, b, d), a / w, b / h]
+    }
+    mesh(
+      grid(segments, lip.length - 1, (u, v) => {
+        const [radius, d] = lip[Math.round(v * (lip.length - 1))]
+        return point(u, radius, d)
+      }),
+      enamel,
+    )
+    mesh(
+      grid(segments, 3, (u, v) => point(u, 0.0001 + v * 0.872, 2.5 + (1 - v * v) * (scope ? 3 : 1.2))),
+      glass,
+    )
+  }
+  // Pigment, roughness and height share the same small nicks in the paint.
+  const width = c.canvas.width,
+    height = c.canvas.height
+  const colour = c.getImageData(0, 0, width, height),
+    mask = finish.getImageData(0, 0, width, height)
+  for (let i = 0; i < colour.data.length; i += 4) {
+    const grain = rand() - 0.5
+    const worn = rand() < 0.0012
+    const lift = worn ? 67 : grain * 12
+    for (let j = 0; j < 3; j++) colour.data[i + j] += lift
+    mask.data[i] += worn ? -38 : grain * 14
+    mask.data[i + 1] += worn ? -62 : grain * 23
+    if (worn) mask.data[i + 2] = 193
+  }
+  c.putImageData(colour, 0, 0)
+  finish.putImageData(mask, 0, 0)
+  assemble(result, parts)
+  return result
+}

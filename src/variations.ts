@@ -28,6 +28,56 @@ type NamedScene = Composition & { name: string }
 // Each camera uses the aircraft's own framing and focal length. Keep film,
 // fine tuning, interaction preferences and photo output separate from the shot.
 export const scenes: Record<AircraftId, [NamedScene, NamedScene, NamedScene]> = {
+  f4: [
+    {
+      name: 'River crossing',
+      view: 'profile',
+      conditions: {
+        weather: 1,
+        time: 7.25,
+        azimuth: -23,
+        cloud: 5,
+        visibility: 39,
+        bank: 12,
+        dive: 9,
+        aperture: 6.3,
+        exposure: 0.1,
+        shutter: 320,
+      },
+    },
+    {
+      name: 'Into the valley',
+      view: 'chase',
+      conditions: {
+        weather: 1,
+        time: 15.75,
+        azimuth: 119,
+        cloud: 4,
+        visibility: 49,
+        bank: -15,
+        dive: 24,
+        aperture: 8,
+        exposure: -0.1,
+        shutter: 320,
+      },
+    },
+    {
+      name: 'Monsoon break',
+      view: 'nose',
+      conditions: {
+        weather: 3,
+        time: 16.25,
+        azimuth: -62,
+        cloud: 48,
+        visibility: 27,
+        bank: -31,
+        dive: 13,
+        aperture: 4,
+        exposure: 0.4,
+        shutter: 320,
+      },
+    },
+  ],
   il2: [
     {
       name: 'First light',

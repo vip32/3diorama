@@ -92,6 +92,17 @@ export const factory = {
     shutter: 800,
   },
   spitfire: channel,
+  f4: {
+    ...channel,
+    time: 17.5,
+    azimuth: -125,
+    cloud: 6,
+    visibility: 42,
+    lens: 51,
+    bank: -16,
+    dive: 12,
+    exposure: -0.1,
+  },
 }
 export type AircraftId = keyof typeof factory
 export type ProjectDefaults = Partial<Record<AircraftId, Settings>>

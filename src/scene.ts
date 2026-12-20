@@ -14,6 +14,8 @@ import { aircraftShadows, highCloud, shadowResponse } from './shadows'
 import salient from '../assets/salient.png'
 import kursk from '../assets/kursk.png'
 import aerial from '../assets/steppe.png'
+import valley from '../assets/vietnam.webp'
+import jungle from '../assets/jungle.webp'
 import river from '../assets/stalingrad.png'
 import streets from '../assets/volga.png'
 import channel from '../assets/channel.png'
@@ -26,7 +28,7 @@ const { degToRad } = T.MathUtils
 // elevations fade out instead of sampling an adjacent row of the weather atlas.
 const skyShader = `
 uniform sampler2D clouds, atlas, nadir, volumeLayer, landscape, overhead, nearField;
-uniform bool winter, steppe;
+uniform bool winter, steppe, tropical;
 ${skyDirection}
 uniform float level, clarity, warmth, hazeStrength;
 uniform vec3 skyTint, cloudTint;
@@ -41,6 +43,17 @@ uniform mat4 invProj;
 vec3 expandPlate(vec3 c){
   vec3 c2=clamp(c*c,0.,1.16);
   return .73*c2+.86*c2*c2*c2*c2;
+}
+// Overlap both pairs of margins to keep a consistent terrain scale in
+// steep views without a discontinuity at the edge of the aerial plate.
+vec3 tiledAerial(vec2 position){
+  vec2 p=fract(position)*.94;
+  vec2 w=smoothstep(vec2(0.),vec2(.06),p);
+  vec3 row=mix(textureLod(overhead,p+vec2(.94,0.),0.).rgb,
+               textureLod(overhead,p,0.).rgb,w.x);
+  vec3 other=mix(textureLod(overhead,p+.94,0.).rgb,
+                 textureLod(overhead,p+vec2(0.,.94),0.).rgb,w.x);
+  return mix(other,row,w.y);
 }
 void main(){
   vec3 dir=skyDirection();
@@ -105,22 +118,27 @@ void main(){
     vec3 wide=textureLod(landscape,farUV+vec2(sector<1.?0.:.9,0.),0.).rgb;
     vec3 close=textureLod(nearField,nearUV+vec2(sector<1.?.9:0.,0.),0.).rgb;
     vec3 battle=mix(wide,close,sector<1.?1.-edge:edge);
-    // A stereographic projection preserves the proportions of the tanks
-    // through the orbit. Overlap the outer rows and columns where the
-    // overhead photograph repeats, away from the straight-down view.
-    vec2 p=fract(.532+lookDown*1.71)*.94;
-    vec2 w=smoothstep(vec2(0.),vec2(.06),p);
-    vec3 row=mix(textureLod(overhead,p+vec2(.94,0.),0.).rgb,
-                 textureLod(overhead,p,0.).rgb,w.x);
-    vec3 other=mix(textureLod(overhead,p+.94,0.).rgb,
-                   textureLod(overhead,p+vec2(0.,.94),0.).rgb,w.x);
-    vec3 down=mix(other,row,w.y);
+    vec3 down=tiledAerial(.532+lookDown*1.71);
     battle=mix(battle,down,smoothstep(.435,.51,depth));
     if(weather==2)battle*=vec3(.813,.874,.942);
     if(weather==3)battle*=vec3(.40,.498,.634);
     float dust=.045*exp(-depth*4.75);
     battle=mix(battle,vec3(.811,.74,.651),dust);
     color=mix(battle,color,smoothstep(.003,.052,elevation));
+  }
+  if(tropical){
+    // Keep the distant ridges level through an orbit. Crossfade the two
+    // tree-lined margins, then project the independent vertical aerial below.
+    float turn=heading+.07;
+    float x=fract(.455+(turn*6.+.16*sin(3.*turn))/6.2831853)*.89;
+    vec2 uv=vec2(x,clamp(.952+1.85*elevation,.002,.998));
+    vec3 valley=mix(textureLod(landscape,uv+vec2(.89,0.),0.).rgb,
+                    textureLod(landscape,uv,0.).rgb,smoothstep(.0,.11,x));
+    vec3 jungle=tiledAerial(.53+lookDown*2.15);
+    vec3 terrain=mix(valley,jungle,smoothstep(.445,.514,-elevation));
+    if(weather==2)terrain*=vec3(.82,.88,.94);
+    if(weather==3)terrain*=vec3(.47,.54,.67);
+    color=mix(terrain,color,smoothstep(.001,.043,elevation));
   }
   vec3 clearSky=skylight(dir);
   float toward=max(dot(dir,sunVector),0.);
@@ -207,6 +225,7 @@ function atmosphere(
       nadir: { value: ground },
       winter: { value: false },
       steppe: { value: false },
+      tropical: { value: false },
       landscape: { value: null as T.Texture | null },
       overhead: { value: null as T.Texture | null },
       nearField: { value: null as T.Texture | null },
@@ -276,16 +295,20 @@ export async function makeScene(
   const manager = new T.LoadingManager()
   manager.onProgress = (_, done, total) => progress.scenery(done, total)
   const loader = new T.TextureLoader(manager)
-  const [clouds, atlas, ground, city, streetsMap, distant, close, fields] = await Promise.all([
-    loader.loadAsync(channel),
-    loader.loadAsync(weather),
-    loader.loadAsync(nadir),
-    loader.loadAsync(river),
-    loader.loadAsync(streets),
-    loader.loadAsync(salient),
-    loader.loadAsync(kursk),
-    loader.loadAsync(aerial),
-  ])
+  const [clouds, atlas, ground, city, streetsMap, distant, close, fields, ridges, forest] = await Promise.all(
+    [
+      loader.loadAsync(channel),
+      loader.loadAsync(weather),
+      loader.loadAsync(nadir),
+      loader.loadAsync(river),
+      loader.loadAsync(streets),
+      loader.loadAsync(salient),
+      loader.loadAsync(kursk),
+      loader.loadAsync(aerial),
+      loader.loadAsync(valley),
+      loader.loadAsync(jungle),
+    ],
+  )
   const volume = cloudVolume(software)
   const shadows = aircraftShadows(volume.noise, tuningEnabled)
   const air = daylight()
@@ -315,7 +338,8 @@ export async function makeScene(
     minFilter: T.LinearMipmapLinearFilter,
   })
   const probe = new T.CubeCamera(0.77, 13, shell)
-  let canopy: T.Object3D
+  let canopy: T.Mesh<T.BufferGeometry, T.Material>
+  let pilot: T.Object3D
   const finish = aircraftFinish()
   let setOptics: ReturnType<typeof optics>
   let skyKey = '',
@@ -404,12 +428,22 @@ export async function makeScene(
     queued = 0
   const focusPoint = new T.Vector3()
   let focussed = false
+  function visible(part: T.Object3D | null): boolean {
+    return !part || (part.visible && visible(part.parent))
+  }
   function focus(x: number, y: number) {
     const ray = new T.Raycaster()
     ray.setFromCamera(new T.Vector2(x, y), camera)
+    // Raycaster distances are radial. Clip against the same plane used for the photograph.
+    ray.near = camera.near / ray.ray.direction.dot(camera.getWorldDirection(new T.Vector3()))
     const hit = ray
       .intersectObject(bank)
-      .find((h) => h.object.visible && h.object.name !== 'Propeller exposure' && h.object.parent?.visible)
+      .find(
+        (h) =>
+          visible(h.object) &&
+          h.object.name !== 'Propeller exposure' &&
+          (h.object !== canopy || canopy.material.depthWrite),
+      )
     if (!hit) return false
     focusPoint.copy(bank.worldToLocal(hit.point))
     focussed = true
@@ -529,7 +563,32 @@ export async function makeScene(
       gl.deleteSync(fence)
     }
   }
+  let seatInView: T.Object3D | undefined
+  let hiddenCrew: T.Object3D | undefined
+  const toCamera = new T.Vector3(),
+    aft = new T.Vector3()
+  function clipForeground() {
+    // When the camera moves back outside the cockpit, restore the crew
+    // and the usual near plane, even if the user zoomed out manually.
+    if (!seatInView && !hiddenCrew) return
+    const distance = controls.getDistance()
+    toCamera.subVectors(camera.position, controls.target).normalize()
+    aft.set(1, 0, 0).applyQuaternion(bank.quaternion)
+    const inside = distance < 1.4 && toCamera.dot(aft) > 0.5 ? seatInView : undefined
+    if (inside !== hiddenCrew) {
+      if (hiddenCrew) for (const part of hiddenCrew.children) part.visible = true
+      if (inside) for (const part of inside.children) part.visible = part.name === 'Hands on controls'
+      hiddenCrew = inside
+      renderer.shadowMap.needsUpdate = true
+    }
+    const near = inside ? Math.max(0.04, distance - 0.326) : 0.04
+    if (camera.near !== near) {
+      camera.near = near
+      camera.updateProjectionMatrix()
+    }
+  }
   controls.addEventListener('change', () => {
+    clipForeground()
     if (!initial) {
       interactive()
       onOrbit()
@@ -574,18 +633,21 @@ export async function makeScene(
     for (const image of textures) image.dispose()
     bank.clear()
     bank.add(aircraft)
+    pilot = aircraft.getObjectByName('Pilot')!
     model = next
-    const side = Math.ceil(model.span * 0.53)
+    const side = Math.ceil(Math.max(model.span, model.length) * 0.53)
     Object.assign(sun.shadow.camera, { left: -side, right: side, top: side, bottom: -side })
     sun.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate = true
     const steppe = model.terrain === 'steppe'
+    const tropical = model.terrain === 'jungle'
     uniforms.winter.value = model.terrain === 'river'
     uniforms.steppe.value = steppe
-    uniforms.landscape.value = steppe ? distant : city
-    uniforms.overhead.value = steppe ? fields : streetsMap
+    uniforms.tropical.value = tropical
+    uniforms.landscape.value = tropical ? ridges : steppe ? distant : city
+    uniforms.overhead.value = tropical ? forest : steppe ? fields : streetsMap
     uniforms.nearField.value = steppe ? close : null
-    canopy = aircraft.getObjectByName('Perspex hood')!
+    canopy = aircraft.getObjectByName('Perspex hood') as T.Mesh<T.BufferGeometry, T.Material>
     setOptics = optics(aircraft, dome.texture, shell.texture, model.prop)
     shellKey = ''
     outline.length = 0
@@ -602,6 +664,7 @@ export async function makeScene(
             .applyQuaternion(unbank),
         )
     })
+    if (!model.prop) return
     for (let i = 0; i < 48; i++) {
       const a = (2 * Math.PI * i) / 48
       outline.push(
@@ -628,12 +691,30 @@ export async function makeScene(
     preset('formation')
   }
   function frame() {
+    // The close views focus on the instruments or the crew through the glazing.
+    const rear = angle === 'rearInstruments'
+    const instruments = angle === 'instruments' || rear
+    seatInView = rear ? bank.getObjectByName('Backseater') : instruments ? pilot : undefined
+    canopy.material.depthWrite = angle !== 'pilot' && !instruments
+    controls.minDistance = instruments ? 0.1 : 2
+    camera.up.set(0, 1, 0)
+    if (instruments) camera.up.applyQuaternion(bank.quaternion)
     controls.target.set(...model.target)
     const freeW = width - inset,
       freeH = height - vertical
     const [az, elev, span, extent, nominalLens] = model.views[angle]
     if (angle === 'cockpit') {
       controls.target.set(...model.cockpit).applyQuaternion(bank.quaternion)
+    }
+    if (instruments) {
+      // Use extra height in portrait crops for the sight and windscreen.
+      const rise = T.MathUtils.clamp(((span * freeH) / freeW - extent) * 0.5, 0, 0.19)
+      const panel = bank.getObjectByName(rear ? 'Rear instrument panel' : 'Instrument panel')!
+      panel.localToWorld(controls.target.set(0, 0.034 + rise, 0))
+    }
+    if (angle === 'pilot') {
+      // Aim in the pilot's seat frame, including the Phantom's nested cockpit.
+      pilot.localToWorld(controls.target.set(-0.055, 0.432, 0.055))
     }
     if (angle === 'profile') controls.target.set(0.37, -0.216, 0)
     if (angle === 'chase') controls.target.set(0.014, -0.24, 0.23)
@@ -646,8 +727,8 @@ export async function makeScene(
       Math.PI / 2 - elev - (offset?.elevation ?? 0),
       az + (offset?.bearing ?? 0),
     )
-    if (angle === 'underside') axis.applyQuaternion(bank.quaternion)
-    if (angle !== 'cockpit') {
+    if (angle === 'underside' || angle === 'pilot' || instruments) axis.applyQuaternion(bank.quaternion)
+    if (angle !== 'cockpit' && angle !== 'pilot' && !instruments) {
       const right = new T.Vector3().crossVectors(camera.up, axis).normalize()
       const up = new T.Vector3().crossVectors(axis, right)
       const scale = (2 * nominalLens * width) / Math.max(36, (22.5 * width) / height)
@@ -661,6 +742,7 @@ export async function makeScene(
     camera.position.copy(axis).multiplyScalar(dist).add(controls.target)
     initial = true
     controls.update()
+    clipForeground()
     invalidate()
   }
   controls.addEventListener('start', () => {

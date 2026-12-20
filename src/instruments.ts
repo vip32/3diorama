@@ -1,152 +1,97 @@
 import * as T from 'three'
-import { paint, workshop } from './geometry'
+import { consoleDetails } from './consoleDetails'
+import { dashboard, dimensions } from './dashboard'
+import { assemble, type FlightKit } from './flightKit'
+import { paint, workshop, type P } from './geometry'
+import { aviator } from './pilot'
+import { flightSeat } from './seat'
 
-// Artwork in panel coordinates, shared by the interactive aircraft and the GLB.
-// The six central flight instruments are grouped on a raised black panel.
-export function instruments(parent: T.Group) {
-  const panel = new T.Group()
-  panel.name = 'Instrument panel and reflector sight'
-  parent.add(panel)
-  const { mesh, rod, block, tube, oval } = workshop(panel)
-  const black = paint('#151718', 0.52, 0.23),
-    steel = paint('#91938c', 0.4, 0.74),
-    liner = paint('#454b39', 0.53, 0.1)
-  const canvas = document.createElement('canvas')
-  canvas.width = 1536
-  canvas.height = 768
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#18191b'
-  ctx.fillRect(0, 0, 1536, 768)
-  ctx.scale(3, 3)
-  ctx.strokeStyle = '#444447'
-  ctx.strokeRect(126, 17, 260, 184)
-  ctx.fillStyle = '#292a2b'
-  ctx.fillRect(127, 18, 258, 182)
-  const gauges: [number, number, number, string, number][] = [
-    [173, 66, 35, 'KNOTS', 0.37],
-    [256, 66, 36, '', 0.04],
-    [338, 66, 33, 'CLIMB', 0.17],
-    [173, 153, 34, 'ALT', 0.63],
-    [256, 153, 35, 'DIRECTION', 0.79],
-    [338, 153, 34, 'TURN', 0.42],
-    [80, 73, 28, 'OXYGEN', 0.13],
-    [46, 144, 26, 'FUEL', 0.45],
-    [100, 143, 21, 'VOLTS', 0.75],
-    [429, 67, 26, 'RPM', 0.61],
-    [479, 111, 21, 'BOOST', 0.29],
-    [422, 134, 25, 'OIL', 0.74],
-    [483, 174, 19, 'TEMP', 0.19],
-    [420, 195, 18, 'FUEL', 0.41],
-  ]
-  function ring(r: number, color: string) {
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.arc(0, 0, r, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  for (const [x, y, r, label, value] of gauges) {
-    ctx.save()
-    ctx.translate(x, y)
-    ring(r + 2, '#777872')
-    ring(r + 1, '#111112')
-    ring(r - 2, '#2c3030')
-    ring(r - 3, '#0e0e0f')
-    ctx.font = 'bold 5px sans-serif'
-    ctx.textAlign = 'center'
-    if (!label) {
-      ctx.save()
-      ctx.rotate(-0.16)
-      ctx.fillStyle = '#52616d'
-      ctx.beginPath()
-      ctx.arc(0, 0, r - 4, Math.PI, 2 * Math.PI)
-      ctx.fill()
-      ctx.fillStyle = '#efebcb'
-      ctx.fillRect(-r + 5, -1, 2 * r - 10, 2)
-      ctx.restore()
-    }
-    for (let i = 0; i < 50; i++) {
-      ctx.save()
-      ctx.rotate(i * 0.113 - 2.77)
-      ctx.fillStyle = i > 43 && label === 'RPM' ? '#b84033' : '#e5e0c3'
-      ctx.fillRect(-0.65, 4 - r, 1.3, i % 5 === 0 ? 6 : 3)
-      if (i % 5 === 0 && label) ctx.fillText(String(i / 5), 0, 16 - r)
-      ctx.restore()
-    }
-    ctx.fillStyle = '#d5d3c7'
-    ctx.fillText(label, 0, r * 0.31)
-    ctx.rotate(5.54 * value - 2.77)
-    ctx.fillRect(-1.15, 7 - r, 2.3, r - 1)
-    ring(3, '#92907b')
-    ctx.restore()
-    const Y = 0.425 - y * 0.001,
-      Z = 0.256 - x * 0.001
-    mesh(new T.TorusGeometry((r + 1) * 0.001, 0.0027, 6, 32), black, [3.965, Y, Z]).rotation.y = Math.PI / 2
-  }
-  const map = new T.CanvasTexture(canvas)
-  map.flipY = false
-  map.colorSpace = T.SRGBColorSpace
-  const face = new T.PlaneGeometry(0.512, 0.256)
-  // V down, viewed from the seat along the negative X axis.
-  const uv = face.getAttribute('uv')
-  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
-  mesh(
-    face,
-    new T.MeshStandardMaterial({ map, roughness: 0.48, metalness: 0.18 }),
-    [3.962, 0.297, 0],
-  ).rotation.y = Math.PI / 2
-  block([3.876, 0.292, 0], [0.17, 0.264, 0.516], black, 0.018)
+// Keep the furniture in the seat's coordinate frame, including the two
+// rear-facing gun positions. The crew themselves remain independently posed.
+export function crewStation(parent: T.Group, kit: FlightKit, rear = false) {
+  const station = new T.Group()
+  station.name = rear ? 'Rear crew station' : 'Pilot station'
+  parent.add(station)
+  flightSeat(station, kit, rear)
+  consoleDetails(station, kit, rear)
+  aviator(station, kit, rear)
+  return station
+}
+
+// Build the support, padded coaming and reflector sight in the same
+// millimetre coordinates as the dial artwork, facing aft towards the seat.
+export function instruments(parent: T.Group, kit: FlightKit, at: P, rear = false) {
+  const panel = dashboard(parent, kit.service, rear)
+  panel.position.set(...at)
+  const parts = new T.Group()
+  const { block, tube, rod } = workshop(parts)
+  const [width, height] = dimensions[kit.service]
+  const z = width / 2,
+    y = height / 2
+  const jet = kit.service === 'usaf'
+  const depth = { raf: 170, luftwaffe: 100, vvs: 92, usaf: 260 }[kit.service]
+  const casing = kit.helmet.clone()
+  casing.name = 'Instrument housing'
+  casing.color.set(jet ? '#303434' : '#242724')
+  casing.roughness = 1
+  const pad = jet ? kit.rubber : kit.edge
+  block([-depth / 2 - 0.5, 0, 0], [depth, height + 9, width + 12], casing, 7)
+  const overhang = jet ? 36 : 6
+  block([(overhang - depth) / 2, y + 5, 0], [depth + overhang, 10, width + 15], kit.rubber, 4)
+  // Pad the lip, turn it down over the ends of the plate and tuck a bead
+  // under the binding. Leave the instrument faces free of overlaps.
   for (const s of [-1, 1]) {
+    const curve: P[] = [
+      [overhang, y + 8, 0],
+      [overhang, y + 8, z * 0.45 * s],
+      [overhang, y + 8, (z - 25) * s],
+      [overhang, y + 5, (z - 1) * s],
+      [overhang, y - 8, (z + 8) * s],
+      [3, y - 59, (z + 8) * s],
+      [1, y - 94, (z + 8) * s],
+    ]
+    tube(curve, jet ? 10 : 8, pad)
     tube(
-      [
-        [3.918, 0.422, 0],
-        [3.92, 0.427, s * 0.139],
-        [3.94, 0.399, s * 0.218],
-        [3.954, 0.319, s * 0.268],
-      ],
-      0.011,
-      black,
+      curve.map(([x, h, b]) => [x + 6, h - 5, b]),
+      1.2,
+      kit.dark,
     )
-    for (let i = 0; i < 4; i++) {
-      const z = s * (0.088 + i * 0.03)
-      rod([3.963, 0.2, z], [3.974, 0.207, z], 0.0053, steel, 0.0031, 10)
-      oval([3.976, 0.207, z], [0.005, 0.005, 0.006], black)
+    rod([1, y - 96, s * (z + 8)], [1, y - 84, s * (z + 8)], 9, kit.dark)
+    rod([2, y - 90, s * (z + 8)], [11, y - 90, s * (z + 8)], 3, kit.steel, 3, 8)
+    // Slotted demister outlets and retaining bands on top of the shroud.
+    for (let i = 0; i < 5; i++) {
+      const side = s * (z - 104 + 16 * i)
+      block([-depth * 0.56, y + 10, side], [depth * 0.51, 2, 8], kit.dark, 1)
     }
-    block([4.226, 0.202, s * 0.274], [0.432, 0.092, 0.041], liner)
-    rod([4.055, 0.277, 0.268 * s], [4.418, 0.277, 0.27 * s], 0.006, black)
-    tube(
-      [
-        [3.934, 0.288, 0.245 * s],
-        [4.095, 0.272, 0.252 * s],
-        [4.336, 0.24, 0.247 * s],
-      ],
-      0.0054,
-      steel,
-    )
-    rod([3.915, 0.411, 0.043 * s], [3.948, 0.491, 0.047 * s], 0.007, liner)
   }
-  // Spade grip and port throttle quadrant.
-  rod([4.031, 0.126, 0], [4.061, 0.196, 0], 0.014, liner)
-  mesh(new T.TorusGeometry(0.051, 0.008, 8, 36), black, [4.061, 0.229, 0]).rotation.y = Math.PI / 2
-  block([4.063, 0.279, 0], [0.026, 0.018, 0.036], black)
-  rod([4.074, 0.28, 0], [4.081, 0.28, 0], 0.007, paint('#a43216'))
-  block([4.117, 0.181, 0.224], [0.15, 0.049, 0.043], black)
-  rod([4.137, 0.167, 0.223], [4.087, 0.232, 0.221], 0.0055, steel)
-  rod([4.087, 0.232, 0.22], [4.087, 0.232, 0.183], 0.011, black)
-  block([3.925, 0.44, 0], [0.096, 0.084, 0.085], black)
-  rod([3.924, 0.478, 0], [3.924, 0.488, 0], 0.033, steel)
-  rod([3.924, 0.488, 0], [3.924, 0.49, 0], 0.029, paint('#4c6048', 0.16, 0.65))
-  for (const s of [-1, 1]) rod([3.96, 0.475, 0.051 * s], [3.945, 0.58, 0.051 * s], 0.0035, black)
-  block(
-    [3.955, 0.532, 0],
-    [0.005, 0.102, 0.107],
-    new T.MeshPhysicalMaterial({
+  if (!rear) {
+    const x = jet ? -87 : -45
+    const lens = jet ? 43 : 32
+    const top = y + (jet ? 46 : 54)
+    const w = lens + 18
+    const rise = jet ? 81 : 95
+    block([x, y + 27, 0], [2 * w, top - y - 4, 2 * w], casing, 7)
+    block([x + w - 1, y + 29, 0], [13, 30, 2 * w - 5], pad, 6)
+    rod([x, top - 5, 0], [x, top + 7, 0], lens + 4, kit.dark, lens + 4, 32)
+    rod([x, top + 7, 0], [x, top + 8, 0], lens + 1, kit.steel, lens + 1, 32)
+    rod([x, top + 8, 0], [x, top + 9, 0], lens, paint('#476155', 0.1, 0.71), lens, 32)
+    for (const s of [-1, 1]) {
+      const arm = s * w
+      rod([x + 35, top - 14, arm], [x + 13, top + rise, arm], 3.7, kit.dark)
+      rod([x - 9, top - 16, arm], [x + 28, top + 20, arm], 3.5, kit.dark)
+      rod([x + 27, top + 17, arm - 4], [x + 27, top + 17, arm + 4], 4.7, kit.steel, 4.7, 9)
+      rod([x + 13, top + rise - 4, arm - 3], [x + 13, top + rise - 4, arm + 3], 4, kit.dark)
+    }
+    const glass = new T.MeshPhysicalMaterial({
+      name: 'Reflector sight glass',
       transparent: true,
-      opacity: 0.32,
-      roughness: 0.11,
-      metalness: 0.5,
-      color: '#99bcad',
+      opacity: 0.27,
+      roughness: 0.08,
+      color: '#9fcab9',
+      metalness: 0.37,
       depthWrite: false,
-    }),
-    0.002,
-  ).rotation.z = 0.15
+    })
+    block([x + 22, top + rise / 2, 0], [5, rise, w * 2], glass, 2).rotation.z = 0.19
+  }
+  assemble(panel, parts)
 }

@@ -1,6 +1,8 @@
+import { flightKit } from './flightKit'
 import * as T from 'three'
-import { grid, paint, section, spinnerSides, canopyFrames, workshop, type P } from './geometry'
-import { aviator } from './pilot'
+import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
+import { canopyFrames } from './canopy'
+import { crewStation, instruments } from './instruments'
 import { exhaustSteel, stackUV } from './paint'
 import { armouredShell, stormWing, stabiliser, nacelle, ilSpinner, intake, lowerBlue } from './vvs'
 
@@ -355,50 +357,19 @@ export function buildIl2() {
   // Two open wells in the cockpit deck. The gunner sits behind the
   // pilot's armoured partition, with the rear of the hood cut short.
   block([4.776, 0.49, 0], [2.043, 0.044, 0.83], carbon)
+  const kit = flightKit('vvs')
   for (const x of [4.272, 5.368]) {
     const rear = x > 5
-    const crew = aviator(plane, true)
+    const crew = crewStation(plane, kit, rear)
     crew.position.set(x, rear ? 0.431 : 0.475, 0)
-    if (rear) {
-      crew.rotation.y = Math.PI
-      crew.name = 'Rear gunner'
-    }
-    const back = x + (rear ? -0.178 : 0.181)
-    block([back, 0.674, 0], [0.053, 0.429, 0.452], green)
-    block([back, 0.918, 0], [0.071, 0.198, 0.252], rubber, 0.035)
-    for (const s of sides) {
-      rod([back, 0.604, s * 0.271], [back, 0.949, 0.102 * s], 0.021, metal)
-      block([x, 0.531, s * 0.324], [0.682, 0.098, 0.095], grey)
-      for (let i = 0; i < 4; i++)
-        rod(
-          [x - 0.21 + i * 0.08, 0.564, s * 0.32],
-          [x - 0.23 + i * 0.08, 0.605, s * 0.32],
-          0.013,
-          i === 2 ? red : dark,
-        )
-    }
+    if (rear) crew.rotation.y = Math.PI
   }
   rod([4.027, 0.511, -0.036], [4.074, 0.714, -0.036], 0.018, grey)
   rod([4.057, 0.608, -0.036], [4.074, 0.723, -0.036], 0.024, dark)
   rod([4.078, 0.721, -0.036], [4.079, 0.727, -0.036], 0.009, red)
   rod([4.087, 0.562, 0.291], [4.067, 0.681, 0.212], 0.012, metal)
   rod([4.067, 0.681, 0.18], [4.067, 0.681, 0.259], 0.019, dark)
-  block([3.893, 0.668, 0], [0.091, 0.311, 0.622], dark)
-  for (let row = 0; row < 2; row++)
-    for (let i = -2; i <= 2; i++) {
-      const y = 0.635 + row * 0.112,
-        z = i * 0.111
-      rod([3.928, y, z], [3.954, y, z], 0.05, steel, 0.045, 24)
-      rod([3.954, y, z], [3.956, y, z], 0.039, carbon, 0.039, 24)
-      rod([3.957, y, z], [3.957, y + 0.024, z + 0.009 * i], 0.0024, white)
-    }
-  block([3.864, 0.824, 0], [0.146, 0.074, 0.122], dark)
-  block(
-    [3.9, 0.886, 0],
-    [0.007, 0.091, 0.116],
-    new T.MeshPhysicalMaterial({ color: '#adbdae', transparent: true, opacity: 0.32 }),
-    0.003,
-  ).rotation.z = 0.235
+  instruments(plane, kit, [3.94, 0.668, 0])
   block([4.668, 0.727, 0], [0.074, 0.44, 0.735], green)
   block([4.669, 0.983, 0], [0.068, 0.235, 0.518], grey)
   block([4.867, 0.65, 0], [0.328, 0.304, 0.484], charcoal)
@@ -467,21 +438,18 @@ export function buildIl2() {
     }),
     green,
   ).name = 'Armoured canopy'
-  const bars = canopyFrames(plane, green, dark, steel)
-  for (const x of [3.51, 3.825, 3.949, 4.264, 4.609, 4.714, 5.161, 5.229, 5.715]) {
-    bars(
-      Array.from({ length: 33 }, (_, i) => pane(x, i / 32)),
-      x === 3.825 || x === 4.609 || x === 5.161 ? 0.024 : 0.016,
-    )
-  }
-  for (const s of sides) {
-    for (const v of [0.012, 0.239, 0.358]) {
-      const start = v === 0.239 ? 3.815 : 3.532
-      bars(
-        Array.from({ length: 34 }, (_, i) => pane(start + ((5.723 - start) * i) / 33, s > 0 ? v : 1 - v)),
-        v === 0.012 ? 0.024 : 0.013,
-      )
+  canopyFrames(plane, kit, pane, (bar) => {
+    for (const x of [3.51, 3.825, 3.949, 4.264, 4.609, 4.714, 5.161, 5.229, 5.715]) {
+      bar((u) => [x, u], x === 3.825 || x === 4.609 || x === 5.161 ? 0.024 : 0.016)
     }
+    for (const s of sides) {
+      for (const v of [0.012, 0.239, 0.358]) {
+        const start = v === 0.239 ? 3.815 : 3.532
+        bar((u) => [start + (5.723 - start) * u, s > 0 ? v : 1 - v], v === 0.012 ? 0.024 : 0.013)
+      }
+    }
+  })
+  for (const s of sides) {
     block([4.166, 0.52, 0.479 * s], [0.851, 0.035, 0.038], green, 0.007)
     rod([3.835, 0.54, 0.483 * s], [4.503, 0.539, 0.483 * s], 0.009, steel)
     block([4.036, 0.594, 0.491 * s], [0.117, 0.027, 0.02], steel, 0.009)

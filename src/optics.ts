@@ -140,11 +140,7 @@ function perspex(sky: T.Texture, exterior: T.CubeTexture) {
   })
 }
 
-export function optics(aircraft: T.Group, sky: T.Texture, exterior: T.CubeTexture, prop: Propeller) {
-  const hood = aircraft.getObjectByName('Perspex hood') as T.Mesh
-  const glass = perspex(sky, exterior)
-  hood.material = glass
-  hood.renderOrder = 2
+function propellerExposure(aircraft: T.Group, prop: Propeller) {
   const blades = aircraft.getObjectByName('Propeller')!
   const disc = propellerDisc(prop)
   aircraft.add(disc)
@@ -159,17 +155,30 @@ export function optics(aircraft: T.Group, sky: T.Texture, exterior: T.CubeTextur
     const grey = sum / samples
     for (let j = 0; j < samples; j++) averaged.setXYZ(i + j, grey, grey, grey)
   }
-  return (state: Settings, sun: T.Vector3, day: number, warmth: number) => {
-    const { blur, weather } = state
-    glass.uniforms.canopy.value = state.canopy
+  return (state: Settings, illumination: number, warmth: number) => {
+    const { blur } = state
+    disc.material.uniforms.illumination.value = illumination
+    disc.material.uniforms.warmth.value = warmth
     disc.material.uniforms.sweep.value = ((state.rpm / 60) * Math.PI) / state.shutter
     spinner.geometry.setAttribute('color', blur ? averaged : contacts)
     blades.visible = !blur
     disc.visible = blur
-    for (const m of [glass, disc.material]) {
-      m.uniforms.illumination.value = (0.08 + 0.92 * day) * (weather === 3 ? 0.74 : 1)
-      m.uniforms.warmth.value = warmth
-    }
+  }
+}
+
+export function optics(aircraft: T.Group, sky: T.Texture, exterior: T.CubeTexture, prop?: Propeller) {
+  const hood = aircraft.getObjectByName('Perspex hood') as T.Mesh
+  const glass = perspex(sky, exterior)
+  hood.material = glass
+  hood.renderOrder = 2
+  const expose = prop && propellerExposure(aircraft, prop)
+  return (state: Settings, sun: T.Vector3, day: number, warmth: number) => {
+    const { weather } = state
+    const illumination = (0.08 + 0.92 * day) * (weather === 3 ? 0.74 : 1)
+    expose?.(state, illumination, warmth)
+    glass.uniforms.canopy.value = state.canopy
+    glass.uniforms.illumination.value = illumination
+    glass.uniforms.warmth.value = warmth
     glass.uniforms.sunVector.value.copy(sun)
     glass.uniforms.weather.value = weather
   }

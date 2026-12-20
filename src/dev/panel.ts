@@ -309,14 +309,17 @@ ${
         row.title = 'Higher resolutions show smaller details and use more graphics memory.'
       if (key === 'weathering')
         row.title =
-          'Scale all five effects. At 0% the effects are hidden and their individual levels stay editable.'
+          'Scale all weathering effects. At 0% the effects are hidden and their individual levels stay editable.'
       input.setAttribute('aria-label', entries[key]!)
       const value = document.createElement('output')
       row.append(entries[key]!, input)
       if (input.type === 'range') row.append(value)
       module.append(row)
       fields.push(() => {
-        row.hidden = key === 'dive' && !aircraft.adjustableDive
+        row.hidden =
+          (key === 'dive' && !aircraft.adjustableDive) ||
+          (!aircraft.prop && (key === 'blur' || key === 'shutter' || key === 'rpm')) ||
+          (key === 'gunResidue' && aircraft.id === 'f4')
         input.disabled = inactive(key, state) || (key === 'shadowTint' && inspect.checked)
         if (input instanceof HTMLInputElement && input.type === 'checkbox')
           input.checked = Boolean(state[key])

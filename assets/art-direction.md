@@ -46,8 +46,18 @@ Create a photorealistic square very high resolution VERTICAL overhead aerial pho
 
 Create a photorealistic 2:1 ultra-wide horizontal colour aerial background landscape. An expansive aerial view from high up at 160 metres above the Kursk battlefield in Russia in summer July 1943, overlooking a large tank battle in warm afternoon light. No aircraft anywhere, no cockpit parts. Wide view with a very high, flat distant horizon at the top 10 percent of the photograph, very little sky, faint blue distant haze in the top, patchwork of long yellow-green and pale wheat fields, parallel lines of dark green trees and long fields winding gently across the rolling Central Russian farmlands. In the middleground and foreground, many scattered formations of tanks crossing the landscape toward one another, plumes of smoke, tank tracks, explosions with small orange flashes, many shell craters, tan dust wakes behind the vehicles, scarred ground, diagonal dirt roads and a railway embankment in the distance. Draw the viewer in with realistic tiny details in the scene. The tanks are realistically proportioned T-34/76 and Panzer IV tanks, at least 30 individual tanks in the photo, dark and very clearly silhouetted against the pale wheat, seen obliquely from far ABOVE. The nearest tanks are about 4 percent of the image width, the rest are smaller. Scatter them organically over the whole scene including the middle distance, in small irregular groups, some dark green, some dusty ochre. Several wrecks burning with bright amber flame and thick black smoke, especially one strong photorealistic billowing black column rising from a wreck in the LEFT THIRD at x=22% y=65% and one on the right at x=75% y=58%. A haze of dust punctuated with charcoal smoke in the distance. The leftmost and rightmost ten percent of landscape are more open and tranquil, mostly fields and tree lines without smoke or vehicles right at frame edges. Late afternoon glints of sunlight from the left with realistic soft cast shadows. Soft natural warm straw golden colours, faded summer green, earth tones, lots of atmospheric depth against a blue-grey distance. Extremely fine details, convincing wartime aerial reconnaissance photograph in colour, live action realism, no illustration or painting, no CGI, no grain filter, no visible people, no aircraft, no text or UI, no overlays, no borders, no modern buildings or highways, no mountains.
 
+## Vietnam War
+
+### vietnam.webp
+
+A wide, oblique aerial photograph of a forested river valley in central Vietnam in the 1960s. Keep the distant ridges close to the top edge. A silver-brown river winds through yellow-green rice paddies between densely wooded hills. Low, warm sunlight highlights the trees and a charcoal smoke plume above a flash on a dirt track in the lower left. Keep aircraft and airborne stores out of the image. The viewer reverses the horizontal direction to place the smoke behind the Phantom in the opening view.
+
+### jungle.webp
+
+A separate square aerial looking straight down into the valley, with dense tropical forest, red tracks, irregular rice paddies and a meandering river. A small line of dark smoke and dust breaks the canopy. Use the same warm daylight and deep green shadows as the valley. The renderer samples this plate for steep camera angles.
+
 ## Collection
 
 The opening landscape in `collection/valley.webp` is an original AI-generated illustration of a mountain valley at sunrise. The custom SVG in `collection/mark.svg` echoes its peaks and winding river on a miniature base. Both belong to the collection as a whole.
 
-The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png` and `photos/Spitfire-Mk-IX.png`.
+The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`.

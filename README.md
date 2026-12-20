@@ -1,10 +1,10 @@
-# 3Diorama — Kursk, Stalingrad & the English Channel · Edition 5.3
+# 3Diorama — WW2 and the Vietnam War
 
-**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all three aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
+**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all four aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
 
 ## Choose a model
 
-The first collection opens automatically. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka and Spitfire Mk IX. Use the menu above the search box to switch collections and clear the search.
+The first collection opens automatically. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka and Spitfire Mk IX. **Vietnam War** opens with the F-4C Phantom II on a bomb run over central Vietnam. Use the menu above the search box to switch collections and clear the search.
 
 Pick a preview to load the 3D scene. Press **Backspace** or click the grid button at the top left of the viewer to return with your collection and search intact. **Backspace** also works in photo mode and with the HUD hidden.
 
@@ -17,6 +17,7 @@ Direct model links select the corresponding collection automatically. Browser Ba
 | Ilyushin Il-2 Sturmovik | Tank battle near Kursk, July 1943 | [`#il2`](https://vip32.github.io/3diorama/#il2) |
 | Junkers Ju 87 D-3 Stuka | Stalingrad, winter 1942–43 | [`#stuka`](https://vip32.github.io/3diorama/#stuka) |
 | Supermarine Spitfire Mk IX | English Channel, 1943 | [`#spitfire`](https://vip32.github.io/3diorama/#spitfire) |
+| McDonnell F-4C Phantom II | Central Vietnam, 1966 | [`#f4`](https://vip32.github.io/3diorama/#f4) |
 
 Open the **ⓘ** beside the aircraft details and choose **Photos** to browse the [reference photographs](#reference-photographs). Select a thumbnail to change the photo. Click or tap the main image to enlarge it, then tap it again or press **Esc** to return. You can drag across a wide photo on a phone. The images and credits work offline. **View source** opens the archive record online.
 
@@ -28,7 +29,7 @@ Select the filmstrip icon in the top bar to open the **Historical film** menu. *
 
 Press **F** for B&W or **C** for historical colour. Press the same key again to return to Off. Both shortcuts work with the HUD hidden. The look stays set across aircraft and camera changes and applies to saved photos. Monochrome filenames include `Historical` and historical colour filenames include `Historical-Colour`.
 
-The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of the Il-2 or Stuka. On the Stuka, the released bomb moves with the aircraft. There is no timeline or flight simulation.
+The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of the Il-2, Stuka and Phantom. The released bombs keep their positions relative to the aircraft as you adjust the pose. There is no timeline or flight simulation.
 
 ## Choose a scene preset
 
@@ -41,8 +42,9 @@ Press **←** or **→** to cycle through Original and the three named presets. 
 | Il-2 | First light | Attack run | Storm front · Head-on |
 | Stuka | Frozen Volga | Bomb release | Winter dusk · Head-on |
 | Spitfire | Dawn patrol | Cloud tops | Last light · Underside |
+| Phantom II | River crossing | Into the valley | Monsoon break · Head-on |
 
-Use the gold shuffle button or choose **Random scene** from the menu to generate a new shot of the current aircraft. Each shuffle varies the camera direction, light, weather, visibility, bank and camera settings. The Stuka and Il-2 also vary their dive angle. The film style, photo crop, grid and output size stay as you set them.
+Use the gold shuffle button or choose **Random scene** from the menu to generate a new shot of the current aircraft. Each shuffle varies the camera direction, light, weather, visibility, bank and camera settings. The Phantom, Stuka and Il-2 also vary their dive angle. The film style, photo crop, grid and output size stay as you set them.
 
 Orbit or adjust the shot to turn it into a **Custom scene**. Hover over the layers icon to see the current scene. Choose **Original scene** to restore the aircraft’s starting composition and conditions. Scene choices leave the saved project defaults untouched.
 
@@ -54,31 +56,32 @@ Press **?** or click the **?** button beside Reset view for the keyboard and mou
 
 Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
 
-All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
+All four dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
-**Propeller blur** starts on. The shutter selector changes the arc of the three Il-2 or Stuka blades or the four yellow-tipped Spitfire blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
+**Propeller blur** starts on for the three WW2 aircraft. The Phantom hides propeller and shutter controls. The shutter selector changes the arc of the three Il-2 or Stuka blades or the four yellow-tipped Spitfire blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
 
 ## Take a photograph
 
-Press **P** or select the camera icon at the top right to enter **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
+Press **P** or select the camera icon at the top right to enter **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Instruments**, **Pilot**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
 
 The circular arrow in **Photo mode** or **R** restores exposure and aperture to their values before your photo edits, clears tap focus, turns off the grid and returns export resolution to 4K. Your view, orbit, pan, zoom, aspect ratio and focal length stay exactly as framed. Environment, film and live tuning settings are preserved. Selecting a scene or aircraft starts a new set of photo edits.
 
-For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the pilot’s canopy. A gold circle marks the focus point briefly. The focus stays on that part of the aircraft as you orbit and bank. **Reset focus** returns to the orbit centre. A higher f-number brings more of the airframe into focus. Exposure is controlled independently in EV. For a low sun over the clouds, try Fair around 19:35 with Sun rotation at 0° and orbit a little toward the port side.
+Choose **Instruments** to look over the pilot’s hands at the dials. On the Phantom, **Rear instruments** moves you to the radar operator’s seat. The camera follows the aircraft’s bank. A taller crop includes more of the windscreen. Tap a gauge to focus on its glass.
+
+Choose **Pilot** for a close portrait. Click or tap the helmet, visor or shoulder to focus through the glass. Choose **Cockpit** to see the whole canopy and the second seat on tandem aircraft. A gold circle marks the focus point briefly. The focus stays on that part of the aircraft as you orbit and bank. **Reset focus** returns to the orbit centre. A higher f-number brings more of the airframe into focus. Exposure is controlled independently in EV. For a low sun over the clouds, try Fair around 19:35 with Sun rotation at 0° and orbit a little toward the port side.
 
 **Environment** lets you change the conditions while looking through the same frame. Select **Camera** to return. **Save photo** downloads a PNG with no interface or grid. The HD, QHD and 4K settings use 1920, 2560 and 3840 pixels on the long edge. Press **Esc** to back out.
 
+- [Phantom over the valley](photos/F-4C-Phantom-II.png) was captured at 3840 × 2160. Compare [historical colour](photos/F-4C-Phantom-II-Historical-Colour.png) and [B&W](photos/F-4C-Phantom-II-Historical.png).
 - [Kursk in July](photos/Il-2.png) was captured at 3840 × 2160.
 - Compare the Il-2 in [historical colour](photos/Il-2-Historical-Colour.png) and [B&W](photos/Il-2-Historical.png) at 3840 × 2160.
 - [Winter Stalingrad](photos/Ju-87-D-3.png) was captured at 3840 × 2160.
 - Compare the Stuka in [historical colour](photos/Ju-87-D-3-Historical-Colour.png) and [B&W](photos/Ju-87-D-3-Historical.png) at 3840 × 2160.
-- [Stuka cockpit](photos/Ju-87-Cockpit.png) was captured at 2560 × 1440.
 - [Evening over the Channel](photos/Spitfire-Mk-IX.png) was captured at 3840 × 2160.
 - Compare the Spitfire in [historical colour](photos/Spitfire-Mk-IX-Historical-Colour.png) and [B&W](photos/Spitfire-Mk-IX-Historical.png) at 3840 × 2160.
 - [Storm front](photos/Storm.png) was captured at 1536 × 1920.
 - [Under the wing](photos/Underside.png) was captured at 2560 × 1440.
 - [Chase view](photos/Chase.png) was captured at 2560 × 1440.
-- [Cockpit detail](photos/Cockpit.png) was captured at 2560 × 1707.
 
 ## Tune a scene
 
@@ -94,10 +97,10 @@ Only locked values carry over into a fresh session or a production build. Review
 
 ### Tune weathering
 
-Press **D** and expand **Weathering**. Each slider runs from 0% to 200%. At 100% the aircraft keeps its original finish. **Overall strength** multiplies all five effects. Set it to zero to see clean paint with the camouflage, insignia, fasteners and panel lines intact. Your individual settings stay in place.
+Press **D** and expand **Weathering**. Each slider runs from 0% to 200%. At 100% the aircraft keeps its original finish. **Overall strength** multiplies the effects below. Set it to zero to see clean paint with the camouflage, insignia, fasteners and panel lines intact. Your individual settings stay in place.
 
-- **Exhaust soot** adjusts carbon and ash from the engine, including the streaks that reach the wing roots on the Stuka and Il-2.
-- **Gun residue** adjusts the smudges on and behind gun openings and fairings.
+- **Exhaust soot** adjusts carbon and ash from the engine, including the streaks that reach the wing roots on the Stuka and Il-2 and the heat shields behind the Phantom’s twin nozzles.
+- **Gun residue** adjusts the smudges on and behind gun openings and fairings. The F-4C carries no gun pod and omits this control.
 - **Paint wear** controls chipped edges, scratches and patches of oxidised paint.
 - **Walkway wear** adjusts scuffs and dust where the crew steps onto the wing.
 - **Oil & grime** controls streaks around access panels, outlets and wheel wells.
@@ -125,11 +128,11 @@ npm run dev
 
 - `npm run build` type-checks the code and bundles the viewer into one HTML file.
 - `npm run clouds` regenerates the seamless 128³ density texture in `assets/billows.bin` from four scales of cellular noise.
-- `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb) and [the Spitfire](models/Spitfire-Mk-IX.glb). Use `npm run model -- il2`, `npm run model -- stuka` or `npm run model -- spitfire` to rebuild one. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
-- `npm test` checks the scene variations, preset validation, the local project writer and the contents of the production build.
+- `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb), [the Spitfire](models/Spitfire-Mk-IX.glb) and [the Phantom II](models/F-4C-Phantom-II.glb). Rebuild one with `npm run model -- <id>` using `il2`, `stuka`, `spitfire` or `f4`. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
+- `npm test` checks the cockpit fittings, instrument maps, pilot poses and materials, scene variations, preset validation, the local project writer and the contents of the production build.
 - `npm run check` runs the tests and model generator, then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included. `npm run preview` serves the production build.
 
-The browser and exporter share the same TypeScript geometry and procedural paint generators. Each GLB is in metres with Y up, the nose along negative X and the port wing along positive Z. Each contains the unbanked aircraft, crew and solid propeller. The Stuka also contains a separate group named `Released bomb` that can be hidden or removed in a model editor. Embedded colour, metalness, roughness and normal maps describe the paint, fasteners, wear and exposed metal. The viewer derives bump shading from the original height channel and adds environment lighting, canopy reflections, cast shadows and the shutter effect. Use the HTML viewer for weather, atmosphere, camera optics and photo exports.
+The browser and exporter share the same TypeScript geometry and procedural paint generators. Each GLB is in metres with Y up, the nose along negative X and the port wing along positive Z. Each contains the unbanked aircraft and crew. The WW2 models include solid propellers. In a model editor you can hide the Stuka’s `Released bomb` group or any of the Phantom’s four `M117 · released` groups. Embedded colour, metalness, roughness and normal maps describe the paint, fasteners, wear and exposed metal. The viewer derives bump shading from the original height channel and adds environment lighting, canopy reflections, cast shadows and the shutter effect. Use the HTML viewer for weather, atmosphere, camera optics and photo exports.
 
 Rendering is on demand. The browser uses fewer pixels and fewer cloud samples while the camera or controls are moving, then resolves the still at higher quality. PNG captures use a separate quality setting for the cloud pass. A hardware-accelerated browser gives the smoothest controls. A 4K print can take tens of seconds on software WebGL. Use HD on memory-limited devices.
 
@@ -141,11 +144,25 @@ For aircraft geometry changes, run `npm run model -- <id>` locally and commit th
 
 ## Adding another aircraft
 
-1. Create a model factory in `src/`. Use metres and the same axis conventions. The existing optics expect a mesh named `Perspex hood`, a mesh named `Spinner` with `spinnerSides` segments, and a group named `Propeller` for the solid blades.
-2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, propeller, cockpit, terrain, lighting defaults and six camera presets. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
+1. Create a model factory in `src/`. Use metres and the same axis conventions. The optics expect a mesh named `Perspex hood`. The portrait camera uses the seat origin of the `Pilot` group returned by [aviator](src/pilot.ts). The interior camera targets the centre of the `Instrument panel` group created by [dashboard](src/dashboard.ts). Propeller aircraft also need a `Spinner` mesh with `spinnerSides` segments and a `Propeller` group for the solid blades. Omit the `prop` field on a jet.
+2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, optional propeller, cockpit, terrain, lighting defaults and eight standard camera presets. A second forward-facing crew station can also supply a `rearInstruments` view with `Rear instrument panel` and `Backseater` groups. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
 3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts). Import at least one credited photo from `assets/references/` in [src/referencePhotos.ts](src/referencePhotos.ts) for the aircraft’s Photos tab.
 4. Assign the model a `collection` key, such as `ww2`. For a new collection, add its key and display name to `collections` in [src/models.ts](src/models.ts). Save a landscape preview as `assets/collection/models/your-id.webp`. The collection uses the model’s name, maker, setting and era from the catalogue.
 5. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
+
+## Cockpits and aircrew
+
+The [instrument builder](src/dashboard.ts) uses one layout for the engraved markings, raised bezels, recessed glass and switchgear. Each aircraft has its own layout, with separate panels for the two Phantom seats. The readings are fixed for the still scene. The interior camera leaves the forearms and gloves visible while hiding the rest of the near crew member. The exported models contain the complete crew.
+
+[Seats](src/seat.ts) and [side consoles](src/consoleDetails.ts) share a coordinate system with the crew. The [canopy frames](src/canopy.ts) follow the glazing surface, with recessed rubber seals, slotted fasteners and chips along the painted edges. The **Paint wear** and **Grime** sliders affect the frames.
+
+Examples from Photo mode include the [Spitfire panel](photos/Spitfire-Mk-IX-Instruments.png) and the [Phantom rear radar station](photos/F-4C-Rear-Instruments.png).
+
+The layouts interpret the [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), [Ju 87 D blind-flying panel](https://www.deutscheluftwaffe.de/originale-blindflugtafel-junkers-ju-87-d), [Smithsonian Il-2 cockpit photograph](https://airandspace.si.edu/multimedia-gallery/image/ilyushin-il-2-shturmovik-cockpit) and [USAF museum F-4C cockpit](https://www.nationalmuseum.af.mil/Upcoming/Photos/igphoto/2002935912/). [Martin-Baker’s Mk5](https://martin-baker.com/ejection-seats/mk5/) provided a reference for the Phantom seat hardware.
+
+The seven seated aircrew share a [flight suit builder](src/flightSuit.ts) with separate poses for the controls and rear positions. [Flying helmets](src/flyingHelmet.ts) and [jet helmets](src/jetHelmet.ts) use different geometry for the shells, receivers, lenses and mask fittings. [Flight gear materials](src/flightKit.ts) generate colour, relief and roughness from seeded grain, fabric weave and wear. Tandem crews share one set of maps per aircraft. The GLBs carry the same detail with the height maps converted to tangent-space normals.
+
+The **Pilot** view produced these 2560 px portraits of the [Spitfire](photos/Cockpit.png), [Stuka](photos/Ju-87-Cockpit.png), [Il-2](photos/Il-2-Cockpit.png) and [Phantom](photos/F-4C-Cockpit.png) crews.
 
 ## Light and optics
 
@@ -161,8 +178,10 @@ The historical B&W filter converts the light to monochrome before tone mapping, 
 
 ## Reference photographs
 
-The offline viewer includes six photographs from Wikimedia Commons. Each photo retains its own licence. The links below open the source records. The two Il-2 photographs provide historical context. The [white-arrow photographs](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem) that guided the markings are linked separately in the gallery.
+The offline viewer includes eight photographs from Wikimedia Commons. Each photo retains its own licence. The links below open the source records. The two Il-2 photographs provide historical context. The [white-arrow photographs](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem) that guided the markings are linked separately in the gallery.
 
+- [F-4Cs releasing bombs in August 1966](https://commons.wikimedia.org/wiki/File:F-4Cs_RB-66C_bombing_Vietnam_1966.jpeg) · U.S. Air Force, 020903-O-9999R-007, public domain.
+- [F-4Cs over Southeast Asia in 1966](https://commons.wikimedia.org/wiki/File:F-4Cs_over_Southeast_Asia_1966.jpg) · U.S. Air Force, 110330-F-DW547-004, public domain.
 - [Il-2s at Kursk](https://commons.wikimedia.org/wiki/File:RIAN_archive_225_IL-2_attacking.jpg) · RIA Novosti archive, image #225 / Fyodor Levshin / [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 - [Il-2 in flight](https://commons.wikimedia.org/wiki/File:Il2_sturmovik.jpg) · Photographer unknown, public domain.
 - [Winter camouflage](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-393-1402-06A,_Russland,_Junkers_Ju_87.jpg) · Bundesarchiv, Bild 101I-393-1402-06A / Schalber / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
@@ -174,15 +193,23 @@ The Kursk and Spitfire images use Wikimedia’s 960-pixel previews. The gallery 
 
 ## Reconstruction notes
 
+### McDonnell F-4C Phantom II
+
+The [National Museum of the U.S. Air Force](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/2929390/mcdonnell-douglas-f-4c-phantom-ii/) gives the dimensions, engines and external stores. The [USAF three-view drawing](https://commons.wikimedia.org/wiki/File:McDonnell_F-4C_Phantom_II_3-view_line_drawing.png) guided the short nose, cockpit profile, intake shoulders, wing fold and swept tail. The model spans 11.71 m and measures 17.73 m from nose to tail.
+
+The crew’s gear draws on the Smithsonian’s [HGU-2A/P helmet](https://airandspace.si.edu/collection-objects/helmet-flying-protective-type-hgu-2ap-united-states-air-force/nasm_A19790544000) and [K-2B flying suit](https://airandspace.si.edu/collection-objects/suit-flying-type-k-2b-united-states-air-force/nasm_A19790546000). The helmet stripes and sleeve patch are original designs.
+
+The two 1966 photographs above informed the camouflage layout, wing tanks and spacing of the falling bombs. The tail number draws on aircraft 63-7544 in the release photograph. The valley, smoke and explosions are generated scenery. The aircraft, both crew members and four released bombs are 3D geometry.
+
 ### Ilyushin Il-2 Sturmovik
 
-This early two-seat aircraft has a straight wing, green and black camouflage, pale blue undersides, a short rear canopy and a white lightning arrow. The [photographs and colour profiles collected by Massimo Tessitori](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm) and his [three-view drawing](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-fl-al-3view-whitearrow.jpg) guided the silhouette, markings and paint layout. The [Smithsonian collection](https://airandspace.si.edu/collection-objects/ilyushin-il-2-shturmovik/nasm_A19950142000) gives a span of 14.6 m and a length of 11.6 m. See the [1943 variant notes](https://il2sturmovik.com/museum/sturmoviks/il-2-mod1943/) for the engine and crew configuration. The cockpit, crew, armament details and wear are interpretive.
+This early two-seat aircraft has a straight wing, green and black camouflage, pale blue undersides, a short rear canopy and a white lightning arrow. The [photographs and colour profiles collected by Massimo Tessitori](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm) and his [three-view drawing](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-fl-al-3view-whitearrow.jpg) guided the silhouette, markings and paint layout. The [Smithsonian collection](https://airandspace.si.edu/collection-objects/ilyushin-il-2-shturmovik/nasm_A19950142000) gives a span of 14.6 m and a length of 11.6 m. See the [1943 variant notes](https://il2sturmovik.com/museum/sturmoviks/il-2-mod1943/) for the engine and crew configuration. The leather helmet takes cues from [photographs of Soviet flying kit](https://www.vintageflyinghelmets.com/recent-sales-12#:~:text=Scarce%20USSR%20pre-war). The cockpit, crew, armament details and wear are interpretive.
 
 The landscape evokes the [fighting near Prokhorovka](https://www.ospreypublishing.com/us/osprey-blog/2014/sunday-photo-battle-of-prokhorovka/) in July 1943. The aircraft, unit and tank positions do not represent a documented encounter. The renderer projects two oblique views of the fighting and blends into a third view looking straight down. The tanks, smoke and fields are part of the imagery and may repeat or blend together during an orbit. Only the aircraft and its fittings are included in the exported GLB.
 
 ### Junkers Ju 87 D-3
 
-The model is an interpretation of a short-wing Stuka with fixed faired wheels, a three-bladed propeller, slotted trailing surfaces, a glazed tandem cockpit and a heavily worn winter finish. The 11.00 m length and 13.80 m span follow the Italian Air Force’s published specifications. The [RAF Museum’s Ju 87D archive entry](https://www.rafmuseum.org.uk/our-collection/supporting-research/archive-exhibitions/ju-87d/) includes an aircraft diagram from April 1942. The [D-series three-view drawing](https://www.passionair1940.fr/Forces%20en%20presences/Forces%20Axes/Allemagne/JU87/Photos/ju87d2_3v.jpg) and [D-3 type notes](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) informed the contours and equipment.
+The model is an interpretation of a short-wing Stuka with fixed faired wheels, a three-bladed propeller, slotted trailing surfaces, a glazed tandem cockpit and a heavily worn winter finish. The 11.00 m length and 13.80 m span follow the Italian Air Force’s published specifications. The [RAF Museum’s Ju 87D archive entry](https://www.rafmuseum.org.uk/our-collection/supporting-research/archive-exhibitions/ju-87d/) includes an aircraft diagram from April 1942. The [D-series three-view drawing](https://www.passionair1940.fr/Forces%20en%20presences/Forces%20Axes/Allemagne/JU87/Photos/ju87d2_3v.jpg) and [D-3 type notes](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) informed the contours and equipment. The winter crew’s lined headgear and leather earphone covers draw on [LKpW101 photographs](https://www.flightgear.ch/luftwaffe-lkpw101-1).
 
 [Winter photographs](https://www.gruppofalchi.com/files/1977-AircamAirwar_004_Luftwaffe_GroundAttack_1939-45.pdf#page=34) and [a Bundesarchiv photograph](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-393-1402-06A,_Russland,_Junkers_Ju_87.jpg) informed the livery. The markings, crew, damage, release pose and city are illustrative. No particular sortie or individual is identified. The winter city uses an oblique [Volga panorama](assets/stalingrad.png) and a [downward aerial](assets/volga.png). Both are generated backgrounds, with a transition at steep viewing angles. The buildings have no individual geometry. Patterns can recur in an orbit.
 
@@ -198,10 +225,10 @@ The visual reference is Spitfire MH434 in No. 222 Squadron ZD-B markings. This i
 
 In V4, wing stations, fairings, aileron boundaries and the relationship between the radiator intakes and wheel bays were revised using the plan and underside views in the Eduard drawing. The tyres sit in circular openings with curved covers, and the radiator grilles sit behind the inlet lips. The [Noarderljocht flight photographs](https://www.noarderljocht.com/mh434.html) and [banked view of MH434](https://www.noarderljocht.com/duxfords-spitfires.html) informed the placement of the markings and the finish of the restored paint. The photos were used for visual comparison only.
 
-The cockpit and flying gear draw on the [Mk IX cockpit at Prague Kbely](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), the [Australian War Memorial’s wired helmet and goggles](https://www.awm.gov.au/collection/C1009822) and the [Smithsonian’s equipment description](https://www.si.edu/object/nasm_A19751485000). The pilot, instrument readings and costume are illustrative. No individual pilot is depicted.
+The cockpit and flying gear draw on the [Mk IX cockpit at Prague Kbely](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), the [Australian War Memorial’s wired helmet and goggles](https://www.awm.gov.au/collection/C1009822) and the [Smithsonian’s equipment description](https://www.si.edu/object/nasm_A19751485000). The padded collar and yellow panels follow the [1941-pattern life jacket](https://www.awm.gov.au/collection/C114763). The pilot, instrument readings and costume are illustrative. No individual pilot is depicted.
 
 ### Weather and artwork
 
 The closest clouds in Fair, Overcast and Storm have volume. A shader samples a 3D density field along each viewing ray and toward the sun. Cloud level raises the layer relative to the aircraft. Clear skips this pass. The open sky combines computed light and high cirrus with generated panoramas for the distant cloud banks, weather and English Channel landscape. They can repeat on a full orbit. Lighting, visibility, time of day and the scale of the clouds are artistic approximations.
 
-The built-in image generator produced [channel.png](assets/channel.png), [weather.png](assets/weather.png), [nadir.png](assets/nadir.png), both winter backgrounds and the three Kursk views ([wide](assets/salient.png), [close](assets/kursk.png) and [overhead](assets/steppe.png)). See [the complete prompts](assets/art-direction.md). Library, icon and font notices are included in the standalone HTML.
+The built-in image generator produced [channel.png](assets/channel.png), [weather.png](assets/weather.png), [nadir.png](assets/nadir.png), the [Vietnam valley](assets/vietnam.webp), its [overhead view](assets/jungle.webp), both winter backgrounds and the three Kursk views ([wide](assets/salient.png), [close](assets/kursk.png) and [overhead](assets/steppe.png)). See [the art direction and prompts](assets/art-direction.md). Library, icon and font notices are included in the standalone HTML.

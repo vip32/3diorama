@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createCanvas, Path2D } from '@napi-rs/canvas'
+import { Box3, Group, Mesh, SRGBColorSpace, Vector3 } from 'three'
+import { models } from '../src/models'
+import { crewStations } from '../src/phantomDetails'
+import { cockpit } from '../src/cockpit'
+
+Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
+
+for (const model of models) {
+  test(model.id + ' cockpit has textured seats, instruments and canopy fittings', () => {
+    // Skip painting the entire airframe where a standalone cockpit builder exists.
+    const build = model.id === 'f4' ? crewStations : model.id === 'spitfire' ? cockpit : undefined
+    const aircraft = build ? new Group() : model.build()
+    build?.(aircraft)
+    const pilot = aircraft.getObjectByName('Pilot')!
+    const panel = aircraft.getObjectByName('Instrument panel')!
+    const [bearing, elevation, span, , lens] = model.views.instruments
+    const facing = new Vector3().setFromSphericalCoords(1, Math.PI / 2 - elevation, bearing)
+    assert(facing.x > 0.8 && facing.y > 0 && lens >= 24 && lens <= 120)
+    const seat = panel.worldToLocal(pilot.getWorldPosition(new Vector3()))
+    assert(seat.x > 0.25 && seat.x < 0.45 && Math.abs(seat.z) < 0.01)
+    assert(pilot.getObjectByName('Hands on controls')?.getObjectByName('Gauntlet'))
+    const stations = [aircraft.getObjectByName('Pilot station')!]
+    if (model.id !== 'spitfire') stations.push(aircraft.getObjectByName('Rear crew station')!)
+    for (const station of stations) {
+      for (const name of ['Seat frame', 'Headrest hide', 'Engraved switch plates']) {
+        const part = station.getObjectByName(name)
+        assert(part instanceof Mesh && part.material.map, name)
+      }
+    }
+    const panels = [panel]
+    assert.equal(Boolean(model.views.rearInstruments), model.id === 'f4')
+    if (model.views.rearInstruments) {
+      panels.push(aircraft.getObjectByName('Rear instrument panel')!)
+      const rear = aircraft.getObjectByName('Backseater')!
+      assert(rear.getObjectByName('Hands on controls')?.getObjectByName('Gauntlet'))
+    }
+    for (const station of panels) {
+      const face = station.getObjectByName('Engraved instrument fascia')
+      const glass = station.getObjectByName('Instrument glass')
+      assert(face instanceof Mesh && glass instanceof Mesh)
+      const bounds = new Box3().setFromObject(face, true).getSize(new Vector3())
+      assert(bounds.z > 0.5 && bounds.z < span && bounds.y > 0.24)
+      assert.equal(glass.material.map, face.material.map)
+      assert(glass.material.roughness < face.material.roughness)
+      assert(face.material.map.image.width >= 1500)
+    }
+    for (const name of ['Engraved instrument fascia', 'Worn canopy enamel', 'Slotted canopy fasteners']) {
+      const part = aircraft.getObjectByName(name)
+      assert(part instanceof Mesh, name)
+      assert(part.geometry.index && part.geometry.attributes.uv)
+      assert(part.material.bumpMap && part.material.roughnessMap && part.material.metalnessMap)
+      assert.equal(part.material.map.colorSpace, SRGBColorSpace)
+    }
+  })
+}

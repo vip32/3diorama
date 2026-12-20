@@ -13,9 +13,14 @@ test('the offline viewer embeds the collection, photo gallery and opt-in tuning 
     bundle.output.map((file) => file.fileName),
     ['index.html'],
   )
-  const artwork = ['valley.webp', ...models.map((model) => 'models/' + model.id + '.webp')]
+  const artwork = [
+    'vietnam.webp',
+    'jungle.webp',
+    'collection/valley.webp',
+    ...models.map((model) => 'collection/models/' + model.id + '.webp'),
+  ]
   for (const file of artwork) {
-    const data = readFileSync('assets/collection/' + file, 'base64')
+    const data = readFileSync('assets/' + file, 'base64')
     assert(page.source.includes('data:image/webp;base64,' + data), 'Missing offline artwork ' + file)
   }
   const references = 'assets/references'

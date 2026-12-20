@@ -157,7 +157,10 @@ function identify() {
   }
   for (const [id, value] of Object.entries(labels)) el(id).textContent = value
   updateInfo(model)
+  const rear = el<HTMLOptionElement>('rearInstruments')
+  rear.disabled = rear.hidden = !model.views.rearInstruments
   el('dive').parentElement!.hidden = !model.adjustableDive
+  el('blur').parentElement!.hidden = el('shutter').parentElement!.hidden = !model.prop
 }
 function changeModel(next: Model) {
   if (!viewer || model === next) return
@@ -696,6 +699,15 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) selectFilm(state.film === style ? 'off' : style)
     return
   }
+  // P also matches Pilot and Profile in the photo view selector.
+  if (key === 'p') {
+    e.preventDefault()
+    if (!e.repeat) {
+      isPhoto = !isPhoto
+      layout()
+    }
+    return
+  }
   if (e.repeat) return
   if (e.key === 'Escape') {
     if (adjusting) {
@@ -708,10 +720,6 @@ window.addEventListener('keydown', (e) => {
       hidden = true
       layout()
     }
-  }
-  if (e.key.toLowerCase() === 'p') {
-    isPhoto = !isPhoto
-    layout()
   }
   if (key === 'r') {
     if (isPhoto) resetPhotoSettings()
