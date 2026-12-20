@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Settings } from './settings'
 
 export type FilmStyle = 'off' | 'mono' | 'colour'
 
@@ -9,6 +10,8 @@ const develop = `
 uniform sampler2D negative, depth;
 uniform float zNear, zFar, focus, apertureScale, quality;
 uniform bool monochrome, historicalColour;
+uniform float grainAmount, bloomAmount, falloff, contrast, saturation;
+uniform vec3 printTint;
 uniform vec2 pixel;
 varying vec2 st;
 float rangeAt(vec2 uv) {
@@ -30,7 +33,7 @@ float grain(vec2 p){
 float filmGrain(vec2 paper,float tone,float fine){
   float density=4.*tone*(1.-tone);
   float clusters=grain(paper*1080.)+.4*grain(paper*390.);
-  return (.38+.62*density)*(.054*fine+.10*clusters);
+  return grainAmount*(.38+.62*density)*(.054*fine+.10*clusters);
 }
 vec3 silverPrint(vec2 paper,float value,float fine){
   // Soft blacks, steeper midtones and slightly warm paper highlights.
@@ -52,7 +55,7 @@ vec3 colourPrint(vec2 paper,vec3 rgb,float value,float fine){
   colour+=.9*filmGrain(paper,value,fine);
   // Small variations between the colour layers sit under the shared grain.
   vec2 dyes=vec2(grain(paper*740.+17.),grain(paper*835.-43.));
-  return colour+.018*vec3(dyes.x,-.4*(dyes.x+dyes.y),dyes.y);
+  return colour+grainAmount*.018*vec3(dyes.x,-.4*(dyes.x+dyes.y),dyes.y);
 }
 vec3 exposed(vec2 uv,vec3 center,float z,float seed){
   float coc=clamp(apertureScale*abs(z-focus),0.,.019/pixel.y);
@@ -95,17 +98,17 @@ void main(){
   float lod=clamp(log2(.025/pixel.y),2.,7.);
   vec3 bloom=max(vec3(0.),textureLod(negative,st,lod).rgb-.48);
   bloom+=max(vec3(0.),textureLod(negative,st,lod+1.9).rgb-.55)*.63;
-  color+=min(bloom,vec3(3.))*.067;
-  color*=1.027-.39*dot(radial,radial);
+  color+=min(bloom,vec3(3.))*(.067*bloomAmount);
+  color*=1.027-.39*falloff*dot(radial,radial);
   if(monochrome || historicalColour){
     if(monochrome){
       // A pale yellow filter separates blue skies from sunlit clouds.
       color=vec3(dot(color,vec3(.344,.563,.093)));
     }else{
       // A little warm light spreads around intense highlights.
-      color+=min(bloom,vec3(2.))*vec3(.048,.018,.006);
+      color+=min(bloom,vec3(2.))*vec3(.048,.018,.006)*bloomAmount;
     }
-    color*=1.-.34*smoothstep(.08,.55,dot(radial,radial));
+    color*=1.-.34*falloff*smoothstep(.08,.55,dot(radial,radial));
   }
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
@@ -121,9 +124,11 @@ void main(){
   }else{
     film=mix(vec3(l),film,1.025);
     film+=(1.-l)*(1.-l)*vec3(.013,.021,.029);
-    film+=fine*.014;
+    film+=fine*.014*grainAmount;
   }
-  gl_FragColor=vec4(film,1.);
+  float grey=dot(film,vec3(.2126,.7152,.0722));
+  film=mix(vec3(grey),film,saturation);
+  gl_FragColor=vec4(((film-.5)*contrast+.5)*printTint,1.);
 }`
 
 export function lens(renderer: T.WebGLRenderer, software: boolean) {
@@ -143,6 +148,12 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     focus: { value: 0 },
     apertureScale: { value: 0 },
     quality: { value: 0 },
+    grainAmount: { value: 1 },
+    bloomAmount: { value: 1 },
+    falloff: { value: 1 },
+    saturation: { value: 1 },
+    contrast: { value: 1 },
+    printTint: { value: new T.Color() },
     monochrome: { value: false },
     historicalColour: { value: false },
     pixel: { value: new T.Vector2() },
@@ -164,14 +175,19 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
   return (
     scene: T.Scene,
     camera: T.PerspectiveCamera,
-    focal: number,
-    fStop: number,
+    state: Settings,
     distance: number,
     drag: boolean,
     photo: boolean,
     lighting: string,
-    filmStyle: FilmStyle,
   ) => {
+    const { lens: focal, aperture: fStop, film: filmStyle } = state
+    uniforms.grainAmount.value = state.grain
+    uniforms.bloomAmount.value = state.bloom
+    uniforms.falloff.value = state.vignette
+    uniforms.saturation.value = state.saturation
+    uniforms.contrast.value = state.contrast
+    uniforms.printTint.value.set(state.printTint).convertLinearToSRGB()
     const { x: w, y: h } = renderer.getDrawingBufferSize(new T.Vector2())
     // Bound the multisample allocation for very large square prints.
     const samples = w * h > sampleBudget || (software && drag) ? 0 : 4
@@ -187,7 +203,8 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     const plane = Math.max(distance, f + 0.12)
     uniforms.focus.value = 1 / plane
     uniforms.apertureScale.value = (((((f * f) / (2 * fStop)) * plane) / (plane - f)) * w) / sensorWidth
-    uniforms.quality.value = drag ? 0 : photo ? (software ? 14 : 24) : software ? 8 : 16
+    uniforms.quality.value =
+      !state.depthOfField || drag ? 0 : photo ? (software ? 14 : 24) : software ? 8 : 16
     uniforms.monochrome.value = filmStyle === 'mono'
     uniforms.historicalColour.value = filmStyle === 'colour'
     uniforms.pixel.value.set(1 / w, 1 / h)

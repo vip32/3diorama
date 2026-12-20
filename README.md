@@ -20,7 +20,25 @@ Press **F** for B&W or **C** for historical colour. Press the same key again to 
 
 The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of the Il-2 or Stuka. On the Stuka, the released bomb moves with the aircraft. There is no timeline or flight simulation.
 
+## Choose a scene preset
+
+Open **Scene presets** in the top bar, shown as a layers icon on smaller screens. Each aircraft has three compositions in both the diorama and photo modes.
+
+Press **←** or **→** to cycle through Original and the three named presets. Use **Shift + ←** or **Shift + →** to switch aircraft. Both shortcuts wrap around and work with the HUD hidden. When a slider or another menu has focus, its arrow keys still adjust that control.
+
+| Aircraft | Profile | Chase | Third view |
+| --- | --- | --- | --- |
+| Il-2 | First light | Attack run | Storm front · Head-on |
+| Stuka | Frozen Volga | Bomb release | Winter dusk · Head-on |
+| Spitfire | Dawn patrol | Cloud tops | Last light · Underside |
+
+Use the gold shuffle button or choose **Random scene** from the menu to generate a new shot of the current aircraft. Each shuffle varies the camera direction, light, weather, visibility, bank and camera settings. The Stuka and Il-2 also vary their dive angle. The film style, photo crop, grid and output size stay as you set them.
+
+Orbit or adjust the shot to turn it into a **Custom scene**. Choose **Original scene** to restore the aircraft’s starting composition and conditions. Scene choices leave the saved project defaults untouched.
+
 ## Explore the scene
+
+A small indicator shows scenery loading, aircraft assembly and rendering. It clears when the first frame is ready. During photo export, **Save photo** shows the rendering and PNG encoding stages. Both indicators respect the browser’s reduced-motion preference.
 
 Drag to orbit, scroll to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. The crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
 
@@ -48,6 +66,17 @@ For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the 
 - [Chase view](photos/Chase.png) was captured at 2560 × 1440.
 - [Cockpit detail](photos/Cockpit.png) was captured at 2560 × 1707.
 
+## Tune a scene during development
+
+Run `npm run dev`, open the local address Vite prints and press **D** or click **Tune**. Append `?debug` to open the panel immediately, for example `/?debug#stuka`. The seven groups cover atmosphere, clouds, lighting and shadows, aircraft, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
+
+- **Before** shows a still from the first time you open the panel. **Set before** replaces it with the current frame. **After** shows the live scene. **Split** lets you drag the divider or use the slider. Changing aircraft or resizing the view starts a new comparison. If you move the camera, use **Set before** again for an aligned comparison.
+- **Export JSON** saves the current aircraft's settings. **Import JSON** validates the whole preset before applying it. Select the matching aircraft first. Camera position, focus point, crop and PNG size stay under the viewer's control.
+- **Defaults** restores the original factory settings for the current aircraft. **Revert** reapplies its saved project settings. Both leave the project file untouched.
+- **Lock to project** writes the current values to [src/project-defaults.json](src/project-defaults.json) on the local Vite server. **Update lock** replaces them and **Unlock** removes the entry and restores factory settings. Other aircraft keep their own defaults. An explicit film selection still follows you between aircraft.
+
+Only locked values carry over into a fresh session or a production build. Review the JSON change and commit it with the project when you want to share a look. The production viewer, including the offline HTML file, excludes the panel, comparison controls and project writer.
+
 ## Regenerate
 
 Use a recent Node.js release (tested with Node 26). From this directory run the following.
@@ -60,7 +89,8 @@ npm run dev
 - `npm run build` type-checks the code and bundles the viewer into one HTML file.
 - `npm run clouds` regenerates the seamless 128³ density texture in `assets/billows.bin` from four scales of cellular noise.
 - `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb) and [the Spitfire](models/Spitfire-Mk-IX.glb). Use `npm run model -- il2`, `npm run model -- stuka` or `npm run model -- spitfire` to rebuild one. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
-- `npm run check` runs the model generator and then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included. `npm run preview` serves the production build.
+- `npm test` checks the scene variations, preset validation, the local project writer and the contents of the production build.
+- `npm run check` runs the tests and model generator, then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included. `npm run preview` serves the production build.
 
 The browser and exporter share the same TypeScript geometry and procedural paint generators. Each GLB is in metres with Y up, the nose along negative X and the port wing along positive Z. Each contains the unbanked aircraft, crew and solid propeller. The Stuka also contains a separate group named `Released bomb` that can be hidden or removed in a model editor. Embedded colour, metalness, roughness and normal maps describe the paint, fasteners, wear and exposed metal. The viewer derives bump shading from the original height channel and adds environment lighting, canopy reflections, cast shadows and the shutter effect. Use the HTML viewer for weather, atmosphere, camera optics and photo exports.
 
@@ -75,8 +105,9 @@ For aircraft geometry changes, run `npm run model -- <id>` locally and commit th
 ## Adding another aircraft
 
 1. Create a model factory in `src/`. Use metres and the same axis conventions. The existing optics expect a mesh named `Perspex hood`, a mesh named `Spinner` with `spinnerSides` segments, and a group named `Propeller` for the solid blades.
-2. Add a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, propeller, cockpit, terrain, lighting defaults and six camera presets. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
-3. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
+2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, propeller, cockpit, terrain, lighting defaults and six camera presets. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
+3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts).
+4. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
 
 ## Light and optics
 

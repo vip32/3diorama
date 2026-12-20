@@ -1,3 +1,4 @@
+import { projectDefaults } from './tools/projectDefaults.ts'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
@@ -14,9 +15,16 @@ const credits = licenses
 export default defineConfig({
   assetsInclude: ['**/*.bin'],
   plugins: [
+    projectDefaults(),
     {
-      name: 'include-licenses',
-      transformIndexHtml(html) {
+      name: 'airframe-html',
+      transformIndexHtml(html, context) {
+        // Put the HUD before the large inlined module so the browser can paint
+        // the loading indicator while the single-file build is downloading.
+        if (context.bundle) {
+          const entry = html.match(/<script type="module"[^>]* src="[^"]+"><\/script>/)?.[0]
+          if (entry) html = html.replace(entry, '').replace('</body>', entry + '</body>')
+        }
         return html.replace(
           '</body>',
           '<template id="third-party-licenses">' +

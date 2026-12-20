@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="stylesheet" href="/src/style.css" />
     <title>Airframe — Aircraft dioramas</title>
     <meta name="theme-color" content="#111a24" />
     <link
@@ -12,7 +13,7 @@
   </head>
   <body>
     <main>
-      <div id="view">
+      <div id="view" aria-busy="true">
         <canvas
           tabindex="0"
           aria-label="Interactive aircraft diorama. Drag to orbit, scroll to zoom, right drag to pan."
@@ -21,7 +22,7 @@
         <div id="marker" hidden></div>
       </div>
       <div id="shade"></div>
-      <div id="loading" role="status">Preparing diorama…</div>
+      <div id="loading" role="status" aria-atomic="true" data-startup>Loading diorama…</div>
       <header>
         <div class="brand">
           <svg viewBox="0 0 64 32" width="56" fill="currentColor" aria-hidden="true">
@@ -59,10 +60,30 @@
             <option value="colour">Historical colour</option>
           </select>
         </div>
+        <div id="sceneChoices" class="pill glass" role="group" aria-label="Scene variations">
+          <label for="scenePreset" title="Scene presets (← / →)">
+            <i data-lucide="layers"></i><span id="sceneName">Scene presets</span
+            ><i data-lucide="chevron-down"></i>
+            <select
+              id="scenePreset"
+              aria-label="Scene preset"
+              aria-keyshortcuts="ArrowLeft ArrowRight"
+              disabled
+            ></select>
+          </label>
+          <button id="randomScene" aria-label="Random scene" title="Generate a random scene" disabled>
+            <i data-lucide="shuffle"></i><span>Random</span>
+          </button>
+        </div>
         <div class="actions">
-          <label class="picker glass pill" title="Select aircraft">
+          <label class="picker glass pill" title="Select aircraft (Shift + ← / →)">
             <i data-lucide="plane"></i><span id="current"></span><i data-lucide="chevron-down"></i>
-            <select id="aircraft" aria-label="Select aircraft and setting" disabled></select>
+            <select
+              id="aircraft"
+              aria-label="Select aircraft and setting"
+              aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+              disabled
+            ></select>
           </label>
           <button id="adjust" class="pill glass"><i data-lucide="sliders-horizontal"></i>Environment</button>
           <button id="backCamera" class="pill glass"><i data-lucide="camera"></i>Camera</button>
@@ -153,6 +174,7 @@
           <label for="preset"><i data-lucide="view"></i>View</label>
           <select id="preset">
             <option value="custom" disabled>Free orbit</option>
+            <option value="random" disabled hidden>Random angle</option>
             <option value="formation">Formation</option>
             <option value="cockpit">Cockpit</option>
             <option value="profile">Profile</option>

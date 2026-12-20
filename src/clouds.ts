@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Settings } from './settings'
 import noiseUrl from '../assets/billows.bin?inline'
 
 export const viewRay = `
@@ -30,7 +31,7 @@ vec3 skyDirection(){
 const march = `
 precision highp sampler3D;
 uniform sampler3D volume;
-uniform float level, sunlight, stepCount;
+uniform float level, sunlight, stepCount, cloudDensity, cloudScale;
 uniform int weather;
 uniform vec3 sunVector;
 ${skyDirection}
@@ -87,19 +88,19 @@ void main(){
     float h=(loc.y-base)/thickness;
     // Smaller lobes rise from the upper third of the bank. Project the
     // wind shear into the same sample space for both view and solar rays.
-    vec3 p=loc+vec3(114.,0.,263.);
+    vec3 p=loc/cloudScale+vec3(114.,0.,263.);
     p.xz+=vec2(29.,-11.)*h*h;
     float density=field(p,h,threshold);
     if(density<.001)continue;
     density*=smoothstep(68.,201.,t)*(1.-smoothstep(598.,824.,t));
-    float a=1.-exp(-density*delta*.112);
+    float a=1.-exp(-density*delta*.112*cloudDensity);
     // Approximate optical depth toward the sun. Rapid steps near the sample
     // retain small cast shadows, the wide last probe samples the larger bank.
     float occ=0.;
     for(int j=0;j<5;j++){
       float r=6.7*exp2(float(j));
       float ht=h+(sunVector.y*r)/thickness;
-      vec3 q=p+sunVector*r;
+      vec3 q=p+sunVector*r/cloudScale;
       q.xz+=vec2(29.,-11.)*(ht*ht-h*h);
       occ+=max(shape(q)-threshold+.04-.45*(1.-profile(ht)),0.)*(.92+.40*float(j));
     }
@@ -139,6 +140,8 @@ export function cloudVolume(software: boolean) {
       invProj: { value: new T.Matrix4() },
       sunlight: { value: 0.9 },
       stepCount: { value: 40 },
+      cloudDensity: { value: 1 },
+      cloudScale: { value: 1 },
     },
     depthTest: false,
     depthWrite: false,
@@ -154,13 +157,14 @@ export function cloudVolume(software: boolean) {
   function render(
     renderer: T.WebGLRenderer,
     camera: T.PerspectiveCamera,
-    weather: number,
-    level: number,
+    state: Settings,
     sun: T.Vector3,
     interactive: boolean,
     photo: boolean,
     panorama = false,
   ) {
+    const { weather, cloudDensity, cloudScale } = state
+    const level = state.cloud / 100
     camera.updateMatrixWorld()
     const size = renderer.getDrawingBufferSize(new T.Vector2())
     const pixels = photo
@@ -182,6 +186,8 @@ export function cloudVolume(software: boolean) {
       w,
       h,
       steps,
+      cloudDensity,
+      cloudScale,
       ...camera.matrixWorld.elements,
       ...camera.projectionMatrix.elements,
       weather,
@@ -196,6 +202,8 @@ export function cloudVolume(software: boolean) {
     u.sunVector.value.copy(sun)
     u.sunlight.value = weather === 1 ? 1 : weather === 2 ? 0.37 : 0.64
     u.invProj.value.copy(camera.projectionMatrixInverse)
+    u.cloudDensity.value = cloudDensity
+    u.cloudScale.value = cloudScale
     u.level.value = level
     u.weather.value = weather
     if (!panorama) buffers.setSize(w, h)

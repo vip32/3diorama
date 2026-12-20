@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Propeller } from './models'
+import type { Propeller, Settings } from './models'
 import { spinnerSides } from './geometry'
 
 // A still exposure integrates the blade silhouettes over a short shutter
@@ -86,6 +86,7 @@ function propellerDisc(prop: Propeller) {
 function perspex(sky: T.Texture, exterior: T.CubeTexture) {
   return new T.ShaderMaterial({
     uniforms: {
+      canopy: { value: 1 },
       sky: { value: sky },
       exterior: { value: exterior },
       weather: { value: 1 },
@@ -107,7 +108,7 @@ function perspex(sky: T.Texture, exterior: T.CubeTexture) {
 
       uniform sampler2D sky; uniform samplerCube exterior;
       uniform int weather;
-      uniform float illumination,warmth;
+      uniform float illumination,warmth,canopy;
       uniform vec3 sunVector;
       float hash(vec2 p){return fract(sin(dot(p,vec2(34.56,41.27)))*7325.11);}
 
@@ -130,7 +131,7 @@ function perspex(sky: T.Texture, exterior: T.CubeTexture) {
         float seal=exp(-250.*edge)+exp(-265.*abs(pane.x-.358))+exp(-228.*abs(pane.x-.75));
         shine+=scratch*.14+.31*seal;
         vec3 color=environment*vec3(.84,.966,1.04)+illumination*vec3(.006,.013,.017);
-        gl_FragColor=vec4(color+vec3(1.,.91,.73)*highlight,clamp(shine+.74*highlight,0.,.986));
+        gl_FragColor=vec4(color+vec3(1.,.91,.73)*highlight,clamp((shine+.74*highlight)*canopy,0.,.986));
       }`,
     // The thin glass still defines an optical surface for the depth pass.
     depthWrite: true,
@@ -158,8 +159,10 @@ export function optics(aircraft: T.Group, sky: T.Texture, exterior: T.CubeTextur
     const grey = sum / samples
     for (let j = 0; j < samples; j++) averaged.setXYZ(i + j, grey, grey, grey)
   }
-  return (blur: boolean, sun: T.Vector3, day: number, warmth: number, weather: number, speed: number) => {
-    disc.material.uniforms.sweep.value = (30 * Math.PI) / speed
+  return (state: Settings, sun: T.Vector3, day: number, warmth: number) => {
+    const { blur, weather } = state
+    glass.uniforms.canopy.value = state.canopy
+    disc.material.uniforms.sweep.value = ((state.rpm / 60) * Math.PI) / state.shutter
     spinner.geometry.setAttribute('color', blur ? averaged : contacts)
     blades.visible = !blur
     disc.visible = blur

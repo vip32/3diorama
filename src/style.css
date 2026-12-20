@@ -125,21 +125,74 @@ canvas:active {
     linear-gradient(to bottom, #0a1f3633 0%, transparent 23%, transparent 66%, #0813234f 87%, #081424a3),
     radial-gradient(ellipse at 2% 100%, #05142848, transparent 39%);
 }
-#loading,
+#loading {
+  left: 50%;
+  top: calc(var(--top) + 60px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  width: max-content;
+  padding: 9px 15px;
+  color: #f0f5fc;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  background: #101a26e6;
+  border: var(--hair);
+  border-radius: 22px;
+  pointer-events: none;
+  z-index: 5;
+}
+#loading[data-startup] {
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+main:has(#loading[data-startup]) > :not(#loading, #view) {
+  visibility: hidden;
+}
+#loading:not(.failed)::before,
+#save[aria-busy='true']::before {
+  content: '';
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #ffda9038;
+  border-top-color: var(--gold);
+  border-right-color: var(--gold);
+}
+#save[aria-busy='true']::before {
+  border-color: #15233333;
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #loading:not(.failed)::before,
+  #save[aria-busy='true']::before {
+    animation: working 1s linear infinite;
+  }
+}
+@keyframes working {
+  to {
+    transform: rotate(1turn);
+  }
+}
+#loading.failed {
+  max-width: min(500px, 85vw);
+  text-align: center;
+}
 #toast {
   left: 50%;
-  top: 50%;
+  top: 12%;
   transform: translate(-50%, -50%);
   padding: 16px 25px;
   line-height: 1.5;
-  border-radius: 20px;
   background: #141e2aed;
   max-width: min(500px, 80vw);
   text-align: center;
   z-index: 5;
-}
-#toast {
-  top: 12%;
   border: var(--hair);
   font-size: 13px;
   border-radius: 28px;
@@ -1133,12 +1186,12 @@ body:not(.photo) #marker {
     display: none;
   }
 }
-@media (max-width: 1130px) {
+@media (max-width: 1220px) {
   #historical span {
     display: none;
   }
 }
-@media (max-width: 960px) {
+@media (max-width: 1160px) {
   #historical {
     width: 46px;
     padding: 0;
@@ -1169,7 +1222,7 @@ body:not(.photo) #marker {
     color: #292317;
   }
 }
-@media (max-width: 760px), (max-width: 960px) and (max-height: 575px) {
+@media (max-width: 760px), (max-width: 1160px) and (max-height: 575px) {
   #historical {
     width: 39px;
     margin-inline: 8px auto;
@@ -1194,9 +1247,6 @@ body:not(.photo) #marker {
   body:not(.photo) #historical {
     margin-left: 0;
   }
-  .actions {
-    margin-left: 8px;
-  }
   .picker .lucide:first-child {
     display: none;
   }
@@ -1214,23 +1264,6 @@ body:not(.photo) #marker {
     font-size: 11px;
     padding-inline: 9px;
   }
-  .actions #adjust,
-  .actions #backCamera,
-  .actions #enter {
-    width: 39px;
-    padding: 0;
-    gap: 0;
-    font-size: 0;
-  }
-}
-@media (max-width: 350px) {
-  .photo .picker {
-    width: 88px;
-  }
-  .photo #current {
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
 }
 @media (min-width: 761px) and (max-height: 820px) {
   #environment .sliders {
@@ -1241,5 +1274,151 @@ body:not(.photo) #marker {
   }
   #environment .options button {
     padding-block: 9px;
+  }
+}
+
+/* Scene choices stay available in the diorama and photo modes. */
+#sceneChoices {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  padding: 4px;
+  margin: 0 12px;
+  gap: 3px;
+  flex: none;
+  font-size: 13px;
+}
+#sceneChoices label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 22px;
+  height: 100%;
+  padding: 0 9px 0 12px;
+  white-space: nowrap;
+}
+#sceneChoices label:hover {
+  background: #ffffff16;
+}
+#sceneChoices label:focus-within {
+  outline: 2px solid var(--gold);
+}
+#sceneChoices label .lucide:last-of-type {
+  width: 15px;
+}
+#scenePreset {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 14px;
+}
+#randomScene {
+  border-radius: 22px;
+  height: 100%;
+  padding: 0 12px;
+  gap: 7px;
+  background: #ffda9019;
+  color: var(--gold);
+}
+#randomScene svg {
+  width: 17px;
+  height: 17px;
+}
+#randomScene:hover {
+  background: #ffda9030;
+}
+@media (max-width: 1370px) {
+  #randomScene span {
+    display: none;
+  }
+  #randomScene {
+    width: 36px;
+    padding: 0;
+  }
+}
+@media (max-width: 960px) {
+  #sceneName {
+    display: none;
+  }
+  #sceneChoices label {
+    gap: 4px;
+    padding-inline: 8px 4px;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .photo #leave {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 46px;
+  }
+}
+@media (max-width: 760px), (max-height: 575px) {
+  #sceneChoices {
+    margin: 0 8px;
+    padding: 3px;
+  }
+  #randomScene {
+    width: 31px;
+  }
+  #sceneChoices label {
+    padding-inline: 6px 3px;
+  }
+}
+@media (max-width: 650px) {
+  #sceneChoices label .lucide:last-of-type {
+    display: none;
+  }
+  #sceneChoices label {
+    padding-inline: 7px;
+  }
+  .actions #adjust,
+  .actions #backCamera,
+  .actions #enter {
+    width: 39px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+}
+@media (max-width: 430px) {
+  .photo #randomScene {
+    display: none;
+  }
+  .actions,
+  .picker {
+    min-width: 0;
+  }
+  #current {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .actions button,
+  .photo #leave {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 380px) {
+  #randomScene {
+    display: none;
+  }
+  #sceneChoices {
+    margin-inline: 6px;
+  }
+  .photo #current,
+  .photo .picker .lucide:last-of-type {
+    display: none;
+  }
+  .photo .picker .lucide:first-child {
+    display: block;
+  }
+  .photo .picker {
+    justify-content: center;
+    width: 39px;
+    padding: 0;
   }
 }

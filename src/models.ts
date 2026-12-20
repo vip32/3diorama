@@ -4,25 +4,12 @@ import { buildSpitfire } from './spitfire'
 import type { Group } from 'three'
 import type { P } from './geometry'
 
-const channel = {
-  weather: 1,
-  time: 18.25,
-  azimuth: 134,
-  shutter: 320,
-  cloud: 70,
-  visibility: 46,
-  exposure: 0,
-  lens: 46,
-  bank: 23,
-  dive: (-0.015 * 180) / Math.PI,
-  blur: true,
-  aperture: 5.6,
-}
-export type Settings = typeof channel
+import { factory, type Settings, type AircraftId } from './settings'
+export type { Settings } from './settings'
 export type Propeller = { x: number; radius: number; blades: number; yellowTips: boolean }
 type View = [bearing: number, elevation: number, span: number, extent: number, lens: number]
 export interface Model {
-  id: string
+  id: AircraftId
   name: string
   maker: string
   setting: string
@@ -75,18 +62,7 @@ export const models: Model[] = [
     file: 'Il-2',
     occlusion: 'il2.bin',
     terrain: 'steppe',
-    defaults: {
-      ...channel,
-      time: 17.25,
-      azimuth: -104,
-      cloud: 6,
-      visibility: 42,
-      bank: 17,
-      dive: 7,
-      lens: 52,
-      exposure: -0.2,
-      shutter: 800,
-    },
+    defaults: factory.il2,
     adjustableDive: true,
     target: [0.12, -0.392, 0],
     cockpit: [-0.083, 0.737, 0.09],
@@ -124,18 +100,7 @@ export const models: Model[] = [
     file: 'Ju-87-D-3',
     occlusion: 'stuka.bin',
     terrain: 'river',
-    defaults: {
-      ...channel,
-      time: 17.5,
-      azimuth: -74,
-      cloud: 10,
-      visibility: 36,
-      bank: 9,
-      dive: 22,
-      lens: 52,
-      exposure: -0.2,
-      shutter: 800,
-    },
+    defaults: factory.stuka,
     adjustableDive: true,
     target: [0.12, -0.524, 0],
     cockpit: [0.071, 0.716, 0.036],
@@ -170,7 +135,7 @@ export const models: Model[] = [
     file: 'Spitfire-Mk-IX',
     occlusion: 'occlusion.bin',
     terrain: 'channel',
-    defaults: channel,
+    defaults: factory.spitfire,
     adjustableDive: false,
     target: [0.06, -0.412, 0],
     cockpit: [-0.087, 0.342, 0.085],

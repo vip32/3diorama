@@ -1,6 +1,7 @@
-import './style.css'
 import {
   createIcons,
+  Layers,
+  Shuffle,
   Maximize,
   Minimize,
   Camera,
@@ -36,11 +37,16 @@ import {
   Compass,
 } from 'lucide'
 import { makeScene } from './scene'
+import { adjacentPreset, cycleChoice, scenes, randomScene, sceneKeys } from './variations'
 import type { FilmStyle } from './lens'
+import projectDefaults from './project-defaults.json'
+import { factory, type ProjectDefaults } from './settings'
 import { models, type Settings, type Model } from './models'
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 const icons = {
+  Layers,
+  Shuffle,
   Maximize,
   Minimize,
   Camera,
@@ -78,6 +84,22 @@ const icons = {
 function selectedModel() {
   return models.find((m) => m.id === location.hash.slice(1)) ?? models[0]
 }
+// The Vite plugin validates the JSON before serving or bundling it.
+// TypeScript infers a plain string for the film choice in imported JSON.
+let locks = projectDefaults as ProjectDefaults
+function loadDefaults(config: ProjectDefaults) {
+  locks = config
+  for (const item of models) item.defaults = config[item.id] ?? factory[item.id]
+}
+loadDefaults(locks)
+let syncPanel: (() => void) | undefined
+if (import.meta.hot) {
+  // Locking updates future defaults without replacing the live scene.
+  import.meta.hot.accept('./project-defaults.json', (module) => {
+    if (module) loadDefaults(module.default)
+    syncPanel?.()
+  })
+}
 let model = selectedModel()
 const saved = new Map<string, Settings>()
 const state: Settings = { ...model.defaults }
@@ -101,9 +123,18 @@ function identify() {
     name +
       ' over ' +
       model.setting +
-      '. Drag to orbit, scroll to zoom, right drag to pan. Tab toggles the HUD.',
+      '. Drag to orbit, scroll to zoom, right drag to pan. Left and right arrows change presets. Add Shift to switch aircraft. Tab toggles the HUD.',
   )
   picker.value = model.id
+  scenePreset.replaceChildren(new Option('Original scene', 'original'))
+  scenes[model.id].forEach((shot, index) => scenePreset.add(new Option(shot.name, String(index))))
+  scenePreset.add(new Option('Random scene', 'shuffle'))
+  for (const key of ['custom', 'random']) {
+    const option = new Option(key === 'custom' ? 'Custom scene' : 'Random scene', key)
+    option.disabled = option.hidden = true
+    scenePreset.add(option)
+  }
+  activeScene = undefined
   for (const badge of document.querySelectorAll('.badge')) badge.className = 'badge ' + model.badge
   const labels = {
     current: model.name,
@@ -130,6 +161,7 @@ function changeModel(next: Model) {
   saved.set(model.id, { ...state })
   const previous = { ...state }
   Object.assign(state, saved.get(next.id) ?? next.defaults)
+  if (filmOverride) state.film = filmOverride
   try {
     viewer.select(next)
   } catch (error) {
@@ -146,26 +178,75 @@ function changeModel(next: Model) {
   update()
   layout()
 }
-picker.onchange = () => {
-  const next = models.find((m) => m.id === picker.value)
-  if (next) {
-    changeModel(next)
-    if (model === next) location.hash = model.id
+const loading = el('loading')
+// A second frame lets the browser present the status before synchronous model
+// generation or a large WebGL draw occupies the main thread.
+function afterPaint() {
+  return new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+}
+function busy(text: string) {
+  picker.disabled = scenePreset.disabled = shuffle.disabled = true
+  view.setAttribute('aria-busy', 'true')
+  loading.textContent = text
+  loading.hidden = false
+}
+function building(next: Model) {
+  busy('Building ' + next.name + '…')
+  return afterPaint()
+}
+function rendering() {
+  busy('Rendering ' + model.setting + '…')
+  return viewer!.frameReady()
+}
+function ready() {
+  loading.hidden = true
+  loading.removeAttribute('data-startup')
+  view.setAttribute('aria-busy', 'false')
+  picker.disabled = scenePreset.disabled = shuffle.disabled = false
+}
+// The URL is the requested aircraft, including back/forward navigation. If it
+// changes while a frame is being prepared, finish on the most recent request.
+async function loadSelection() {
+  if (!viewer || picker.disabled || selectedModel() === model) return
+  try {
+    while (selectedModel() !== model) {
+      const next = selectedModel()
+      await building(next)
+      if (next !== selectedModel()) continue
+      changeModel(next)
+      if (model !== next) {
+        history.replaceState(null, '', '#' + model.id)
+        break
+      }
+      await rendering()
+    }
+  } finally {
+    picker.value = model.id
+    ready()
   }
 }
-window.addEventListener('hashchange', () => changeModel(selectedModel()))
+picker.onchange = () => {
+  location.hash = picker.value
+}
+window.addEventListener('hashchange', loadSelection)
 const quality = el<HTMLSelectElement>('quality')
 const filmControl = el('historical')
 const filmButtons = filmControl.querySelectorAll<HTMLButtonElement>('button')
 const filmMenu = el<HTMLSelectElement>('filmStyle')
 const filmSuffix: Record<FilmStyle, string> = { off: '', mono: '-Historical', colour: '-Historical-Colour' }
-let filmStyle: FilmStyle = 'off'
-function selectFilm(style: FilmStyle) {
-  filmStyle = style
+// An explicit film choice follows the user between aircraft.
+let filmOverride: FilmStyle | undefined
+function syncFilm() {
+  const style = state.film
   filmControl.dataset.style = style
   filmMenu.value = style
   filmButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.value === style)))
-  viewer?.setFilmStyle(style)
+}
+function selectFilm(style: FilmStyle) {
+  filmOverride = state.film = style
+  syncFilm()
+  viewer?.invalidate()
+  if (import.meta.env.DEV) syncPanel?.()
 }
 filmMenu.onchange = () => selectFilm(filmMenu.value as FilmStyle)
 filmButtons.forEach((button) => {
@@ -173,7 +254,7 @@ filmButtons.forEach((button) => {
 })
 const guides = el<HTMLInputElement>('guides')
 const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.weather button'))
-type Key = Exclude<keyof Settings, 'weather' | 'blur'>
+type Key = 'time' | 'azimuth' | 'cloud' | 'visibility' | 'bank' | 'dive' | 'lens' | 'exposure' | 'aperture'
 const sliders = new Map<Key, () => void>()
 function pad(n: number) {
   return String(n).padStart(2, '0')
@@ -203,7 +284,9 @@ function slider(
   input.oninput = () => {
     state[id] = input.valueAsNumber
     sync()
+    syncScene()
     viewer?.update(id !== 'aperture' && id !== 'exposure')
+    if (import.meta.env.DEV) syncPanel?.()
   }
   sliders.set(id, sync)
 }
@@ -227,10 +310,63 @@ slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixe
 const shutter = el<HTMLSelectElement>('shutter')
 shutter.onchange = () => {
   state.shutter = Number(shutter.value)
-  viewer?.update()
+  update()
 }
 createIcons({ icons })
 const preset = el<HTMLSelectElement>('preset')
+const scenePreset = el<HTMLSelectElement>('scenePreset')
+const shuffle = el<HTMLButtonElement>('randomScene')
+let activeScene: { key: string; camera: string; values: Settings } | undefined
+function syncScene() {
+  const matches = (values: Settings) => sceneKeys.every((key) => values[key] === state[key])
+  const key =
+    activeScene && activeScene.camera === preset.value && matches(activeScene.values)
+      ? activeScene.key
+      : preset.value === 'formation' && matches(model.defaults)
+        ? 'original'
+        : 'custom'
+  if (scenePreset.value !== key) scenePreset.value = key
+  const label = key === 'original' ? 'Scene presets' : scenePreset.selectedOptions[0].text
+  if (el('sceneName').textContent !== label) el('sceneName').textContent = label
+}
+// Keep only the last requested stop if several keys arrive during a render.
+let sceneTarget: string | undefined
+async function applyScene(key: string) {
+  if (!viewer || picker.disabled) return
+  sceneTarget = key
+  const random = key === 'shuffle' ? randomScene(model.id) : undefined
+  const shot = key === 'original' ? undefined : (random ?? scenes[model.id][Number(key)])
+  busy('Rendering ' + model.setting + '…')
+  try {
+    // Let the status paint before the next lighting pass.
+    await new Promise(requestAnimationFrame)
+    clearFocus()
+    if (shot) {
+      Object.assign(state, shot.conditions, { blur: true })
+      viewer.preset(shot.view, random?.offset)
+      preset.value = random ? 'random' : shot.view
+    } else {
+      sceneKeys.forEach(<K extends (typeof sceneKeys)[number]>(name: K) => {
+        state[name] = model.defaults[name]
+      })
+      viewer.reset()
+      preset.value = 'formation'
+    }
+    activeScene = shot
+      ? { key: random ? 'random' : key, camera: preset.value, values: { ...state } }
+      : undefined
+    update()
+    await viewer.frameReady()
+  } finally {
+    const next = sceneTarget
+    sceneTarget = undefined
+    ready()
+    if (selectedModel() !== model) void loadSelection()
+    else if (next !== key) void applyScene(next)
+  }
+}
+scenePreset.onchange = () => applyScene(scenePreset.value)
+shuffle.onclick = () => applyScene('shuffle')
 const focusMode = el<HTMLButtonElement>('focusMode')
 const marker = el('marker')
 let markTimer = 0
@@ -271,16 +407,18 @@ focusMode.onclick = clearFocus
 const blurInput = el<HTMLInputElement>('blur')
 blurInput.onchange = () => {
   state.blur = blurInput.checked
-  shutter.disabled = !state.blur
-  viewer?.update()
+  update()
 }
-function update() {
+function update(drag = false) {
+  syncFilm()
+  syncScene()
   blurInput.checked = state.blur
   shutter.value = String(state.shutter)
   shutter.disabled = !state.blur
   sliders.forEach((sync) => sync())
   weatherButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.weather)))
-  viewer?.update()
+  viewer?.update(drag)
+  if (import.meta.env.DEV) syncPanel?.()
 }
 weatherButtons.forEach(
   (b, i) =>
@@ -295,6 +433,7 @@ function dimensions() {
   const w = innerWidth,
     h = innerHeight
   const portrait = compact.matches && w < h
+  const tuning = import.meta.env.DEV ? document.querySelector('#tuning-panel:not([hidden])') : null
   let vw = w,
     vh = h,
     x = 0,
@@ -302,7 +441,7 @@ function dimensions() {
     right = 0,
     bottom = 0
   if (isPhoto) {
-    const area = el(adjusting ? 'environment' : 'photo').getBoundingClientRect()
+    const area = (tuning ?? el(adjusting ? 'environment' : 'photo')).getBoundingClientRect()
     const maxW = hudHidden ? w : portrait ? w - 24 : area.left - 44,
       maxH = hudHidden ? h : portrait ? area.top - 80 : h - 106
     const left = hudHidden ? 0 : portrait ? 12 : 24,
@@ -314,8 +453,8 @@ function dimensions() {
     const edge = Number(quality.value)
     el('resolution').textContent =
       Math.round(edge * Math.min(1, ratio)) + ' × ' + Math.round(edge * Math.min(1, 1 / ratio)) + '  ·  PNG'
-  } else if (!hidden && !hudHidden) {
-    const area = el('environment').getBoundingClientRect()
+  } else if ((tuning || !hidden) && !hudHidden) {
+    const area = (tuning ?? el('environment')).getBoundingClientRect()
     if (portrait) bottom = h - area.top
     else right = w - area.left - 6
   }
@@ -345,11 +484,10 @@ function resetCamera() {
   viewer?.reset()
 }
 el('resetEnv').onclick = () => {
-  Object.assign(state, model.defaults, {
-    lens: state.lens,
-    exposure: state.exposure,
-    aperture: state.aperture,
-  })
+  // Reset only the controls in Environment, leaving camera and tuning choices intact.
+  for (const key of ['time', 'azimuth', 'cloud', 'visibility', 'bank', 'dive', 'weather', 'shutter'] as const)
+    state[key] = model.defaults[key]
+  state.blur = model.defaults.blur
   update()
 }
 el('home').onclick = el('resetCamera').onclick = resetCamera
@@ -430,16 +568,16 @@ document.onfullscreenchange = () => {
 }
 const save = el<HTMLButtonElement>('save')
 save.onclick = async () => {
-  if (!viewer || save.disabled) return
+  if (!viewer || picker.disabled || save.disabled) return
   const label = save.innerHTML
   try {
     save.disabled = true
-    save.textContent = 'Saving…'
-    // Let the browser paint the saving state before allocating the full print.
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    save.setAttribute('aria-busy', 'true')
+    save.textContent = 'Rendering photo…'
+    await afterPaint()
     if (!isPhoto) return
-    const filename = model.file + filmSuffix[filmStyle]
-    const image = await viewer.capture(Number(quality.value))
+    const filename = model.file + filmSuffix[state.film]
+    const image = await viewer.capture(Number(quality.value), () => (save.textContent = 'Encoding PNG…'))
     const link = document.createElement('a')
     link.href = URL.createObjectURL(image)
     link.download = filename + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png'
@@ -452,6 +590,7 @@ save.onclick = async () => {
     message('Could not save this photo. Try a smaller size.')
   } finally {
     save.disabled = false
+    save.removeAttribute('aria-busy')
     save.innerHTML = label
   }
 }
@@ -469,12 +608,34 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog.open) return
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (e.defaultPrevented || e.isComposing) return
+    // Native controls keep their arrow keys. Tab moves focus to the canvas
+    // before entering the unobstructed view.
+    if (
+      e.target instanceof HTMLElement &&
+      e.target !== scenePreset &&
+      (e.target.matches('input,select,textarea') || e.target.isContentEditable)
+    )
+      return
+    e.preventDefault()
+    if (e.repeat || !viewer) return
+    const direction = e.key === 'ArrowRight' ? 1 : -1
+    if (e.shiftKey) {
+      location.hash = cycleChoice(models, selectedModel(), direction).id
+    } else {
+      const next = adjacentPreset(model.id, sceneTarget ?? scenePreset.value, direction)
+      if (sceneTarget !== undefined) sceneTarget = next
+      else void applyScene(next)
+    }
+    return
+  }
   const key = e.key.toLowerCase()
   if (key === 'f' || key === 'c') {
     // Keep select type-ahead from changing the view to Formation or Cockpit.
     e.preventDefault()
     const style = key === 'f' ? 'mono' : 'colour'
-    if (!e.repeat) selectFilm(filmStyle === style ? 'off' : style)
+    if (!e.repeat) selectFilm(state.film === style ? 'off' : style)
     return
   }
   if (e.repeat) return
@@ -508,17 +669,53 @@ window.addEventListener('resize', dimensions)
 identify()
 update()
 layout()
-makeScene(canvas, state, model, () => (preset.value = 'custom'))
-  .then((scene) => {
+loading.textContent = 'Loading scenery…'
+makeScene(
+  canvas,
+  state,
+  model,
+  () => {
+    preset.value = 'custom'
+    syncScene()
+  },
+  {
+    scenery(done, total) {
+      if (!loading.classList.contains('failed'))
+        loading.textContent = 'Loading scenery · ' + done + '/' + total
+    },
+    beforeBuild: () => building(model),
+  },
+)
+  .then(async (scene) => {
     viewer = scene
-    viewer.setFilmStyle(filmStyle)
-    picker.disabled = false
-    changeModel(selectedModel())
     layout()
-    requestAnimationFrame(() => (el('loading').hidden = true))
+    await rendering()
+    ready()
+    await loadSelection()
+    if (import.meta.env.DEV) {
+      import('./dev/panel').then(({ mountPanel }) => {
+        syncPanel = mountPanel({
+          state,
+          view,
+          dimensions,
+          current: () => model,
+          locked: () => locks[model.id],
+          apply(settings, drag) {
+            if (settings.film !== state.film) filmOverride = settings.film
+            Object.assign(state, settings)
+            update(drag)
+          },
+          loadDefaults,
+          snapshot: scene.snapshot!,
+        })
+      })
+    }
   })
   .catch((error) => {
     console.error(error)
-    el('loading').textContent =
+    view.setAttribute('aria-busy', 'false')
+    loading.hidden = false
+    loading.classList.add('failed')
+    loading.textContent =
       'Unable to start 3D view. Open this page in a WebGL 2 browser with graphics acceleration enabled.'
   })

@@ -1,0 +1,317 @@
+/* Leave the regular HUD mounted so its controls retain their state. */
+main:has(#tuning-panel:not([hidden])) > :is(#environment, #expand, #photo) {
+  visibility: hidden;
+  pointer-events: none;
+}
+#airframe-tuner {
+  font:
+    500 12px/1.35 Inter,
+    sans-serif;
+  --line: 1px solid #ffffff20;
+  --faint: #b5c3d2;
+  color: #f8fbff;
+  & button,
+  & select {
+    border: var(--line);
+    background-color: #ffffff08;
+    border-radius: 8px;
+    padding: 7px;
+    font: inherit;
+    cursor: pointer;
+    color: inherit;
+    letter-spacing: -0.02em;
+    min-width: 0;
+  }
+  & button:enabled:hover,
+  & select:enabled:hover {
+    background-color: #ffffff19;
+  }
+  & :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+  & :disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  & .launch,
+  & aside {
+    position: absolute;
+    z-index: 4;
+    top: calc(var(--top) + 60px);
+    background: #101a26f5;
+    box-shadow: 0 12px 30px #030c1b33;
+    border: var(--line);
+  }
+  & button.launch {
+    left: var(--edge);
+    border-radius: 20px;
+    padding: 8px 11px 8px 14px;
+    gap: 10px;
+    background-color: #131e2ddd;
+  }
+  & button.launch:hover {
+    background-color: #26394b;
+  }
+  & kbd {
+    font-size: 11px;
+    color: var(--gold);
+    border: 1px solid #ffda9080;
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+  & aside {
+    right: var(--edge);
+    width: max(330px, var(--panel));
+    max-height: calc(100% - var(--top) * 2 - 120px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    padding: 13px 15px 11px;
+  }
+  & .heading,
+  & .switches,
+  & .actions-row,
+  & .locks {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  & .heading b {
+    font-size: 16px;
+    letter-spacing: -0.025em;
+    font-weight: 590;
+  }
+  & .heading span {
+    font:
+      500 10px Plex,
+      monospace;
+    letter-spacing: 0.1em;
+    color: var(--gold);
+    margin-left: 4px;
+  }
+  & .close {
+    margin-left: auto;
+    font-size: 19px;
+    line-height: 1;
+    width: 29px;
+    height: 29px;
+    border-radius: 50%;
+  }
+  & .compare {
+    margin: 12px 0;
+  }
+  & .compare button {
+    flex: 1;
+  }
+  & .compare .take {
+    flex: 1.55;
+    border-style: dashed;
+    color: var(--faint);
+  }
+  & button[aria-pressed='true'],
+  & button[aria-pressed='true']:hover,
+  & button.save:enabled {
+    background-color: var(--gold);
+    color: #182330;
+  }
+  & .modules {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-block: var(--line);
+    scrollbar-width: thin;
+  }
+  & details + details {
+    border-top: var(--line);
+  }
+  & summary {
+    list-style: none;
+    padding: 11px 3px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 550;
+  }
+  & summary::after {
+    content: '+';
+    float: right;
+    color: var(--faint);
+  }
+  & details[open] summary {
+    color: var(--gold);
+  }
+  & details[open] summary::after {
+    content: '−';
+  }
+  & label {
+    display: grid;
+    grid-template-columns: 106px 1fr auto;
+    align-items: center;
+    gap: 5px;
+    min-height: 33px;
+    padding: 2px 3px;
+    color: #dbe5ed;
+  }
+  & label:last-child {
+    margin-bottom: 10px;
+  }
+  & label:has(:disabled) {
+    color: #8999a9;
+  }
+  & output {
+    font:
+      11px Plex,
+      monospace;
+    text-align: right;
+    min-width: 57px;
+    color: var(--gold);
+  }
+  & select,
+  & input:not([type='range']) {
+    grid-column: 2/-1;
+    justify-self: end;
+  }
+  & select {
+    padding: 4px 7px;
+    max-width: 100%;
+  }
+  & input {
+    cursor: pointer;
+    min-width: 0;
+    margin: 0;
+    accent-color: var(--gold);
+  }
+  & input[type='checkbox'] {
+    appearance: auto;
+    width: 17px;
+    height: 17px;
+  }
+  & input[type='color'] {
+    width: 49px;
+    height: 24px;
+    padding: 1px 2px;
+    background: #ffffff0e;
+    border-radius: 6px;
+    border: var(--line);
+  }
+  & input[type='range'] {
+    appearance: auto;
+    width: 100%;
+    height: 17px;
+    display: block;
+    background: transparent;
+  }
+  & .compare input {
+    margin-top: 8px;
+  }
+  & .locks,
+  & .actions-row {
+    margin-top: 10px;
+  }
+  & .locks button,
+  & .actions-row button {
+    flex: auto;
+  }
+  & .status {
+    flex-shrink: 0;
+    color: var(--faint);
+    font-size: 11px;
+    margin: 9px 0 0;
+    text-align: center;
+    overflow-wrap: anywhere;
+    max-height: 46px;
+    overflow: auto;
+  }
+  & .error {
+    color: #ffb49a;
+  }
+}
+#tuning-reference {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  & canvas {
+    clip-path: inset(0 calc(100% - var(--split)) 0 0);
+  }
+  & .wipe {
+    pointer-events: auto;
+    position: absolute;
+    inset-block: 0;
+    left: var(--split);
+    width: 22px;
+    transform: translateX(-50%);
+    cursor: ew-resize;
+    touch-action: none;
+    display: grid;
+    place-items: center;
+  }
+  & .wipe::before {
+    content: '';
+    position: absolute;
+    width: 2px;
+    height: 100%;
+    background: #fff;
+    box-shadow: 0 0 4px #0008;
+  }
+  & .wipe span {
+    position: relative;
+    background: var(--gold);
+    color: #182330;
+    border-radius: 50%;
+    font-size: 18px;
+    line-height: 32px;
+    text-align: center;
+    width: 32px;
+    box-shadow: 0 1px 8px #0004;
+  }
+}
+@media (max-width: 760px), (max-height: 575px) {
+  main:has(#tuning-panel:not([hidden])) > :is(#identity, #tools) {
+    visibility: hidden;
+  }
+  #airframe-tuner .launch {
+    top: calc(var(--top) + 50px);
+  }
+  #airframe-tuner aside {
+    right: 12px;
+    top: 62px;
+    width: min(330px, 100% - 24px);
+    max-height: calc(100% - 72px);
+    padding: 9px 12px;
+  }
+  #airframe-tuner .compare,
+  #airframe-tuner .locks,
+  #airframe-tuner .actions-row {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body:not(.photo) #tuning-reference .wipe {
+    bottom: calc(52% + 10px);
+  }
+  #airframe-tuner aside {
+    top: auto;
+    bottom: 10px;
+    height: 52%;
+    width: calc(100% - 24px);
+  }
+}
+
+@media (max-height: 430px), (max-width: 760px) and (orientation: portrait) and (max-height: 650px) {
+  /* On short screens let the form scroll as a whole. */
+  #airframe-tuner aside {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  #airframe-tuner .modules {
+    overflow: visible;
+  }
+  #airframe-tuner .heading {
+    position: sticky;
+    top: -9px;
+    z-index: 1;
+    background: #101a26;
+    padding-block: 5px;
+  }
+}

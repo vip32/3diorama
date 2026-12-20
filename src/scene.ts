@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Model, Settings } from './models'
-import { lens, type FilmStyle } from './lens'
+import type { CameraOffset } from './variations'
+import { lens } from './lens'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
@@ -23,7 +24,8 @@ const skyShader = `
 uniform sampler2D clouds, atlas, nadir, volumeLayer, landscape, overhead, nearField;
 uniform bool winter, steppe;
 ${skyDirection}
-uniform float level, clarity, warmth;
+uniform float level, clarity, warmth, hazeStrength;
+uniform vec3 skyTint, cloudTint;
 precision highp sampler3D;
 uniform sampler3D cloudNoise;
 uniform int weather;
@@ -158,16 +160,16 @@ void main(){
   }
   vec3 haze=mix(vec3(.213,.284,.409),mix(vec3(.56,.685,.813),vec3(.855,.496,.284),warm),float(weather!=3));
   haze*=mix(vec3(.086,.155,.295),vec3(1.),sundown);
-  float optical=exp(-.16*(1.-clarity)/max(.08,abs(dir.y)+.079));
+  float optical=exp(-.16*hazeStrength*(1.-clarity)/max(.08,abs(dir.y)+.079));
   if(weather==0) {
     // At shallow depression angles the path to the coast is many times
     // longer than the aircraft's height above sea level.
-    float airPath=.043/max(.021,-dir.y);
+    float airPath=.043*hazeStrength/max(.021,-dir.y);
     plate=mix(plate,haze,(1.-exp(-airPath))*.73);
     plate=mix(plate,vec3(dot(plate,vec3(.3,.59,.11))),.105);
   }
   color=mix(plate,sky,openAir);
-  color=mix(haze,color,optical);
+  color=mix(haze,color,optical)*skyTint;
   if(weather<2){
     float disc=smoothstep(.999984,.999992,toward);
     float limb=smoothstep(-.011,.019,elevation);
@@ -187,7 +189,7 @@ void main(){
     vec3 illuminated=expandPlate(local)*mix(shade,highlight,smoothstep(.42,.93,l));
     illuminated*=mix(vec3(.045,.091,.18),vec3(1.),sundown);
     illuminated+=.11*sunlight*pow(toward,12.)*l;
-    color=mix(color,mix(haze,illuminated,.58+.42*clarity),bank.a);
+    color=mix(color,mix(haze,illuminated*cloudTint,.58+.42*clarity),bank.a);
   }
   gl_FragColor=vec4(color,1.);
 }`
@@ -219,6 +221,9 @@ function atmosphere(
       weather: { value: 1 },
       level: { value: 0.56 },
       clarity: { value: 1 },
+      hazeStrength: { value: 1 },
+      skyTint: { value: new T.Color() },
+      cloudTint: { value: new T.Color() },
       radiance: { value: radiance },
       sunlight: { value: new T.Color() },
     },
@@ -239,6 +244,7 @@ export async function makeScene(
   state: Settings,
   model: Model,
   onOrbit: () => void,
+  progress: { scenery(done: number, total: number): void; beforeBuild(): Promise<void> },
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -260,10 +266,6 @@ export async function makeScene(
   controls.enableDamping = false
   controls.minDistance = 2
   controls.maxDistance = 88
-  controls.rotateSpeed = 0.55
-  controls.zoomSpeed = 0.84
-  controls.panSpeed = 0.68
-  controls.zoomToCursor = true
   const sun = new T.DirectionalLight(0xffe6c6, 3)
   const mapSize = software ? 1024 : 2048
   sun.castShadow = true
@@ -272,12 +274,13 @@ export async function makeScene(
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.004
   sun.shadow.bias = -0.00011
-  sun.shadow.radius = 2
   const fill = new T.HemisphereLight(0xdde8ff, 0xd4cabc, 1.4)
   const rim = new T.DirectionalLight(0xc8dfff, 0.65)
   rim.position.set(2.7, 3.9, -3.2)
   scene.add(sun, fill, rim)
-  const loader = new T.TextureLoader()
+  const manager = new T.LoadingManager()
+  manager.onProgress = (_, done, total) => progress.scenery(done, total)
+  const loader = new T.TextureLoader(manager)
   const [clouds, atlas, ground, city, streetsMap, distant, close, fields] = await Promise.all([
     loader.loadAsync(channel),
     loader.loadAsync(weather),
@@ -320,28 +323,52 @@ export async function makeScene(
   let setOptics: ReturnType<typeof optics>
   let skyKey = '',
     shellKey = ''
+  // Include all tunable inputs to each cached pass. During a drag, the
+  // direct view refreshes even while the two reflection maps are deferred.
+  function skyInputs() {
+    return [
+      state.cloudDensity,
+      state.cloudScale,
+      state.haze,
+      state.cloudTint,
+      state.skyTint,
+      state.sunTint,
+      state.sunlight,
+    ].join()
+  }
+  function lightInputs() {
+    return [
+      state.fill,
+      state.fillTint,
+      state.rim,
+      state.reflections,
+      state.shadows,
+      state.softness,
+      state.rpm,
+    ].join()
+  }
   function reflections(drag: boolean) {
     const skyState = [
       model.terrain,
+      skyInputs(),
       state.weather,
       state.time,
       state.azimuth,
       state.cloud,
       state.visibility,
     ].join()
-    const planeState = [model.id, skyState, state.dive, state.bank, state.blur, state.shutter].join()
+    const planeState = [
+      model.id,
+      skyState,
+      lightInputs(),
+      state.dive,
+      state.bank,
+      state.blur,
+      state.shutter,
+    ].join()
     if (drag && skyKey) return
     if (skyState !== skyKey) {
-      volume.render(
-        renderer,
-        eye,
-        state.weather,
-        state.cloud / 100,
-        uniforms.sunVector.value,
-        false,
-        false,
-        true,
-      )
+      volume.render(renderer, eye, state, uniforms.sunVector.value, false, false, true)
       uniforms.panorama.value = true
       uniforms.volumeLayer.value = volume.lighting
       renderer.setRenderTarget(dome)
@@ -405,30 +432,19 @@ export async function makeScene(
       invalidate()
     }, 285)
   }
-  // The print style belongs to the viewer, independent of aircraft settings.
-  let filmStyle: FilmStyle = 'off'
-  function setFilmStyle(style: FilmStyle) {
-    filmStyle = style
-    invalidate()
-  }
   function draw(photo = false) {
     air.render(renderer)
     reflections(!!restoreTimer)
-    volume.render(
-      renderer,
-      camera,
-      state.weather,
-      state.cloud / 100,
-      uniforms.sunVector.value,
-      !!restoreTimer,
-      photo,
-    )
+    volume.render(renderer, camera, state, uniforms.sunVector.value, !!restoreTimer, photo)
     uniforms.invProj.value.copy(camera.projectionMatrixInverse)
     const at = focussed ? bank.localToWorld(focusPoint.clone()) : controls.target.clone()
     const focusDepth = -at.applyMatrix4(camera.matrixWorldInverse).z
     const lighting = [
       skyKey,
       shellKey,
+      skyInputs(),
+      lightInputs(),
+      state.canopy,
       state.azimuth,
       state.shutter,
       state.weather,
@@ -439,7 +455,7 @@ export async function makeScene(
       state.dive,
       state.blur,
     ].join()
-    develop(scene, camera, state.lens, state.aperture, focusDepth, !!restoreTimer, photo, lighting, filmStyle)
+    develop(scene, camera, state, focusDepth, !!restoreTimer, photo, lighting)
   }
   function invalidate() {
     if (!queued)
@@ -447,6 +463,23 @@ export async function makeScene(
         queued = 0
         draw()
       })
+  }
+  // A submitted frame can still take time to finish on the GPU. Only wait
+  // for scene changes, never on the orbit or slider update path.
+  async function frameReady() {
+    // invalidate() has already queued draw() ahead of this callback.
+    await new Promise(requestAnimationFrame)
+    if (!('fenceSync' in gl)) return
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!fence) return
+    gl.flush()
+    try {
+      do {
+        await new Promise(requestAnimationFrame)
+      } while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED)
+    } finally {
+      gl.deleteSync(fence)
+    }
   }
   controls.addEventListener('change', () => {
     if (!initial) {
@@ -530,10 +563,12 @@ export async function makeScene(
     }
   }
   let angle = 'formation'
+  let offset: CameraOffset | undefined
   // Distances are derived from the sensor gate and the framing of each lens.
-  function preset(name: string) {
+  function preset(name: string, cameraOffset?: CameraOffset) {
     angle = name
-    state.lens = model.views[angle][4]
+    offset = cameraOffset
+    state.lens = angle === 'formation' && !offset ? model.defaults.lens : model.views[angle][4]
     clearFocus()
     frame()
     project()
@@ -555,7 +590,11 @@ export async function makeScene(
     let dist =
       (Math.max((span * width) / freeW, (extent * width) / freeH) * nominalLens) /
       Math.max(36, (22.5 * width) / height)
-    const axis = new T.Vector3().setFromSphericalCoords(1, Math.PI / 2 - elev, az)
+    const axis = new T.Vector3().setFromSphericalCoords(
+      1,
+      Math.PI / 2 - elev - (offset?.elevation ?? 0),
+      az + (offset?.bearing ?? 0),
+    )
     if (angle === 'underside') axis.applyQuaternion(bank.quaternion)
     if (angle !== 'cockpit') {
       const right = new T.Vector3().crossVectors(camera.up, axis).normalize()
@@ -592,7 +631,15 @@ export async function makeScene(
     project()
     if (initial) frame()
   }
+  const tint = new T.Color()
   function update(drag = false) {
+    controls.rotateSpeed = state.rotateSpeed
+    controls.zoomSpeed = state.zoomSpeed
+    controls.panSpeed = state.panSpeed
+    controls.zoomToCursor = state.zoomToCursor
+    controls.enableRotate = state.enableRotate
+    controls.enableZoom = state.enableZoom
+    controls.enablePan = state.enablePan
     if (drag) interactive()
     const { time, weather, cloud, visibility, exposure } = state
     const solar = air.set(time, visibility, weather, degToRad(state.azimuth))
@@ -601,30 +648,37 @@ export async function makeScene(
     const warm = (1 - T.MathUtils.smoothstep(altitude, 0.05, 0.69)) * (weather >= 2 ? 0.29 : 1)
     const clarity = Math.sqrt(visibility / 50)
     sun.position.copy(solar.dir).multiplyScalar(19)
-    sun.color.copy(solar.color)
-    sun.intensity = [5.65, 5.37, 1.14, 0.87][weather] * solar.power * (0.45 + 0.55 * clarity)
+    sun.shadow.radius = state.softness
+    sun.shadow.intensity = state.shadows
+    sun.color.copy(solar.color).multiply(tint.set(state.sunTint))
+    sun.intensity = [5.65, 5.37, 1.14, 0.87][weather] * state.sunlight * solar.power * (0.45 + 0.55 * clarity)
     fill.color.set(0xe4eeff).lerp(new T.Color(0x9caed4), warm)
     fill.groundColor.set(0xe4d7bf).lerp(new T.Color(0xae8890), warm)
-    fill.intensity = [0.83, 0.69, 1.05, 0.65][weather] * (0.13 + 0.87 * lightLevel)
+    fill.color.multiply(tint.set(state.fillTint))
+    fill.groundColor.multiply(tint)
+    fill.intensity = state.fill * [0.83, 0.69, 1.05, 0.65][weather] * (0.13 + 0.87 * lightLevel)
     // Broad return from the sunlit bank on the opposite side.
     rim.position.set(0.695, 0.85, -0.83)
-    rim.intensity = [0.24, 0.26, 0.12, 0.17][weather] * (0.06 + 0.94 * lightLevel)
+    rim.intensity = state.rim * [0.24, 0.26, 0.12, 0.17][weather] * (0.06 + 0.94 * lightLevel)
     rim.color.set(0xfff7e8).lerp(new T.Color(0xffce8d), warm)
-    scene.environmentIntensity = [1.03, 0.97, 0.94, 1.12][weather]
+    scene.environmentIntensity = state.reflections * [1.03, 0.97, 0.94, 1.12][weather]
     renderer.toneMappingExposure = 1.04 * 2 ** exposure
     scene.fog = new T.FogExp2(
       new T.Color(weather === 3 ? 0x87919b : 0xc2cdde).multiplyScalar(0.1 + 0.9 * lightLevel),
-      0.003 + 0.026 * (1 - clarity) ** 2,
+      state.haze * (0.003 + 0.026 * (1 - clarity) ** 2),
     )
     uniforms.sunVector.value.copy(solar.dir)
-    uniforms.sunlight.value.copy(solar.color).multiplyScalar(solar.power)
+    uniforms.hazeStrength.value = state.haze
+    uniforms.skyTint.value.set(state.skyTint)
+    uniforms.cloudTint.value.set(state.cloudTint)
+    uniforms.sunlight.value.copy(sun.color).multiplyScalar(solar.power * state.sunlight)
     uniforms.warmth.value = warm
     uniforms.weather.value = weather
     uniforms.level.value = cloud / 100
     uniforms.clarity.value = clarity
     bank.rotation.set(degToRad(state.bank), 0, degToRad(state.dive), 'ZXY')
     if (initial && lastBank !== -100 && (lastBank !== state.bank || lastDive !== state.dive)) frame()
-    setOptics(state.blur, solar.dir, lightLevel, warm, weather, state.shutter)
+    setOptics(state, solar.dir, lightLevel, warm)
     if (
       time !== lastTime ||
       state.azimuth !== lastAzimuth ||
@@ -641,13 +695,14 @@ export async function makeScene(
     }
     project()
   }
-  async function capture(longEdge: number) {
+  async function capture(longEdge: number, onEncode: () => void) {
     clearTimeout(restoreTimer)
     restoreTimer = 0
     const scale = longEdge / Math.max(width, height)
     try {
       renderer.setDrawingBufferSize(Math.round(width * scale), Math.round(height * scale), 1)
       draw(true)
+      onEncode()
       return new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(Error('Failed to encode PNG'))), 'image/png'),
       )
@@ -656,6 +711,7 @@ export async function makeScene(
       invalidate()
     }
   }
+  await progress.beforeBuild()
   mount(model)
   update()
   function select(next: Model) {
@@ -664,5 +720,28 @@ export async function makeScene(
     update()
     reset()
   }
-  return { select, resize, reset, update, capture, focus, clearFocus, preset, setFilmStyle }
+  return {
+    select,
+    frameReady,
+    resize,
+    reset,
+    update,
+    capture,
+    focus,
+    clearFocus,
+    preset,
+    invalidate,
+    ...(import.meta.env.DEV
+      ? {
+          snapshot: (ctx: CanvasRenderingContext2D) => {
+            // Copy immediately after drawing, before WebGL discards the frame.
+            if (restoreTimer) resize(width, height, inset, vertical)
+            draw()
+            ctx.canvas.width = canvas.width
+            ctx.canvas.height = canvas.height
+            ctx.drawImage(canvas, 0, 0)
+          },
+        }
+      : {}),
+  }
 }
