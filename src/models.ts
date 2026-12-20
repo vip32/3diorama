@@ -19,6 +19,7 @@ export interface Model {
   article: string
   note: string
   reference: [string, string]
+  morePhotos?: [string, string]
   span: number
   length: number
   engine: string
@@ -36,6 +37,9 @@ export interface Model {
   prop: Propeller
 }
 
+const il2Profiles =
+  'https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm'
+
 // One catalogue is used by the selector, photography controls and GLB builder.
 // Each factory builds a fresh static model with a named hood, spinner and propeller.
 export const models: Model[] = [
@@ -50,9 +54,10 @@ export const models: Model[] = [
     article:
       'A two-seat Sturmovik banks over a tank battle on the southern flank of the Kursk salient. The straight wings, shortened rear canopy and white lightning arrow follow a photographed aircraft from the summer of 1943.',
     note: 'The battlefield and the aircraft’s presence here are illustrative. The markings do not establish a specific unit or sortie.',
-    reference: [
-      'Il-2 photographs and colour profiles',
-      'https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm',
+    reference: ['Il-2 photographs and colour profiles', il2Profiles],
+    morePhotos: [
+      'White-arrow photos',
+      il2Profiles + '#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem',
     ],
     span: 14.6,
     length: 11.6,
@@ -89,8 +94,8 @@ export const models: Model[] = [
       'A dive bomber over the industrial bank of the Volga, moments after release. Worn winter whitewash reveals the darker camouflage beneath. The second crew member faces aft under the long glazed hood.',
     note: 'The markings, city and moment are illustrative. This scene does not reconstruct a particular sortie.',
     reference: [
-      'Ju 87 at the Italian Air Force Museum',
-      'https://www.aeronautica.difesa.it/en/2023/10/05/junkers_ju_87/',
+      'Ju 87D in the RAF Museum archives',
+      'https://www.rafmuseum.org.uk/our-collection/supporting-research/archive-exhibitions/ju-87d/',
     ],
     span: 13.8,
     length: 11,

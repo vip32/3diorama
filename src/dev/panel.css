@@ -3,6 +3,10 @@ main:has(#tuning-panel:not([hidden])) > :is(#environment, #expand, #photo) {
   visibility: hidden;
   pointer-events: none;
 }
+/* The HUD vignette would darken the bottom of the diagnostic mask. */
+main:has(#tuning-panel .shadow-view input:checked) > #shade {
+  display: none;
+}
 #airframe-tuner {
   font:
     500 12px/1.35 Inter,
@@ -90,8 +94,22 @@ main:has(#tuning-panel:not([hidden])) > :is(#environment, #expand, #photo) {
     color: var(--gold);
     margin-left: 4px;
   }
-  & .close {
+  & .reset {
     margin-left: auto;
+    gap: 6px;
+    height: 29px;
+    padding: 0 10px;
+  }
+  & .reset svg,
+  & .reset-group svg {
+    width: 14px;
+    height: 14px;
+  }
+  & .reset:enabled,
+  & .reset-group {
+    color: var(--gold);
+  }
+  & .close {
     font-size: 19px;
     line-height: 1;
     width: 29px;
@@ -122,6 +140,15 @@ main:has(#tuning-panel:not([hidden])) > :is(#environment, #expand, #photo) {
     border-block: var(--line);
     scrollbar-width: thin;
   }
+  & details {
+    position: relative;
+  }
+  & .reset-group {
+    position: absolute;
+    top: 5px;
+    right: 22px;
+    border-radius: 50%;
+  }
   & details + details {
     border-top: var(--line);
   }
@@ -151,6 +178,12 @@ main:has(#tuning-panel:not([hidden])) > :is(#environment, #expand, #photo) {
     min-height: 33px;
     padding: 2px 3px;
     color: #dbe5ed;
+  }
+  & .shadow-view {
+    color: var(--gold);
+    border-bottom: var(--line);
+    padding-bottom: 8px;
+    margin-bottom: 5px;
   }
   & label:last-child {
     margin-bottom: 10px;

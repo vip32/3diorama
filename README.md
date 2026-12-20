@@ -1,6 +1,6 @@
-# Airframe — Kursk, Stalingrad & the English Channel · Edition 5.3
+# 3Diorama — Kursk, Stalingrad & the English Channel · Edition 5.3
 
-**[Open Airframe](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all three aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
+**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all three aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
 
 ## Choose an aircraft
 
@@ -11,6 +11,10 @@ The aircraft selector opens on **Ilyushin Il-2 Sturmovik** over Kursk. Choose a 
 | Ilyushin Il-2 Sturmovik | Tank battle near Kursk, July 1943 | [`#il2`](https://vip32.github.io/3diorama/#il2) |
 | Junkers Ju 87 D-3 Stuka | Stalingrad, winter 1942–43 | [`#stuka`](https://vip32.github.io/3diorama/#stuka) |
 | Supermarine Spitfire Mk IX | English Channel, 1943 | [`#spitfire`](https://vip32.github.io/3diorama/#spitfire) |
+
+Open the **ⓘ** beside the aircraft details and choose **Photos** to browse the [reference photographs](#reference-photographs). Select a thumbnail to change the photo. Click or tap the main image to enlarge it, then tap it again or press **Esc** to return. You can drag across a wide photo on a phone. The images and credits work offline. **View source** opens the archive record online.
+
+With a tab focused, **←** and **→** switch tabs. Press **↓** to enter the gallery, then use **←** and **→** to browse the photographs. **↑** returns to the tabs.
 
 Press **Tab** to hide the whole HUD. Press **Tab** again or **Esc** to restore it. This works from either mode, even with photo guides or aircraft information open. In photo mode the image expands within the selected crop. **Shift+Tab** still moves keyboard focus backwards.
 
@@ -40,15 +44,17 @@ Orbit or adjust the shot to turn it into a **Custom scene**. Choose **Original s
 
 A small indicator shows scenery loading, aircraft assembly and rendering. It clears when the first frame is ready. During photo export, **Save photo** shows the rendering and PNG encoding stages. Both indicators respect the browser’s reduced-motion preference.
 
-Drag to orbit, scroll to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. The crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
+Drag to orbit, scroll to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
 
-All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in Environment restores its defaults.
+All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
 **Propeller blur** starts on. The shutter selector changes the arc of the three Il-2 or Stuka blades or the four yellow-tipped Spitfire blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
 
 ## Take a photograph
 
 Press **P** or select **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
+
+The circular arrow in **Photo mode** or **R** restores exposure and aperture to their values before your photo edits, clears tap focus, turns off the grid and returns export resolution to 4K. Your view, orbit, pan, zoom, aspect ratio and focal length stay exactly as framed. Environment, film and live tuning settings are preserved. Selecting a scene or aircraft starts a new set of photo edits.
 
 For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the pilot’s canopy. A gold circle marks the focus point briefly. The focus stays on that part of the aircraft as you orbit and bank. **Reset focus** returns to the orbit centre. A higher f-number brings more of the airframe into focus. Exposure is controlled independently in EV. For a low sun over the clouds, try Fair around 19:35 with Sun rotation at 0° and orbit a little toward the port side.
 
@@ -68,14 +74,25 @@ For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the 
 
 ## Tune a scene during development
 
-Run `npm run dev`, open the local address Vite prints and press **D** or click **Tune**. Append `?debug` to open the panel immediately, for example `/?debug#stuka`. The seven groups cover atmosphere, clouds, lighting and shadows, aircraft, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
+Run `npm run dev`, open the local address Vite prints and press **D** or click **Tune**. Append `?debug` to open the panel immediately, for example `/?debug#stuka`. The eight groups cover atmosphere, clouds, lighting, shadows, aircraft, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
 
-- **Before** shows a still from the first time you open the panel. **Set before** replaces it with the current frame. **After** shows the live scene. **Split** lets you drag the divider or use the slider. Changing aircraft or resizing the view starts a new comparison. If you move the camera, use **Set before** again for an aligned comparison.
+- **Before** uses the settings from when you opened the panel. **Set before** saves the current settings for comparison. **After** shows your live edits.
+- **Split** shows both looks through one camera. Drag the divider or use the slider. Orbit, zoom, pan, focal length, focus, crop and aircraft pose stay aligned on both sides, even when you resize the window. Selecting an aircraft, a scene preset or **Random** starts a fresh comparison for that scene. PNG exports always use **After**.
 - **Export JSON** saves the current aircraft's settings. **Import JSON** validates the whole preset before applying it. Select the matching aircraft first. Camera position, focus point, crop and PNG size stay under the viewer's control.
-- **Defaults** restores the original factory settings for the current aircraft. **Revert** reapplies its saved project settings. Both leave the project file untouched.
+- **Reset** in the tuning header restores all controls for the current aircraft. It uses saved project defaults when available and factory settings otherwise. Open a modified section and click its circular arrow to reset only that section. With a saved lock, **Factory defaults** lets you try the original values. These actions leave the project file untouched.
 - **Lock to project** writes the current values to [src/project-defaults.json](src/project-defaults.json) on the local Vite server. **Update lock** replaces them and **Unlock** removes the entry and restores factory settings. Other aircraft keep their own defaults. An explicit film selection still follows you between aircraft.
 
 Only locked values carry over into a fresh session or a production build. Review the JSON change and commit it with the project when you want to share a look. The production viewer, including the offline HTML file, excludes the panel, comparison controls and project writer.
+
+### Tune shadows
+
+Open **Shadows** and enable **Shadows only** to inspect the opaque surfaces without paint, glass or film. White indicates full visibility, and darker grey indicates more occlusion or less direct sunlight. **Split** compares both masks through the same camera. Close the panel or hide the HUD to see the regular image. This diagnostic stays out of JSON, project defaults and PNG photos.
+
+- **Shadow strength** and **Shadow softness** control the shadows cast by the aircraft. **Weather coupling** softens and lightens them under cloud cover. Turn it off to keep your manual settings as the sky changes.
+- **Ambient occlusion** adjusts how much indirect light reaches recesses such as the wing roots, cockpit and exhausts. Set it to zero to disable the effect.
+- **Cloud shadows** vary the direct sunlight across the airframe. Use Fair, Overcast or Storm with cloud level and density above zero. The pattern follows the sun and cloud scale as you change the scene.
+- **Shadow colour** tints the light in shaded areas. Neutral white removes the tint. Check this in the normal colour view.
+- **Resolution** sets the size of the shadow map. Auto uses 2048 pixels per side on hardware and 1024 on software. Manual choices run from 512 to 4096, subject to device limits. **Shadow bias** fine-tunes the depth offset. Try a slightly more negative value for speckles or move it back toward zero if shadows separate from surfaces.
 
 ## Regenerate
 
@@ -106,7 +123,7 @@ For aircraft geometry changes, run `npm run model -- <id>` locally and commit th
 
 1. Create a model factory in `src/`. Use metres and the same axis conventions. The existing optics expect a mesh named `Perspex hood`, a mesh named `Spinner` with `spinnerSides` segments, and a group named `Propeller` for the solid blades.
 2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, propeller, cockpit, terrain, lighting defaults and six camera presets. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
-3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts).
+3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts). Import at least one credited photo from `assets/references/` in [src/referencePhotos.ts](src/referencePhotos.ts) for the aircraft’s Photos tab.
 4. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
 
 ## Light and optics
@@ -115,9 +132,24 @@ A WebGL 2 pass integrates light along curved-Earth atmospheric paths using separ
 
 The viewer renders a full spherical light map around the aircraft from the same sky shader and cloud density field as the visible background. Three.js prefilters this map for different surface roughnesses. The direct sun is omitted from the light map to avoid counting its energy twice. A second, local cube map captures the aircraft exterior for reflections in the curved hood. These maps are cached across camera moves. The local map uses a single viewpoint near the pilot, so reflections are approximate at the ends of the canopy.
 
+The browser applies the baked per-vertex occlusion to indirect diffuse and reflected light. A filtered directional shadow map handles self-shadowing. Cloud shadows sample the procedural upper cloud layer along the solar direction at each surface point. This approximates the light reaching the aircraft, even when the visible cumulus bank is below it. The distant photographic terrain has its own baked lighting.
+
 The scene is rendered in linear colour with a floating-point target where available. A depth pass drives a thin-lens approximation, followed by highlight bloom, ACES tone mapping, lens falloff and fine grain. This screen-space depth of field can soften silhouettes at very wide apertures. The sky and model render are reused for refocusing and exposure adjustments. The photo grid, focus marker and controls are excluded from the PNG.
 
 The historical B&W filter converts the light to monochrome before tone mapping, then applies a print contrast curve and warm highlights. Historical colour uses overlapping dye responses, different contrast curves for each channel and a little warm glow around bright areas. Both add gentle edge falloff and stationary grain weighted toward midtones. The looks are artistic interpretations of period prints.
+
+## Reference photographs
+
+The offline viewer includes six photographs from Wikimedia Commons. Each photo retains its own licence. The links below open the source records. The two Il-2 photographs provide historical context. The [white-arrow photographs](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem) that guided the markings are linked separately in the gallery.
+
+- [Il-2s at Kursk](https://commons.wikimedia.org/wiki/File:RIAN_archive_225_IL-2_attacking.jpg) · RIA Novosti archive, image #225 / Fyodor Levshin / [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- [Il-2 in flight](https://commons.wikimedia.org/wiki/File:Il2_sturmovik.jpg) · Photographer unknown, public domain.
+- [Winter camouflage](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-393-1402-06A,_Russland,_Junkers_Ju_87.jpg) · Bundesarchiv, Bild 101I-393-1402-06A / Schalber / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
+- [Ju 87 on skis](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-392-1334-04,_Russland,_Junkers_Ju_87,_Wartung.jpg) · Bundesarchiv, Bild 101I-392-1334-04 / Wanderer, W. / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
+- [Spitfire IXc MH434 at Duxford](https://commons.wikimedia.org/wiki/File%3ASupermarine_Spitfire_IXc_%E2%80%98MH434_-_ZD-B%E2%80%99_%28G-ASJV%29_%2836224463622%29.jpg) · Alan Wilson / [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
+- [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File:Spitifire_controls.jpg) · Rottweiler, public domain.
+
+The Kursk and Spitfire images use Wikimedia’s 960-pixel previews. The gallery preserves the full frame of each image. Only the small navigation thumbnails crop to fit.
 
 ## Reconstruction notes
 
@@ -129,7 +161,7 @@ The landscape evokes the [fighting near Prokhorovka](https://www.ospreypublishin
 
 ### Junkers Ju 87 D-3
 
-The model is an interpretation of a short-wing Stuka with fixed faired wheels, a three-bladed propeller, slotted trailing surfaces, a glazed tandem cockpit and a heavily worn winter finish. The 11.00 m length and 13.80 m span follow the [Italian Air Force museum specifications](https://www.aeronautica.difesa.it/en/2023/10/05/junkers_ju_87/). The [D-series three-view drawing](https://www.passionair1940.fr/Forces%20en%20presences/Forces%20Axes/Allemagne/JU87/Photos/ju87d2_3v.jpg) and [D-3 type notes](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) informed the contours and equipment.
+The model is an interpretation of a short-wing Stuka with fixed faired wheels, a three-bladed propeller, slotted trailing surfaces, a glazed tandem cockpit and a heavily worn winter finish. The 11.00 m length and 13.80 m span follow the Italian Air Force’s published specifications. The [RAF Museum’s Ju 87D archive entry](https://www.rafmuseum.org.uk/our-collection/supporting-research/archive-exhibitions/ju-87d/) includes an aircraft diagram from April 1942. The [D-series three-view drawing](https://www.passionair1940.fr/Forces%20en%20presences/Forces%20Axes/Allemagne/JU87/Photos/ju87d2_3v.jpg) and [D-3 type notes](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) informed the contours and equipment.
 
 [Winter photographs](https://www.gruppofalchi.com/files/1977-AircamAirwar_004_Luftwaffe_GroundAttack_1939-45.pdf#page=34) and [a Bundesarchiv photograph](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-393-1402-06A,_Russland,_Junkers_Ju_87.jpg) informed the livery. The markings, crew, damage, release pose and city are illustrative. No particular sortie or individual is identified. The winter city uses an oblique [Volga panorama](assets/stalingrad.png) and a [downward aerial](assets/volga.png). Both are generated backgrounds, with a transition at steep viewing angles. The buildings have no individual geometry. Patterns can recur in an orbit.
 

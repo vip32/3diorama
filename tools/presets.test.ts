@@ -70,7 +70,15 @@ test('the local writer isolates aircraft, rejects foreign and invalid writes, an
     await response.text()
     return response.status
   }
-  const settings = { ...factory.il2, cloud: 22, skyTint: '#faffee' }
+  const settings = {
+    ...factory.il2,
+    cloud: 22,
+    skyTint: '#faffee',
+    ambientOcclusion: 1.7,
+    cloudShadows: 0.43,
+    weatherCoupling: false,
+    shadowResolution: 2048,
+  }
   const draft = preset('il2', settings)
   assert.equal(await post(draft, 'https://example.org'), 403)
   assert.equal(await post({ bad: true }), 400)

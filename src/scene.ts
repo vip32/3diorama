@@ -2,11 +2,13 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Model, Settings } from './models'
 import type { CameraOffset } from './variations'
+import type { BeforePass } from './dev/comparison'
 import { lens } from './lens'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
 import { applyOcclusion } from './occlusion'
+import { aircraftShadows, highCloud, shadowResponse } from './shadows'
 import salient from '../assets/salient.png'
 import kursk from '../assets/kursk.png'
 import aerial from '../assets/steppe.png'
@@ -26,8 +28,7 @@ uniform bool winter, steppe;
 ${skyDirection}
 uniform float level, clarity, warmth, hazeStrength;
 uniform vec3 skyTint, cloudTint;
-precision highp sampler3D;
-uniform sampler3D cloudNoise;
+${highCloud}
 uniform int weather;
 ${scatter}
 uniform vec3 sunlight;
@@ -147,14 +148,7 @@ void main(){
   // A fine veil of high cirrus, projected onto a layer well above the flight.
   // Curl and shear the two noise octaves to break up the low cumulus skyline.
   if(dir.y>0. && weather<2){
-    vec2 p=dir.xz/(dir.y+.08);
-    p=mat2(.901,.434,-.434,.901)*p;
-    p.y+=.113*sin(p.x*1.1)+.083*sin(p.x*2.6);
-    p.y+=.172*texture(cloudNoise,vec3(p*.135,.88)).r;
-    float n=texture(cloudNoise,vec3(p*vec2(.058,.274),.92)).r;
-    float fine=texture(cloudNoise,vec3(p*vec2(.155,.905),.13)).r;
-    float filaments=texture(cloudNoise,vec3(p*vec2(.4,3.8),.64)).r;
-    float veil=smoothstep(.48,.84,n*.53+fine*.34+filaments*.13);
+    float veil=smoothstep(.48,.84,highCloud(cameraPosition,dir));
     veil*=smoothstep(.005,.111,dir.y)*(weather==0?.087:.31);
     sky=mix(sky,vec3(.814,.884,.942)*highlight*(.08+sundown),veil);
   }
@@ -217,6 +211,7 @@ function atmosphere(
       invProj: { value: new T.Matrix4() },
       sunVector: { value: new T.Vector3() },
       cloudNoise: { value: field },
+      veilScale: { value: 1 },
       warmth: { value: 0 },
       weather: { value: 1 },
       level: { value: 0.56 },
@@ -267,17 +262,15 @@ export async function makeScene(
   controls.minDistance = 2
   controls.maxDistance = 88
   const sun = new T.DirectionalLight(0xffe6c6, 3)
-  const mapSize = software ? 1024 : 2048
+  const autoSize = software ? 1024 : 2048
   sun.castShadow = true
-  sun.shadow.mapSize.set(mapSize, mapSize)
   Object.assign(sun.shadow.camera, { left: -6, right: 6, bottom: -6, top: 6, near: 1, far: 41 })
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.normalBias = 0.004
-  sun.shadow.bias = -0.00011
   const fill = new T.HemisphereLight(0xdde8ff, 0xd4cabc, 1.4)
   const rim = new T.DirectionalLight(0xc8dfff, 0.65)
   rim.position.set(2.7, 3.9, -3.2)
   scene.add(sun, fill, rim)
+  if (import.meta.env.DEV) for (const light of [sun, fill, rim]) light.layers.enable(1)
   const manager = new T.LoadingManager()
   manager.onProgress = (_, done, total) => progress.scenery(done, total)
   const loader = new T.TextureLoader(manager)
@@ -292,6 +285,7 @@ export async function makeScene(
     loader.loadAsync(aerial),
   ])
   const volume = cloudVolume(software)
+  const shadows = aircraftShadows(volume.noise)
   const air = daylight()
   const develop = lens(renderer, software)
   const sky = atmosphere(clouds, atlas, ground, volume.map, air.map, volume.noise)
@@ -325,7 +319,7 @@ export async function makeScene(
     shellKey = ''
   // Include all tunable inputs to each cached pass. During a drag, the
   // direct view refreshes even while the two reflection maps are deferred.
-  function skyInputs() {
+  function skyInputs(state: Settings) {
     return [
       state.cloudDensity,
       state.cloudScale,
@@ -336,7 +330,7 @@ export async function makeScene(
       state.sunlight,
     ].join()
   }
-  function lightInputs() {
+  function lightInputs(state: Settings) {
     return [
       state.fill,
       state.fillTint,
@@ -344,13 +338,19 @@ export async function makeScene(
       state.reflections,
       state.shadows,
       state.softness,
+      state.ambientOcclusion,
+      state.shadowBias,
+      state.shadowTint,
+      state.shadowResolution,
+      state.cloudShadows,
+      state.weatherCoupling,
       state.rpm,
     ].join()
   }
-  function reflections(drag: boolean) {
+  function reflections(state: Settings, drag: boolean) {
     const skyState = [
       model.terrain,
-      skyInputs(),
+      skyInputs(state),
       state.weather,
       state.time,
       state.azimuth,
@@ -360,7 +360,7 @@ export async function makeScene(
     const planeState = [
       model.id,
       skyState,
-      lightInputs(),
+      lightInputs(state),
       state.dive,
       state.bank,
       state.blur,
@@ -432,18 +432,62 @@ export async function makeScene(
       invalidate()
     }, 285)
   }
+  let before: BeforePass | undefined
+  let shadowView = false
   function draw(photo = false) {
-    air.render(renderer)
-    reflections(!!restoreTimer)
-    volume.render(renderer, camera, state, uniforms.sunVector.value, !!restoreTimer, photo)
-    uniforms.invProj.value.copy(camera.projectionMatrixInverse)
+    camera.updateMatrixWorld()
     const at = focussed ? bank.localToWorld(focusPoint.clone()) : controls.target.clone()
     const focusDepth = -at.applyMatrix4(camera.matrixWorldInverse).z
+    const tuning = import.meta.env.DEV && !photo && !document.body.classList.contains('hud-hidden')
+    const inspect = tuning && shadowView
+    if (import.meta.env.DEV && before && tuning) {
+      // Render both images in this frame, without changing the controls,
+      // camera, model pose or live settings for the reference pass.
+      before(
+        canvas,
+        camera,
+        focusDepth,
+        !!restoreTimer,
+        (saved) => {
+          try {
+            appearance(saved)
+            render(saved, focusDepth, false, inspect)
+          } finally {
+            appearance(state)
+          }
+        },
+        inspect,
+      )
+    }
+    render(state, focusDepth, photo, inspect)
+  }
+  function render(state: Settings, focusDepth: number, photo: boolean, inspect: boolean) {
+    if (import.meta.env.DEV && inspect) {
+      // Draw only the light mask on opaque aircraft surfaces. Skip the sky,
+      // glass, photographic processing and reflection caches entirely.
+      const mask = camera.layers.mask
+      const background = scene.background
+      try {
+        camera.layers.set(1)
+        scene.background = new T.Color(0x303743)
+        shadows.diagnostic.value = true
+        renderer.render(scene, camera)
+      } finally {
+        shadows.diagnostic.value = false
+        scene.background = background
+        camera.layers.mask = mask
+      }
+      return
+    }
+    air.render(renderer)
+    reflections(state, !!restoreTimer)
+    volume.render(renderer, camera, state, uniforms.sunVector.value, !!restoreTimer, photo)
+    uniforms.invProj.value.copy(camera.projectionMatrixInverse)
     const lighting = [
       skyKey,
       shellKey,
-      skyInputs(),
-      lightInputs(),
+      skyInputs(state),
+      lightInputs(state),
       state.canopy,
       state.azimuth,
       state.shutter,
@@ -505,6 +549,7 @@ export async function makeScene(
   function mount(next: Model) {
     const aircraft = next.build()
     applyOcclusion(aircraft, embeddedBytes(maps['../assets/' + next.occlusion]))
+    shadows.mount(aircraft)
     // Only keep one aircraft resident. The environment and its render targets
     // are shared and remain valid across model switches.
     const surfaces = new Set<T.Material>(),
@@ -632,7 +677,7 @@ export async function makeScene(
     if (initial) frame()
   }
   const tint = new T.Color()
-  function update(drag = false) {
+  function update(drag = false, autoFrame = true) {
     controls.rotateSpeed = state.rotateSpeed
     controls.zoomSpeed = state.zoomSpeed
     controls.panSpeed = state.panSpeed
@@ -641,6 +686,13 @@ export async function makeScene(
     controls.enableZoom = state.enableZoom
     controls.enablePan = state.enablePan
     if (drag) interactive()
+    bank.rotation.set(degToRad(state.bank), 0, degToRad(state.dive), 'ZXY')
+    if (autoFrame && initial && lastBank !== -100 && (lastBank !== state.bank || lastDive !== state.dive))
+      frame()
+    appearance(state)
+    project()
+  }
+  function appearance(state: Settings) {
     const { time, weather, cloud, visibility, exposure } = state
     const solar = air.set(time, visibility, weather, degToRad(state.azimuth))
     const altitude = solar.dir.y
@@ -648,8 +700,19 @@ export async function makeScene(
     const warm = (1 - T.MathUtils.smoothstep(altitude, 0.05, 0.69)) * (weather >= 2 ? 0.29 : 1)
     const clarity = Math.sqrt(visibility / 50)
     sun.position.copy(solar.dir).multiplyScalar(19)
-    sun.shadow.radius = state.softness
-    sun.shadow.intensity = state.shadows
+    const response = shadowResponse(state, autoSize, renderer.capabilities.maxTextureSize)
+    if (sun.shadow.mapSize.x !== response.size) {
+      sun.shadow.mapSize.set(response.size, response.size)
+      renderer.shadowMap.needsUpdate = true
+    }
+    sun.shadow.radius = response.radius
+    sun.shadow.intensity = response.intensity
+    sun.shadow.bias = state.shadowBias
+    // Offset by the filter footprint on the aircraft, including the bilinear
+    // taps. A fixed world offset leaves stripes on surfaces at grazing angles.
+    const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / response.size
+    sun.shadow.normalBias = texel * (0.9 + response.radius)
+    shadows.update(state, solar.dir, response.cloud)
     sun.color.copy(solar.color).multiply(tint.set(state.sunTint))
     sun.intensity = [5.65, 5.37, 1.14, 0.87][weather] * state.sunlight * solar.power * (0.45 + 0.55 * clarity)
     fill.color.set(0xe4eeff).lerp(new T.Color(0x9caed4), warm)
@@ -675,9 +738,8 @@ export async function makeScene(
     uniforms.warmth.value = warm
     uniforms.weather.value = weather
     uniforms.level.value = cloud / 100
+    uniforms.veilScale.value = state.cloudScale
     uniforms.clarity.value = clarity
-    bank.rotation.set(degToRad(state.bank), 0, degToRad(state.dive), 'ZXY')
-    if (initial && lastBank !== -100 && (lastBank !== state.bank || lastDive !== state.dive)) frame()
     setOptics(state, solar.dir, lightLevel, warm)
     if (
       time !== lastTime ||
@@ -693,7 +755,6 @@ export async function makeScene(
       lastBank = state.bank
       lastDive = state.dive
     }
-    project()
   }
   async function capture(longEdge: number, onEncode: () => void) {
     clearTimeout(restoreTimer)
@@ -733,13 +794,15 @@ export async function makeScene(
     invalidate,
     ...(import.meta.env.DEV
       ? {
-          snapshot: (ctx: CanvasRenderingContext2D) => {
-            // Copy immediately after drawing, before WebGL discards the frame.
-            if (restoreTimer) resize(width, height, inset, vertical)
-            draw()
-            ctx.canvas.width = canvas.width
-            ctx.canvas.height = canvas.height
-            ctx.drawImage(canvas, 0, 0)
+          setShadowView(enabled: boolean) {
+            if (shadowView === enabled) return
+            shadowView = enabled
+            invalidate()
+          },
+          setBefore(pass?: BeforePass) {
+            if (before === pass) return
+            before = pass
+            if (pass) invalidate()
           },
         }
       : {}),

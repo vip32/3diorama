@@ -6,8 +6,7 @@ import { isAircraft, maxBytes, parsePreset, validateProject } from '../src/dev/p
 
 function read(file: string) {
   const values: unknown = JSON.parse(readFileSync(file, 'utf8'))
-  validateProject(values)
-  return values
+  return validateProject(values)
 }
 
 // Only the local Vite development server can write to this one JSON file.

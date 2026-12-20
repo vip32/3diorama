@@ -1,4 +1,4 @@
-import { factory, type AircraftId, type ProjectDefaults, type Settings } from '../settings.ts'
+import { factory, shadowDefaults, type AircraftId, type ProjectDefaults, type Settings } from '../settings.ts'
 
 // The panel, file importer and local project writer share one set of limits.
 export const ranges = {
@@ -21,6 +21,9 @@ export const ranges = {
   reflections: [0, 3, 0.01],
   shadows: [0, 1, 0.01],
   softness: [0, 6, 0.1],
+  ambientOcclusion: [0, 3, 0.01],
+  cloudShadows: [0, 1, 0.01],
+  shadowBias: [-0.001, 0.001, 0.00001],
   canopy: [0, 2, 0.01],
   bloom: [0, 4, 0.01],
   vignette: [0, 2, 0.01],
@@ -33,6 +36,7 @@ export const ranges = {
 } as const
 export const options = {
   weather: [0, 1, 2, 3],
+  shadowResolution: [0, 512, 1024, 2048, 4096],
   film: ['off', 'mono', 'colour'],
   shutter: [100, 125, 200, 320, 500, 800, 1250, 2000],
 } as const
@@ -59,7 +63,12 @@ function valid(key: keyof Settings, v: unknown) {
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
 }
 
-function validateSettings(id: AircraftId, value: unknown): asserts value is Settings {
+function readSettings(id: AircraftId, input: unknown): Settings {
+  // Upgrade only a complete legacy set. A partial set of new keys is invalid.
+  const value =
+    record(input) && Object.keys(shadowDefaults).every((key) => !Object.hasOwn(input, key))
+      ? { ...shadowDefaults, ...input }
+      : input
   if (!record(value)) throw Error('Missing settings.')
   const base = factory[id]
   for (const key of Object.keys(value)) {
@@ -70,17 +79,19 @@ function validateSettings(id: AircraftId, value: unknown): asserts value is Sett
     if (fixed ? value[key] !== base[key] : !valid(key, value[key]))
       throw Error('Invalid or missing setting “' + key + '”.')
   }
+  return value as Settings
 }
 export function parsePreset(value: unknown): Preset {
   if (!record(value) || value.version !== 1 || !isAircraft(value.aircraft) || Object.keys(value).length !== 3)
-    throw Error('Choose a version 1 Airframe preset.')
-  validateSettings(value.aircraft, value.settings)
-  return preset(value.aircraft, value.settings)
+    throw Error('Choose a version 1 3Diorama preset.')
+  return preset(value.aircraft, readSettings(value.aircraft, value.settings))
 }
-export function validateProject(value: unknown): asserts value is ProjectDefaults {
+export function validateProject(value: unknown): ProjectDefaults {
+  const project: ProjectDefaults = {}
   if (!record(value)) throw Error('Invalid project defaults.')
   for (const [id, settings] of Object.entries(value)) {
     if (!isAircraft(id)) throw Error('Unknown aircraft “' + id + '”.')
-    validateSettings(id, settings)
+    project[id] = readSettings(id, settings)
   }
+  return project
 }

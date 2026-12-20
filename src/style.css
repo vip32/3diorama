@@ -209,7 +209,6 @@ header {
 header button {
   pointer-events: all;
 }
-.brand,
 .actions,
 .meta,
 .eyebrow,
@@ -223,16 +222,6 @@ label span,
   display: flex;
   align-items: center;
 }
-.brand {
-  gap: 13px;
-  font-size: 19px;
-  font-weight: 660;
-  letter-spacing: 0.174em;
-  text-shadow: 0 2px 6px #08234126;
-}
-.brand svg {
-  filter: drop-shadow(0 2px 4px #08234123);
-}
 .actions {
   gap: 12px;
 }
@@ -242,7 +231,7 @@ label span,
   align-items: center;
   gap: 3px;
   flex: none;
-  margin: 0 auto 0 clamp(16px, 2vw, 36px);
+  margin-right: auto;
   padding: 4px 5px 4px 16px;
   font-size: 13px;
   pointer-events: auto;
@@ -538,7 +527,6 @@ input[type='range']:hover::-webkit-slider-thumb {
 #expand,
 #leave,
 #photo,
-.photo .brand,
 .photo #shade,
 .photo #tools,
 .photo #identity,
@@ -557,6 +545,7 @@ input[type='range']:hover::-webkit-slider-thumb {
 }
 .photo #leave {
   display: flex;
+  margin-right: clamp(16px, 2vw, 36px);
   background-color: #1d2734;
 }
 .photo #photo {
@@ -629,8 +618,11 @@ option {
 dialog {
   background: #192331;
   color: white;
-  padding: 25px;
-  width: min(402px, 90vw);
+  padding: clamp(16px, 3vw, 24px);
+  width: min(556px, 94vw);
+  max-width: 94vw;
+  max-height: calc(100dvh - 28px);
+  scrollbar-width: thin;
   border: var(--hair);
   border-radius: 23px;
   box-shadow: 0 16px 100px #10172159;
@@ -639,10 +631,46 @@ dialog::backdrop {
   background: #09152866;
   backdrop-filter: blur(6px);
 }
-dialog h3 {
-  margin: 22px 0 10px;
-  font: 26px Source;
+dialog .panel-head {
+  height: auto;
+}
+#airframe {
+  font:
+    clamp(20px, 4vw, 26px)/1.15 Source,
+    Georgia,
+    serif;
   letter-spacing: -0.035em;
+}
+dialog [role='tablist'] {
+  display: flex;
+  gap: 24px;
+  margin: 10px 0 16px;
+  border-bottom: var(--hair);
+}
+dialog [role='tab'] {
+  gap: 7px;
+  height: 43px;
+  font-size: 13px;
+  color: #c1cbd9;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+dialog [role='tab'] .lucide {
+  width: 16px;
+}
+dialog [role='tab']:hover {
+  color: white;
+  background: none;
+}
+dialog [role='tab'][aria-selected='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+#photoCount {
+  font: 11px Plex;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ffffff10;
 }
 dialog p,
 dl,
@@ -677,6 +705,185 @@ a {
 }
 a svg.lucide {
   width: 15px;
+}
+#photos figure {
+  margin: 0;
+}
+#photoZoom {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.5;
+  max-height: clamp(150px, 100dvh - 370px, 43dvh);
+  background: #0c121a;
+  border-radius: 12px;
+  cursor: zoom-in;
+}
+#photoZoom img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+#photoZoom .lucide {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border-radius: 50%;
+  background: #0e1624bf;
+}
+#photoZoom:hover .lucide {
+  background: #101926;
+  color: var(--gold);
+}
+dialog:not(.enlarged) #photoZoom .lucide-minimize,
+dialog.enlarged > :not(#photos),
+dialog.enlarged #photos > :not(figure),
+dialog.enlarged figcaption,
+dialog.enlarged .lucide-maximize {
+  display: none;
+}
+dialog.enlarged {
+  width: fit-content;
+  max-width: 96vw;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+}
+.enlarged #photoZoom {
+  aspect-ratio: auto;
+  max-height: none;
+  cursor: zoom-out;
+}
+.enlarged #photoZoom span {
+  display: block;
+  max-width: 96vw;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.enlarged #photoZoom img {
+  display: block;
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: max(96vw, min(170vw, 680px));
+  max-height: calc(100dvh - 28px);
+}
+#photos figcaption {
+  margin-top: 15px;
+}
+#photos strong {
+  font-size: 15px;
+  font-weight: 580;
+}
+#photos p {
+  margin: 5px 0 8px;
+  line-height: 1.5;
+}
+.photo-credit,
+.photo-nav,
+#thumbnails {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.photo-credit {
+  font-size: 11px;
+  color: #bdc8d6;
+  flex-wrap: wrap;
+  row-gap: 3px;
+  line-height: 1.5;
+}
+#photos a {
+  margin: 0;
+  width: fit-content;
+}
+#photos #photoLicense {
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+dialog a:hover,
+#photos #photoLicense:hover {
+  color: #fff;
+}
+.photo-nav {
+  border-top: var(--hair);
+  padding-top: 14px;
+  margin-top: 15px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#thumbnails button {
+  width: clamp(56px, 14vw, 74px);
+  height: 48px;
+  padding: 2px;
+  border-radius: 9px;
+  border: 2px solid transparent;
+}
+#thumbnails button[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+#thumbnails img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.photo-links {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  margin-left: auto;
+}
+@media (max-width: 430px), (max-height: 620px) {
+  dialog:not(.enlarged) {
+    padding: 14px;
+  }
+  dialog [role='tablist'] {
+    margin: 4px 0 12px;
+  }
+  #photos figcaption {
+    margin-top: 10px;
+  }
+  .photo-nav {
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .photo-links a {
+    font-size: 12px;
+  }
+}
+@media (min-width: 660px) and (max-height: 575px) {
+  dialog:not(.enlarged):has(#photos:not([hidden])) {
+    width: min(94vw, 940px);
+  }
+  dialog:not(.enlarged) #photos {
+    display: grid;
+    grid-template-columns: 1.25fr minmax(280px, 1fr);
+    gap: 0 18px;
+    align-items: center;
+  }
+  #photos figure {
+    display: contents;
+  }
+  #photos figcaption {
+    margin: 0;
+    align-self: end;
+  }
+  .photo-nav {
+    align-self: start;
+  }
+  dialog:not(.enlarged) #photoZoom {
+    grid-row: span 2;
+    max-height: max(150px, 100dvh - 155px);
+  }
 }
 @media (min-height: 900px) and (min-width: 1200px) {
   .panel {
@@ -753,14 +960,6 @@ a svg.lucide {
   :root {
     --edge: 16px;
     --top: max(15px, env(safe-area-inset-top));
-  }
-  .brand {
-    gap: 8px;
-    font-size: 14px;
-    letter-spacing: 0.12em;
-  }
-  .brand svg {
-    width: 39px;
   }
   .pill {
     height: 39px;
@@ -885,9 +1084,6 @@ a svg.lucide {
   }
 }
 @media (max-width: 400px) {
-  .brand span {
-    font-size: 12px;
-  }
   .pill {
     padding-inline: 13px;
   }
@@ -1181,11 +1377,6 @@ body:not(.photo) #marker {
     display: none;
   }
 }
-@media (max-width: 870px) {
-  .brand span {
-    display: none;
-  }
-}
 @media (max-width: 1220px) {
   #historical span {
     display: none;
@@ -1196,7 +1387,9 @@ body:not(.photo) #marker {
     width: 46px;
     padding: 0;
     justify-content: center;
-    margin-inline: 12px auto;
+  }
+  .photo #leave {
+    margin-right: 12px;
   }
   #historical button {
     display: none;
@@ -1225,7 +1418,9 @@ body:not(.photo) #marker {
 @media (max-width: 760px), (max-width: 1160px) and (max-height: 575px) {
   #historical {
     width: 39px;
-    margin-inline: 8px auto;
+  }
+  .photo #leave {
+    margin-right: 8px;
   }
 }
 @media (max-width: 760px) {
@@ -1241,12 +1436,6 @@ body:not(.photo) #marker {
   }
 }
 @media (max-width: 535px) {
-  .brand {
-    display: none;
-  }
-  body:not(.photo) #historical {
-    margin-left: 0;
-  }
   .picker .lucide:first-child {
     display: none;
   }

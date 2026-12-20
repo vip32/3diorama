@@ -1,8 +1,9 @@
 import './panel.css'
+import { createElement, RotateCcw } from 'lucide'
 import type { Model } from '../models'
 import { factory, type Settings, type ProjectDefaults } from '../settings'
 import { maxBytes, options, parsePreset, preset, ranges } from './presets'
-import { comparison } from './comparison'
+import { comparison, type BeforePass } from './comparison'
 
 type Key = keyof Settings
 type Bridge = {
@@ -13,7 +14,8 @@ type Bridge = {
   locked(): Settings | undefined
   apply(settings: Settings, drag: boolean): void
   loadDefaults(config: ProjectDefaults): void
-  snapshot(ctx: CanvasRenderingContext2D): void
+  setBefore(pass?: BeforePass): void
+  setShadowView(enabled: boolean): void
 }
 
 const groups: [string, Partial<Record<Key, string>>][] = [
@@ -33,7 +35,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
     { cloud: 'Cloud level', cloudDensity: 'Density', cloudScale: 'Cloud size', cloudTint: 'Cloud tint' },
   ],
   [
-    'Lighting & shadows',
+    'Lighting',
     {
       sunlight: 'Sunlight',
       sunTint: 'Sun tint',
@@ -41,8 +43,19 @@ const groups: [string, Partial<Record<Key, string>>][] = [
       fillTint: 'Fill tint',
       rim: 'Rim light',
       reflections: 'Reflections',
+    },
+  ],
+  [
+    'Shadows',
+    {
       shadows: 'Shadow strength',
       softness: 'Shadow softness',
+      ambientOcclusion: 'Ambient occlusion',
+      cloudShadows: 'Cloud shadows',
+      weatherCoupling: 'Weather coupling',
+      shadowTint: 'Shadow colour',
+      shadowBias: 'Shadow bias',
+      shadowResolution: 'Resolution',
     },
   ],
   [
@@ -101,6 +114,8 @@ function format(key: Key, value: number) {
   if (key === 'shutter') return '1/' + value + ' s'
   if (key === 'bank' || key === 'dive' || key === 'azimuth') return value + '°'
   if (key === 'cloud') return value + '%'
+  if (key === 'shadowBias') return value.toFixed(5)
+  if (key === 'cloudShadows' || key === 'shadows') return Math.round(value * 100) + '%'
   if (key === 'visibility') return value + ' km'
   if (key === 'lens') return value + ' mm'
   if (key === 'exposure') return value.toFixed(1) + ' EV'
@@ -108,6 +123,7 @@ function format(key: Key, value: number) {
 }
 function choice(key: Key, value: string | number) {
   if (key === 'film') return { off: 'Original', mono: 'Historical B&W', colour: 'Historical colour' }[value]!
+  if (key === 'shadowResolution') return value ? value + ' × ' + value : 'Auto'
   if (key === 'weather') return ['Clear', 'Fair', 'Overcast', 'Storm'][Number(value)]
   return format(key, Number(value))
 }
@@ -128,6 +144,7 @@ function control(key: Key, value: Settings[Key]) {
 function inactive(key: Key, state: Settings) {
   if (key === 'shutter' || key === 'rpm') return !state.blur
   if (key === 'aperture') return !state.depthOfField
+  if (key === 'cloudShadows') return !state.weather || !state.cloud || !state.cloudDensity
   if (key === 'cloudDensity' || key === 'cloudScale' || key === 'cloudTint')
     return !state.weather || !state.cloud
   if (key === 'rotateSpeed') return !state.enableRotate
@@ -142,20 +159,28 @@ export function mountPanel(bridge: Bridge) {
   host.innerHTML = `
     <button class="launch" title="Toggle live tuning (D)" aria-controls="tuning-panel">Tune <kbd>D</kbd></button>
     <aside id="tuning-panel" aria-label="Live tuning" hidden>
-      <div class="heading"><b>Live tuning</b><span>DEV</span><button class="close" title="Collapse (D)" aria-label="Collapse live tuning">−</button></div>
+      <div class="heading">
+        <b>Live tuning</b><span>DEV</span>
+        <button class="reset" aria-label="Reset tuning">Reset</button>
+        <button class="close" title="Collapse (D)" aria-label="Collapse live tuning">−</button>
+      </div>
       <div class="compare">
         <div class="switches">
           <button data-mode="before">Before</button><button data-mode="split">Split</button><button data-mode="after">After</button>
-          <button class="take" title="Use the current frame as the reference">Set before</button>
+          <button class="take" title="Use the current settings as the reference">Set before</button>
         </div>
         <input type="range" min="0" max="100" value="50" aria-label="Comparison split" hidden>
       </div>
       <div class="modules"></div>
       <div class="actions-row">
         <button class="import">Import JSON</button><input type="file" accept=".json,application/json" hidden>
-        <button class="export">Export JSON</button><button class="reset" title="Restore original factory values for this aircraft">Defaults</button>
+        <button class="export">Export JSON</button>
       </div>
-      <div class="locks"><button class="save">Lock to project</button><button class="revert">Revert</button><button class="unlock">Unlock</button></div>
+      <div class="locks">
+        <button class="save">Lock to project</button>
+        <button class="factory" title="Try factory settings without changing the saved project defaults">Factory defaults</button>
+        <button class="unlock">Unlock</button>
+      </div>
       <div class="status" role="status"></div>
     </aside>`
   document.querySelector('main')!.append(host)
@@ -164,28 +189,44 @@ export function mountPanel(bridge: Bridge) {
   const panel = find<HTMLElement>('aside'),
     launch = find('.launch'),
     status = find<HTMLElement>('.status')
-  const compare = comparison(view, find('.compare'), bridge.snapshot)
+  const reset = find('.reset')
+  const resetIcon = createElement(RotateCcw)
+  resetIcon.setAttribute('aria-hidden', 'true')
+  reset.prepend(resetIcon)
+  const compare = comparison(view, find('.compare'), state, bridge.setBefore)
   const fields: (() => void)[] = []
   let aircraft = bridge.current()
   let saving = false
+  // This is a viewing aid, never part of a preset, project lock or photograph.
+  const inspect = document.createElement('input')
+  inspect.type = 'checkbox'
+  inspect.name = 'shadowsOnly'
+  function shadowView(enabled: boolean) {
+    inspect.checked = enabled
+    bridge.setShadowView(enabled)
+  }
+  inspect.onchange = () => {
+    shadowView(inspect.checked)
+    sync()
+  }
   function report(message: string, error = false) {
     status.textContent = message
     status.classList.toggle('error', error)
   }
-  function sync() {
-    if (aircraft !== bridge.current()) {
+  function sync(reason?: 'scene') {
+    if (reason === 'scene' || aircraft !== bridge.current()) {
       aircraft = bridge.current()
-      compare.clear()
-      if (!panel.hidden) requestAnimationFrame(() => compare.ensure())
+      compare.reset(!panel.hidden)
     }
     if (panel.hidden) return
     const locked = bridge.locked()
     const changed = (Object.keys(state) as Key[]).some((k) => state[k] !== aircraft.defaults[k])
-    find('.unlock').hidden = find('.revert').hidden = !locked
+    reset.disabled = saving || (!changed && !inspect.checked)
+    reset.title = locked ? 'Reset tuning to saved project defaults' : 'Reset tuning to factory defaults'
+    find('.unlock').hidden = find('.factory').hidden = !locked
     find('.save').textContent = locked ? 'Update lock' : 'Lock to project'
     find('.save').disabled = saving || (!!locked && !changed)
     find('.unlock').disabled = saving
-    find('.revert').disabled = !changed
     report(
       aircraft.name +
         ' · ' +
@@ -201,13 +242,52 @@ export function mountPanel(bridge: Bridge) {
     const module = document.createElement('details')
     const summary = document.createElement('summary')
     summary.textContent = name
-    module.append(summary)
+    const keys = Object.keys(entries) as Key[]
+    const resetGroup = document.createElement('button')
+    resetGroup.className = 'reset-group'
+    resetGroup.title = 'Reset ' + name
+    resetGroup.setAttribute('aria-label', resetGroup.title)
+    resetGroup.append(resetIcon.cloneNode(true))
+    const isShadows = name === 'Shadows'
+    resetGroup.onclick = () => {
+      if (isShadows) shadowView(false)
+      const next = { ...state }
+      keys.forEach(<K extends Key>(key: K) => {
+        next[key] = aircraft.defaults[key]
+      })
+      apply(next)
+    }
+    fields.push(() => {
+      resetGroup.hidden =
+        !(isShadows && inspect.checked) && !keys.some((key) => state[key] !== aircraft.defaults[key])
+      resetGroup.disabled = saving
+    })
+    module.append(summary, resetGroup)
     module.open = name === 'Atmosphere'
+    module.ontoggle = () => {
+      if (module.open && !panel.hidden) module.scrollIntoView({ block: 'nearest' })
+    }
     find('.modules').append(module)
-    for (const key of Object.keys(entries) as Key[]) {
+    if (isShadows) {
+      const row = document.createElement('label')
+      row.className = 'shadow-view'
+      row.append('Shadows only', inspect)
+      row.title =
+        'Inspect cast shadows, cloud cover and occlusion without paint or film. White areas are fully lit.'
+      module.append(row)
+    }
+    for (const key of keys) {
       const row = document.createElement('label')
       const input = control(key, state[key])
       input.name = key
+      if (key === 'weatherCoupling') row.title = 'Soften and lighten cast shadows as cloud cover increases.'
+      if (key === 'cloudShadows')
+        row.title = 'Shade direct sunlight through the high cloud layer. Requires clouds and nonzero density.'
+      if (key === 'shadowTint') row.title = 'Turn off Shadows only to see the tint in shaded areas.'
+      if (key === 'shadowBias')
+        row.title = 'Reduce surface speckling with a small negative offset. Large offsets can detach shadows.'
+      if (key === 'shadowResolution')
+        row.title = 'Higher resolutions show smaller details and use more graphics memory.'
       input.setAttribute('aria-label', entries[key]!)
       const value = document.createElement('output')
       row.append(entries[key]!, input)
@@ -215,7 +295,7 @@ export function mountPanel(bridge: Bridge) {
       module.append(row)
       fields.push(() => {
         row.hidden = key === 'dive' && !aircraft.adjustableDive
-        input.disabled = inactive(key, state)
+        input.disabled = inactive(key, state) || (key === 'shadowTint' && inspect.checked)
         if (input instanceof HTMLInputElement && input.type === 'checkbox')
           input.checked = Boolean(state[key])
         else input.value = String(state[key])
@@ -261,25 +341,18 @@ export function mountPanel(bridge: Bridge) {
     if (open) {
       sync()
       compare.ensure()
-    } else compare.show('after')
+    } else {
+      shadowView(false)
+      compare.show('after')
+    }
   }
   launch.onclick = () => toggle(true)
   find('.close').onclick = () => toggle(false)
   find('.take').onclick = () => {
-    compare.capture()
-    report('Before frame saved. Edit the live view or choose Split.')
+    compare.show('after')
+    compare.reset(true)
+    report('Before settings saved. Edit the live view or choose Split.')
   }
-  // The reference is a photograph. A new sensor gate needs a matching frame.
-  let gate = ''
-  new ResizeObserver(() => {
-    if (document.body.classList.contains('hud-hidden')) return
-    const size = view.clientWidth + 'x' + view.clientHeight
-    if (gate && size !== gate) {
-      compare.clear()
-      if (!panel.hidden) compare.ensure()
-    }
-    gate = size
-  }).observe(view)
   host.onkeydown = (e) => {
     if (e.key === 'Escape') {
       toggle(false)
@@ -304,8 +377,11 @@ export function mountPanel(bridge: Bridge) {
     e.preventDefault()
     toggle(!!panel.hidden)
   })
-  find('.reset').onclick = () => apply(factory[aircraft.id])
-  find('.revert').onclick = () => apply(aircraft.defaults)
+  reset.onclick = () => {
+    shadowView(false)
+    apply(aircraft.defaults)
+  }
+  find('.factory').onclick = () => apply(factory[aircraft.id])
   const fileInput = find<HTMLInputElement>('input[type=file]')
   find('.import').onclick = () => fileInput.click()
   fileInput.onchange = async () => {
@@ -329,7 +405,7 @@ export function mountPanel(bridge: Bridge) {
     link.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' }),
     )
-    link.download = 'airframe-' + data.aircraft + '.json'
+    link.download = '3Diorama-' + data.aircraft + '.json'
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }

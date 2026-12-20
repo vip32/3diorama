@@ -37,6 +37,8 @@ import {
   Compass,
 } from 'lucide'
 import { makeScene } from './scene'
+import { aircraftInfo } from './aircraftInfo'
+import { panelEdits } from './panelEdits'
 import { adjacentPreset, cycleChoice, scenes, randomScene, sceneKeys } from './variations'
 import type { FilmStyle } from './lens'
 import projectDefaults from './project-defaults.json'
@@ -89,10 +91,11 @@ function selectedModel() {
 let locks = projectDefaults as ProjectDefaults
 function loadDefaults(config: ProjectDefaults) {
   locks = config
-  for (const item of models) item.defaults = config[item.id] ?? factory[item.id]
+  // Older locks predate the shadow controls.
+  for (const item of models) item.defaults = { ...factory[item.id], ...config[item.id] }
 }
 loadDefaults(locks)
-let syncPanel: (() => void) | undefined
+let syncPanel: ((reason?: 'scene') => void) | undefined
 if (import.meta.hot) {
   // Locking updates future defaults without replacing the live scene.
   import.meta.hot.accept('./project-defaults.json', (module) => {
@@ -113,11 +116,12 @@ let viewer: Awaited<ReturnType<typeof makeScene>> | undefined
 const body = document.body,
   canvas = document.querySelector('canvas')!,
   dialog = document.querySelector('dialog')!
+const updateInfo = aircraftInfo(dialog)
 const picker = el<HTMLSelectElement>('aircraft')
 for (const m of models) picker.add(new Option(m.name + ' · ' + m.setting, m.id))
 function identify() {
   const name = model.maker + ' ' + model.name
-  document.title = 'Airframe — ' + name
+  document.title = '3Diorama — ' + name
   canvas.setAttribute(
     'aria-label',
     name +
@@ -143,17 +147,9 @@ function identify() {
     service: model.service,
     setting: model.setting,
     era: model.era,
-    airframe: name,
-    description: model.article,
-    note: model.note,
-    history: model.reference[0],
-    engine: model.engine,
-    configuration: model.configuration,
-    span: model.span.toFixed(2) + ' m',
-    length: model.length.toFixed(2) + ' m',
   }
   for (const [id, value] of Object.entries(labels)) el(id).textContent = value
-  el<HTMLAnchorElement>('reference').href = model.reference[1]
+  updateInfo(model)
   el('dive').parentElement!.hidden = !model.adjustableDive
 }
 function changeModel(next: Model) {
@@ -175,7 +171,7 @@ function changeModel(next: Model) {
   clearFocus()
   preset.value = 'formation'
   identify()
-  update()
+  update(false, 'scene')
   layout()
 }
 const loading = el('loading')
@@ -230,6 +226,7 @@ picker.onchange = () => {
 }
 window.addEventListener('hashchange', loadSelection)
 const quality = el<HTMLSelectElement>('quality')
+const defaultQuality = quality.value
 const filmControl = el('historical')
 const filmButtons = filmControl.querySelectorAll<HTMLButtonElement>('button')
 const filmMenu = el<HTMLSelectElement>('filmStyle')
@@ -255,6 +252,11 @@ filmButtons.forEach((button) => {
 const guides = el<HTMLInputElement>('guides')
 const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.weather button'))
 type Key = 'time' | 'azimuth' | 'cloud' | 'visibility' | 'bank' | 'dive' | 'lens' | 'exposure' | 'aperture'
+// The lens and crop belong to the composition, outside both reset groups.
+type PhotoKey = 'exposure' | 'aperture'
+type EnvironmentKey = Exclude<Key, PhotoKey | 'lens'> | 'weather' | 'blur' | 'shutter'
+const photoEdits = panelEdits<PhotoKey>(state)
+const environmentEdits = panelEdits<EnvironmentKey>(state)
 const sliders = new Map<Key, () => void>()
 function pad(n: number) {
   return String(n).padStart(2, '0')
@@ -282,7 +284,9 @@ function slider(
     input.setAttribute('aria-valuetext', unit(state[id]))
   }
   input.oninput = () => {
-    state[id] = input.valueAsNumber
+    if (id === 'lens') state.lens = input.valueAsNumber
+    else if (id === 'exposure' || id === 'aperture') photoEdits.set(id, input.valueAsNumber)
+    else environmentEdits.set(id, input.valueAsNumber)
     sync()
     syncScene()
     viewer?.update(id !== 'aperture' && id !== 'exposure')
@@ -309,7 +313,7 @@ slider('exposure', 'Exposure', 'sun-medium', -2, 2, 0.1, (v) => (v > 0 ? '+' : '
 slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixed(1))
 const shutter = el<HTMLSelectElement>('shutter')
 shutter.onchange = () => {
-  state.shutter = Number(shutter.value)
+  environmentEdits.set('shutter', Number(shutter.value))
   update()
 }
 createIcons({ icons })
@@ -355,7 +359,7 @@ async function applyScene(key: string) {
     activeScene = shot
       ? { key: random ? 'random' : key, camera: preset.value, values: { ...state } }
       : undefined
-    update()
+    update(false, 'scene')
     await viewer.frameReady()
   } finally {
     const next = sceneTarget
@@ -406,10 +410,14 @@ canvas.addEventListener('pointerup', (e) => {
 focusMode.onclick = clearFocus
 const blurInput = el<HTMLInputElement>('blur')
 blurInput.onchange = () => {
-  state.blur = blurInput.checked
+  environmentEdits.set('blur', blurInput.checked)
   update()
 }
-function update(drag = false) {
+function update(drag = false, reason?: 'scene' | 'keepView') {
+  if (reason === 'scene') {
+    photoEdits.clear()
+    environmentEdits.clear()
+  }
   syncFilm()
   syncScene()
   blurInput.checked = state.blur
@@ -417,18 +425,23 @@ function update(drag = false) {
   shutter.disabled = !state.blur
   sliders.forEach((sync) => sync())
   weatherButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.weather)))
-  viewer?.update(drag)
-  if (import.meta.env.DEV) syncPanel?.()
+  viewer?.update(drag, reason !== 'keepView')
+  if (import.meta.env.DEV) syncPanel?.(reason === 'scene' ? reason : undefined)
 }
 weatherButtons.forEach(
   (b, i) =>
     (b.onclick = () => {
-      state.weather = i
+      environmentEdits.set('weather', i)
       update()
     }),
 )
 
 const view = el('view')
+function syncResolution() {
+  const edge = Number(quality.value)
+  el('resolution').textContent =
+    Math.round(edge * Math.min(1, ratio)) + ' × ' + Math.round(edge * Math.min(1, 1 / ratio)) + '  ·  PNG'
+}
 function dimensions() {
   const w = innerWidth,
     h = innerHeight
@@ -450,9 +463,7 @@ function dimensions() {
     vh = vw / ratio
     x = left + (maxW - vw) / 2
     y = top + (maxH - vh) / 2
-    const edge = Number(quality.value)
-    el('resolution').textContent =
-      Math.round(edge * Math.min(1, ratio)) + ' × ' + Math.round(edge * Math.min(1, 1 / ratio)) + '  ·  PNG'
+    syncResolution()
   } else if ((tuning || !hidden) && !hudHidden) {
     const area = (tuning ?? el('environment')).getBoundingClientRect()
     if (portrait) bottom = h - area.top
@@ -466,13 +477,25 @@ function dimensions() {
   viewer?.resize(vw, vh, right, bottom)
 }
 function layout() {
-  if (!isPhoto) adjusting = false
+  if (!isPhoto) {
+    adjusting = false
+    photoEdits.clear()
+  }
   body.classList.toggle('hud-hidden', hudHidden)
   body.classList.toggle('adjusting', adjusting)
   body.classList.toggle('collapsed', hidden)
   body.classList.toggle('photo', isPhoto)
   el('grid').hidden = !isPhoto || !guides.checked
   dimensions()
+}
+function resetPhotoSettings() {
+  photoEdits.reset()
+  clearFocus()
+  guides.checked = guides.defaultChecked
+  el('grid').hidden = !guides.checked
+  quality.value = defaultQuality
+  syncResolution()
+  update()
 }
 function resetCamera() {
   clearFocus()
@@ -484,13 +507,11 @@ function resetCamera() {
   viewer?.reset()
 }
 el('resetEnv').onclick = () => {
-  // Reset only the controls in Environment, leaving camera and tuning choices intact.
-  for (const key of ['time', 'azimuth', 'cloud', 'visibility', 'bank', 'dive', 'weather', 'shutter'] as const)
-    state[key] = model.defaults[key]
-  state.blur = model.defaults.blur
-  update()
+  environmentEdits.reset()
+  update(false, 'keepView')
 }
-el('home').onclick = el('resetCamera').onclick = resetCamera
+el('home').onclick = resetCamera
+el('resetCamera').onclick = resetPhotoSettings
 el('expand').onclick = () => {
   hidden = false
   layout()
@@ -525,22 +546,9 @@ ratios.forEach(
       dimensions()
     }),
 )
-quality.onchange = dimensions
+quality.onchange = syncResolution
 guides.onchange = () => {
   el('grid').hidden = !guides.checked
-}
-el('info').onclick = () => dialog.showModal()
-el('close').onclick = () => dialog.close()
-dialog.onclick = (e) => {
-  const bounds = dialog.getBoundingClientRect()
-  if (
-    e.target === dialog &&
-    (e.clientX < bounds.left ||
-      e.clientX > bounds.right ||
-      e.clientY < bounds.top ||
-      e.clientY > bounds.bottom)
-  )
-    dialog.close()
 }
 let toastTimer = 0
 function message(msg: string) {
@@ -655,7 +663,10 @@ window.addEventListener('keydown', (e) => {
     isPhoto = !isPhoto
     layout()
   }
-  if (e.key.toLowerCase() === 'r') resetCamera()
+  if (key === 'r') {
+    if (isPhoto) resetPhotoSettings()
+    else resetCamera()
+  }
   if (e.key.toLowerCase() === 'h' && !isPhoto) {
     hidden = !hidden
     layout()
@@ -702,11 +713,14 @@ makeScene(
           locked: () => locks[model.id],
           apply(settings, drag) {
             if (settings.film !== state.film) filmOverride = settings.film
+            photoEdits.forgetChanged(settings)
+            environmentEdits.forgetChanged(settings)
             Object.assign(state, settings)
             update(drag)
           },
           loadDefaults,
-          snapshot: scene.snapshot!,
+          setBefore: scene.setBefore!,
+          setShadowView: scene.setShadowView!,
         })
       })
     }

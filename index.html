@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="stylesheet" href="/src/style.css" />
-    <title>Airframe — Aircraft dioramas</title>
+    <title>3Diorama</title>
+    <meta name="application-name" content="3Diorama" />
     <meta name="theme-color" content="#111a24" />
     <link
       rel="icon"
@@ -24,16 +25,6 @@
       <div id="shade"></div>
       <div id="loading" role="status" aria-atomic="true" data-startup>Loading diorama…</div>
       <header>
-        <div class="brand">
-          <svg viewBox="0 0 64 32" width="56" fill="currentColor" aria-hidden="true">
-            <path
-              d="M0 5h20l3 5H5zm6.8 7.3H22l.8 4.7H12zm7.6 7.1H23l3.6 5H20zM64 5H44l-3 5h18zm-6.8 7.3H42l-.8 4.7H52zm-7.6 7.1H41l-3.6 5H44z"
-            />
-            <circle cx="32" cy="15.3" r="9.4" fill="none" stroke="currentColor" stroke-width="2.8" />
-            <circle cx="32" cy="15.3" r="4.3" />
-          </svg>
-          <span>AIRFRAME</span>
-        </div>
         <button id="leave" class="pill glass"><i data-lucide="arrow-left"></i>Back to diorama</button>
         <div id="historical" class="pill glass" role="group" aria-label="Historical film" data-style="off">
           <i data-lucide="film"></i><span>Historical</span>
@@ -108,7 +99,12 @@
         <div class="panel-head">
           <i data-lucide="sliders-horizontal"></i>
           <h2>Environment</h2>
-          <button class="icon" id="resetEnv" title="Reset environment" aria-label="Reset environment">
+          <button
+            class="icon"
+            id="resetEnv"
+            title="Reset environment edits and keep framing"
+            aria-label="Reset environment"
+          >
             <i data-lucide="rotate-ccw"></i>
           </button>
           <button class="icon" id="collapse" title="Hide environment" aria-label="Hide environment">
@@ -159,7 +155,13 @@
         <div class="panel-head">
           <i data-lucide="camera"></i>
           <h2>Photo mode</h2>
-          <button class="icon" id="resetCamera" title="Reset camera" aria-label="Reset camera">
+          <button
+            class="icon"
+            id="resetCamera"
+            title="Reset photo settings and keep framing (R)"
+            aria-label="Reset photo settings"
+            aria-keyshortcuts="R"
+          >
             <i data-lucide="rotate-ccw"></i>
           </button>
         </div>
@@ -208,28 +210,70 @@
       </aside>
       <div id="toast" role="status" hidden></div>
     </main>
-    <dialog>
+    <dialog aria-label="Aircraft information">
       <div class="panel-head">
         <span class="badge"></span>
-        <h2>Aircraft information</h2>
+        <h2 id="airframe"></h2>
         <button id="close" class="icon" aria-label="Close information"><i data-lucide="x"></i></button>
       </div>
-      <h3 id="airframe"></h3>
-      <p id="description"></p>
-      <dl>
-        <dt>Wingspan</dt>
-        <dd id="span"></dd>
-        <dt>Length</dt>
-        <dd id="length"></dd>
-        <dt>Engine</dt>
-        <dd id="engine"></dd>
-        <dt>Configuration</dt>
-        <dd id="configuration"></dd>
-      </dl>
-      <p class="note" id="note"></p>
-      <a target="_blank" rel="noopener" id="reference"
-        ><span id="history"></span><i data-lucide="arrow-up-right"></i
-      ></a>
+      <div role="tablist" aria-label="Aircraft information">
+        <button id="overviewTab" role="tab" autofocus aria-selected="true" aria-controls="overview">
+          <i data-lucide="plane"></i>Overview
+        </button>
+        <button id="photosTab" role="tab" aria-selected="false" aria-controls="photos" tabindex="-1">
+          <i data-lucide="image"></i>Photos <span id="photoCount" aria-hidden="true"></span>
+        </button>
+      </div>
+      <section id="overview" role="tabpanel" aria-labelledby="overviewTab" tabindex="0">
+        <p id="description"></p>
+        <dl>
+          <dt>Wingspan</dt>
+          <dd id="span"></dd>
+          <dt>Length</dt>
+          <dd id="length"></dd>
+          <dt>Engine</dt>
+          <dd id="engine"></dd>
+          <dt>Configuration</dt>
+          <dd id="configuration"></dd>
+        </dl>
+        <p class="note" id="note"></p>
+        <a target="_blank" rel="noopener" id="reference"
+          ><span id="history"></span><i data-lucide="arrow-up-right"></i
+        ></a>
+      </section>
+      <section id="photos" role="tabpanel" aria-labelledby="photosTab" hidden>
+        <figure>
+          <button
+            id="photoZoom"
+            aria-label="Enlarge photograph"
+            aria-describedby="referenceImage"
+            aria-expanded="false"
+          >
+            <span><img id="referenceImage" alt="" /></span>
+            <i data-lucide="maximize"></i>
+            <i data-lucide="minimize"></i>
+          </button>
+          <figcaption aria-live="polite" aria-atomic="true">
+            <strong id="photoTitle"></strong>
+            <p id="photoCaption"></p>
+            <div class="photo-credit">
+              <span id="photoCredit"></span>
+              <a id="photoLicense" target="_blank" rel="noopener"></a>
+            </div>
+          </figcaption>
+        </figure>
+        <div class="photo-nav">
+          <div id="thumbnails" role="group" aria-label="Choose a photograph"></div>
+          <div class="photo-links">
+            <a id="photoSource" target="_blank" rel="noopener"
+              >View source<i data-lucide="arrow-up-right"></i
+            ></a>
+            <a id="morePhotos" target="_blank" rel="noopener" hidden>
+              <span id="morePhotosLabel"></span><i data-lucide="arrow-up-right"></i>
+            </a>
+          </div>
+        </div>
+      </section>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
