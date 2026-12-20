@@ -382,7 +382,13 @@ ${
       e.stopPropagation()
     }
     // Preserve native select type-ahead without firing viewer shortcuts.
-    if (e.target instanceof HTMLSelectElement && e.key !== 'Tab' && e.key.toLowerCase() !== 'd')
+    if (
+      e.target instanceof HTMLSelectElement &&
+      e.key !== 'Tab' &&
+      e.key !== 'Backspace' &&
+      e.key !== '?' &&
+      e.key.toLowerCase() !== 'd'
+    )
       e.stopPropagation()
   }
   window.addEventListener('keydown', (e) => {

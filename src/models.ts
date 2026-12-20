@@ -21,7 +21,7 @@ export interface Model {
   era: string
   badge: string
   article: string
-  note: string
+  note?: string
   reference: [string, string]
   morePhotos?: [string, string]
   span: number
@@ -98,7 +98,6 @@ export const models: Model[] = [
     badge: 'cross',
     article:
       'A dive bomber over the industrial bank of the Volga, moments after release. Worn winter whitewash reveals the darker camouflage beneath. The second crew member faces aft under the long glazed hood.',
-    note: 'The markings, city and moment are illustrative. This scene does not reconstruct a particular sortie.',
     reference: [
       'Ju 87D in the RAF Museum archives',
       'https://www.rafmuseum.org.uk/our-collection/supporting-research/archive-exhibitions/ju-87d/',

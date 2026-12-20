@@ -23,9 +23,7 @@
               aria-controls="modelSearch modelList"
               autocomplete="off"
               required
-            >
-              <option value="" selected disabled>Choose a collection</option>
-            </select>
+            ></select>
             <i data-lucide="chevron-down"></i>
           </label>
           <div class="model-filter">
@@ -66,6 +64,7 @@
       <div id="view" aria-busy="true">
         <canvas
           tabindex="0"
+          aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
           aria-label="Interactive aircraft diorama. Drag to orbit, scroll or use plus and minus to zoom, right drag to pan."
         ></canvas>
         <div id="grid" hidden></div>
@@ -79,17 +78,14 @@
           class="glass pill"
           href="#collection"
           aria-label="Back to collection"
-          title="Back to collection"
-          ><i data-lucide="layout-grid"></i><span>Collection</span></a
+          aria-keyshortcuts="Backspace"
+          title="Back to collection (Backspace)"
         >
+          <i data-lucide="layout-grid"></i>
+        </a>
         <button id="leave" class="pill glass"><i data-lucide="arrow-left"></i>Back to diorama</button>
-        <label
-          id="historical"
-          class="picker glass pill"
-          data-style="off"
-          title="Historical film (F for B&amp;W, C for colour)"
-        >
-          <i data-lucide="film"></i><span id="filmName">Historical</span><i data-lucide="chevron-down"></i>
+        <label id="historical" class="picker glass pill" data-style="off">
+          <i data-lucide="film"></i><i data-lucide="chevron-down"></i>
           <select id="filmStyle" aria-label="Historical film" aria-keyshortcuts="F C">
             <option value="off">Off · Original colours</option>
             <option value="mono">Historical B&amp;W</option>
@@ -97,9 +93,8 @@
           </select>
         </label>
         <div id="sceneChoices" class="pill glass" role="group" aria-label="Scene variations">
-          <label for="scenePreset" title="Scene presets (← / →)">
-            <i data-lucide="layers"></i><span id="sceneName">Scene presets</span
-            ><i data-lucide="chevron-down"></i>
+          <label for="scenePreset" class="picker">
+            <i data-lucide="layers"></i><i data-lucide="chevron-down"></i>
             <select
               id="scenePreset"
               aria-label="Scene preset"
@@ -108,25 +103,24 @@
             ></select>
           </label>
           <button id="randomScene" aria-label="Random scene" title="Generate a random scene" disabled>
-            <i data-lucide="shuffle"></i><span>Random</span>
+            <i data-lucide="shuffle"></i>
           </button>
         </div>
         <div class="actions">
-          <label class="picker glass pill" title="Select aircraft (Shift + ← / →)">
-            <i data-lucide="plane"></i><span id="current"></span><i data-lucide="chevron-down"></i>
-            <select
-              id="aircraft"
-              aria-label="Select aircraft and setting"
-              aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
-              disabled
-            ></select>
-          </label>
           <button id="adjust" class="pill glass"><i data-lucide="sliders-horizontal"></i>Environment</button>
           <button id="backCamera" class="pill glass"><i data-lucide="camera"></i>Camera</button>
           <button id="full" class="icon glass" aria-label="Enter fullscreen" title="Enter fullscreen">
             <i data-lucide="maximize"></i>
           </button>
-          <button id="enter" class="pill white"><i data-lucide="camera"></i>Photo mode</button>
+          <button
+            id="enter"
+            class="icon white"
+            aria-label="Photo mode"
+            aria-keyshortcuts="P"
+            title="Photo mode (P)"
+          >
+            <i data-lucide="camera"></i>
+          </button>
         </div>
       </header>
       <section id="identity">
@@ -191,19 +185,14 @@
         <button
           id="help"
           class="icon glass"
-          popovertarget="hints"
-          aria-label="View controls"
+          aria-controls="hints"
+          aria-haspopup="dialog"
+          aria-label="Keyboard and mouse controls"
           aria-keyshortcuts="?"
-          title="View controls (?)"
+          title="Keyboard and mouse controls (?)"
         >
           ?
         </button>
-        <div id="hints" class="glass" popover>
-          <span><i data-lucide="rotate-3d"></i>Drag to orbit</span>
-          <span><i data-lucide="mouse"></i>Scroll or +/− to zoom</span>
-          <span><i data-lucide="move"></i>Right-drag to pan</span>
-          <span><kbd>Tab</kbd> Hide HUD</span>
-        </div>
         <button id="home" class="icon glass" aria-label="Reset view" title="Reset view (R)">
           <i data-lucide="scan"></i>
         </button>
@@ -267,7 +256,7 @@
       </aside>
       <div id="toast" role="status" hidden></div>
     </main>
-    <dialog aria-label="Aircraft information">
+    <dialog id="infoDialog" aria-label="Aircraft information">
       <div class="panel-head">
         <span class="badge"></span>
         <h2 id="airframe"></h2>
@@ -331,6 +320,136 @@
           </div>
         </div>
       </section>
+    </dialog>
+    <dialog id="hints" aria-labelledby="hintsTitle" closedby="any">
+      <div class="panel-head">
+        <i data-lucide="keyboard"></i>
+        <h2 id="hintsTitle">Keyboard &amp; mouse controls</h2>
+        <button id="closeHints" class="icon" aria-label="Close controls" title="Close (Esc)" autofocus>
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="control-groups">
+        <section>
+          <h3><i data-lucide="mouse"></i>Camera</h3>
+          <dl>
+            <dt>Orbit</dt>
+            <dd>Left-drag</dd>
+            <dt>Pan</dt>
+            <dd>Right-drag</dd>
+            <dt>Zoom</dt>
+            <dd>Scroll or middle-drag</dd>
+            <dt>Zoom in / out</dt>
+            <dd><kbd>+</kbd> or <kbd>=</kbd> / <kbd>−</kbd></dd>
+            <dt>Reset view</dt>
+            <dd><i data-lucide="scan" role="img" aria-label="Reset view button"></i> or <kbd>R</kbd></dd>
+          </dl>
+          <p>
+            Hold Shift, Ctrl or ⌘ to swap orbit and pan. On touchscreens, drag with one finger to orbit, drag
+            with two to pan or pinch to zoom.
+          </p>
+        </section>
+        <section>
+          <h3><i data-lucide="view"></i>Viewer</h3>
+          <dl>
+            <dt>Hide or show HUD</dt>
+            <dd><kbd>Tab</kbd></dd>
+            <dt>Restore HUD or close panel</dt>
+            <dd><kbd>Esc</kbd></dd>
+            <dt>Toggle Environment</dt>
+            <dd>
+              <i data-lucide="sliders-horizontal" role="img" aria-label="Environment button"></i> or
+              <kbd>H</kbd>
+            </dd>
+            <dt>Toggle fullscreen</dt>
+            <dd><i data-lucide="maximize" role="img" aria-label="Fullscreen button"></i></dd>
+            <dt>Focus previous control</dt>
+            <dd><kbd>Shift</kbd> + <kbd>Tab</kbd></dd>
+            <dt>Show or close this guide</dt>
+            <dd><kbd>?</kbd></dd>
+          </dl>
+          <p>Arrow keys adjust the focused slider or menu.</p>
+        </section>
+        <section>
+          <h3><i data-lucide="layers"></i>Scenes &amp; film</h3>
+          <dl>
+            <dt>Cycle scene presets</dt>
+            <dd>
+              <i data-lucide="layers" role="img" aria-label="Layers menu"></i> or <kbd>←</kbd><kbd>→</kbd>
+            </dd>
+            <dt>Switch models</dt>
+            <dd><kbd>Shift</kbd> + <kbd>←</kbd><kbd>→</kbd></dd>
+            <dt>Random scene</dt>
+            <dd><i data-lucide="shuffle" role="img" aria-label="Shuffle button"></i></dd>
+            <dt>Toggle historical B&amp;W</dt>
+            <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> or <kbd>F</kbd></dd>
+            <dt>Toggle historical colour</dt>
+            <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> or <kbd>C</kbd></dd>
+          </dl>
+        </section>
+        <section>
+          <h3><i data-lucide="camera"></i>Photo mode</h3>
+          <dl>
+            <dt>Enter or leave photo mode</dt>
+            <dd><i data-lucide="camera" role="img" aria-label="Camera button"></i> or <kbd>P</kbd></dd>
+            <dt>Set focus</dt>
+            <dd>Click or tap the model</dd>
+            <dt>Reset settings, keep framing</dt>
+            <dd><kbd>R</kbd></dd>
+            <dt>Save photo</dt>
+            <dd><i data-lucide="download" role="img" aria-label="Save photo button"></i></dd>
+            <dt>Back to camera or diorama</dt>
+            <dd><kbd>Esc</kbd></dd>
+          </dl>
+        </section>
+        <section>
+          <h3><i data-lucide="layout-grid"></i>Collection</h3>
+          <dl>
+            <dt>Return to collection</dt>
+            <dd>
+              <i data-lucide="layout-grid" role="img" aria-label="Grid button"></i> or <kbd>Backspace</kbd>
+            </dd>
+            <dt>Focus model search</dt>
+            <dd><kbd>/</kbd></dd>
+            <dt>Focus first search result</dt>
+            <dd><kbd>↓</kbd></dd>
+            <dt>Browse models</dt>
+            <dd><kbd>←</kbd><kbd>→</kbd></dd>
+            <dt>Open first or focused model</dt>
+            <dd><kbd>Enter</kbd></dd>
+            <dt>Clear search</dt>
+            <dd><kbd>Esc</kbd></dd>
+          </dl>
+        </section>
+        <section>
+          <h3><i data-lucide="image"></i>Model info &amp; photos</h3>
+          <dl>
+            <dt>Open model info</dt>
+            <dd><i data-lucide="info" role="img" aria-label="Information button"></i></dd>
+            <dt>Switch tabs or photos</dt>
+            <dd><kbd>←</kbd><kbd>→</kbd></dd>
+            <dt>Enter selected tab</dt>
+            <dd><kbd>↓</kbd></dd>
+            <dt>Return to tabs</dt>
+            <dd><kbd>↑</kbd></dd>
+            <dt>Enlarge or restore photo</dt>
+            <dd>Click the image</dd>
+            <dt>Close photo or info</dt>
+            <dd><kbd>Esc</kbd></dd>
+          </dl>
+        </section>
+        <section id="tuningHints" hidden>
+          <h3><i data-lucide="sliders-horizontal"></i>Live tuning</h3>
+          <dl>
+            <dt>Toggle tuning panel</dt>
+            <dd><kbd>D</kbd></dd>
+            <dt>Adjust split view</dt>
+            <dd>Drag the divider</dd>
+            <dt>Close focused panel</dt>
+            <dd><kbd>Esc</kbd></dd>
+          </dl>
+        </section>
+      </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

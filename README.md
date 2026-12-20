@@ -4,11 +4,13 @@
 
 ## Choose a model
 
-Choose a collection above the search box to see its models. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka and Spitfire Mk IX. Pick a preview to load the 3D scene. The grid button at the top left of the viewer takes you back with your collection and search intact. Choosing a different collection clears the search.
+The first collection opens automatically. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka and Spitfire Mk IX. Use the menu above the search box to switch collections and clear the search.
+
+Pick a preview to load the 3D scene. Press **Backspace** or click the grid button at the top left of the viewer to return with your collection and search intact. **Backspace** also works in photo mode and with the HUD hidden.
 
 Type a model name or manufacturer into **Search models** to filter as you type. For example, `IL 2` and `Il-2` both find the Sturmovik. Press **/** to focus search, **Enter** to open the first match, or **Esc** to clear the filter. Use **↓** to focus the first match and **←** or **→** to browse the results.
 
-Direct model links select the corresponding collection automatically. Browser Back and Forward work between the collection and individual models. The viewer’s model menu and **Shift + ← / →** shortcuts stay within the current collection.
+Direct model links select the corresponding collection automatically. Browser Back and Forward work between the collection and individual models.
 
 | Aircraft | Scene | Identifier |
 | --- | --- | --- |
@@ -22,7 +24,7 @@ With a tab focused, **←** and **→** switch tabs. Press **↓** to enter the 
 
 Press **Tab** to hide the whole HUD. Press **Tab** again or **Esc** to restore it. This works from either mode, even with photo guides or aircraft information open. In photo mode the image expands within the selected crop. **Shift+Tab** still moves keyboard focus backwards.
 
-Open the **Historical** dropdown in the top bar or tap the filmstrip icon on smaller screens. **Off** keeps the original colours and is the default. **B&W** gives a warm monochrome print. **Colour** gives a vintage colour print with cooler shadows and warm highlights. Both historical looks have more visible grain than in 5.1.
+Select the filmstrip icon in the top bar to open the **Historical film** menu. **Off** keeps the original colours and is the default. **B&W** gives a warm monochrome print. **Colour** gives a vintage colour print with cooler shadows and warm highlights. Both historical looks have more visible grain than in 5.1.
 
 Press **F** for B&W or **C** for historical colour. Press the same key again to return to Off. Both shortcuts work with the HUD hidden. The look stays set across aircraft and camera changes and applies to saved photos. Monochrome filenames include `Historical` and historical colour filenames include `Historical-Colour`.
 
@@ -30,9 +32,9 @@ The aircraft have separate settings for the current session. Switching resets th
 
 ## Choose a scene preset
 
-Open **Scene presets** in the top bar, shown as a layers icon on smaller screens. Each aircraft has three compositions in both the diorama and photo modes.
+Select the layers icon in the top bar to open **Scene presets**. Each aircraft has three compositions in both the diorama and photo modes.
 
-Press **←** or **→** to cycle through Original and the three named presets. Use **Shift + ←** or **Shift + →** to switch aircraft. Both shortcuts wrap around and work with the HUD hidden. When a slider or another menu has focus, its arrow keys still adjust that control.
+Press **←** or **→** to cycle through Original and the three named presets. Use **Shift + ←** or **Shift + →** to switch aircraft within the current collection. Both shortcuts wrap around and work with the HUD hidden. When a slider or another menu has focus, its arrow keys still adjust that control.
 
 | Aircraft | Profile | Chase | Third view |
 | --- | --- | --- | --- |
@@ -42,13 +44,15 @@ Press **←** or **→** to cycle through Original and the three named presets. 
 
 Use the gold shuffle button or choose **Random scene** from the menu to generate a new shot of the current aircraft. Each shuffle varies the camera direction, light, weather, visibility, bank and camera settings. The Stuka and Il-2 also vary their dive angle. The film style, photo crop, grid and output size stay as you set them.
 
-Orbit or adjust the shot to turn it into a **Custom scene**. Choose **Original scene** to restore the aircraft’s starting composition and conditions. Scene choices leave the saved project defaults untouched.
+Orbit or adjust the shot to turn it into a **Custom scene**. Hover over the layers icon to see the current scene. Choose **Original scene** to restore the aircraft’s starting composition and conditions. Scene choices leave the saved project defaults untouched.
 
 ## Explore the scene
 
 A small indicator shows scenery loading, aircraft assembly and rendering. It clears when the first frame is ready. During photo export, **Save photo** shows the rendering and PNG encoding stages. Both indicators respect the browser’s reduced-motion preference.
 
-Press **?** or click the **?** button beside Reset view to show or hide the controls guide. Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
+Press **?** or click the **?** button beside Reset view for the keyboard and mouse controls. The guide covers the collection, viewer, scenes, film, photo mode, reference photos and, when enabled, live tuning. The shortcut also works with the HUD hidden. Press **?** again or **Esc** to close the guide. While typing in the search box, **?** stays part of your query.
+
+Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
 
 All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
@@ -56,7 +60,7 @@ All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm
 
 ## Take a photograph
 
-Press **P** or select **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
+Press **P** or select the camera icon at the top right to enter **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
 
 The circular arrow in **Photo mode** or **R** restores exposure and aperture to their values before your photo edits, clears tap focus, turns off the grid and returns export resolution to 4K. Your view, orbit, pan, zoom, aspect ratio and focal length stay exactly as framed. Environment, film and live tuning settings are preserved. Selecting a scene or aircraft starts a new set of photo edits.
 

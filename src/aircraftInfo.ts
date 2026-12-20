@@ -120,7 +120,9 @@ export function aircraftInfo(dialog: HTMLDialogElement) {
   return (model: Model) => {
     el('airframe').textContent = model.maker + ' ' + model.name
     el('description').textContent = model.article
-    el('note').textContent = model.note
+    const note = el('note')
+    note.textContent = model.note ?? ''
+    note.hidden = !model.note
     el('history').textContent = model.reference[0]
     el<HTMLAnchorElement>('reference').href = model.reference[1]
     el('engine').textContent = model.engine

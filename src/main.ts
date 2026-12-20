@@ -28,8 +28,7 @@ import {
   Eye,
   Image,
   Plane,
-  Move,
-  Rotate3d,
+  Keyboard,
   Mouse,
   Scan,
   Grid3x3,
@@ -79,8 +78,7 @@ const icons = {
   Eye,
   Image,
   Plane,
-  Move,
-  Rotate3d,
+  Keyboard,
   Mouse,
   Scan,
   Grid3x3,
@@ -128,9 +126,8 @@ let adjusting = false,
 let viewer: Awaited<ReturnType<typeof makeScene>> | undefined
 const body = document.body,
   canvas = document.querySelector('canvas')!,
-  dialog = document.querySelector('dialog')!
+  dialog = el<HTMLDialogElement>('infoDialog')
 const updateInfo = aircraftInfo(dialog)
-const picker = el<HTMLSelectElement>('aircraft')
 function identify() {
   const name = model.maker + ' ' + model.name
   if (!stage.hidden) document.title = '3Diorama — ' + name
@@ -141,9 +138,6 @@ function identify() {
       model.setting +
       '. Drag to orbit, scroll or use plus and minus to zoom, right drag to pan. Left and right arrows change presets. Add Shift to switch aircraft. Tab toggles the HUD.',
   )
-  const members = modelsInCollection(models, model.collection)
-  picker.replaceChildren(...members.map((m) => new Option(m.name + ' · ' + m.setting, m.id)))
-  picker.value = model.id
   scenePreset.replaceChildren(new Option('Original scene', 'original'))
   scenes[model.id].forEach((shot, index) => scenePreset.add(new Option(shot.name, String(index))))
   scenePreset.add(new Option('Random scene', 'shuffle'))
@@ -155,7 +149,6 @@ function identify() {
   activeScene = undefined
   for (const badge of document.querySelectorAll('.badge')) badge.className = 'badge ' + model.badge
   const labels = {
-    current: model.name,
     maker: model.maker,
     name: model.name,
     service: model.service,
@@ -176,7 +169,6 @@ function changeModel(next: Model) {
     viewer.select(next)
   } catch (error) {
     Object.assign(state, previous)
-    picker.value = model.id
     console.error(error)
     message('Could not load this aircraft.')
     return
@@ -189,13 +181,16 @@ function changeModel(next: Model) {
   layout()
 }
 const loading = el('loading')
+function isBusy() {
+  return !loading.hidden
+}
 // A second frame lets the browser present the status before synchronous model
 // generation or a large WebGL draw occupies the main thread.
 function afterPaint() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 }
 function busy(text: string) {
-  picker.disabled = scenePreset.disabled = shuffle.disabled = true
+  scenePreset.disabled = shuffle.disabled = true
   view.setAttribute('aria-busy', 'true')
   loading.textContent = text
   loading.hidden = false
@@ -213,12 +208,12 @@ function ready() {
   // Keep the backdrop over an intermediate frame if another choice is queued.
   if (stage.hidden || selectedModel() === model) loading.removeAttribute('data-startup')
   view.setAttribute('aria-busy', 'false')
-  picker.disabled = scenePreset.disabled = shuffle.disabled = false
+  scenePreset.disabled = shuffle.disabled = false
 }
 // The URL is the requested aircraft, including back/forward navigation. If it
 // changes while a frame is being prepared, finish on the most recent request.
 async function loadSelection() {
-  if (!viewer || picker.disabled || selectedModel() === model) return
+  if (!viewer || isBusy() || selectedModel() === model) return
   try {
     for (;;) {
       const next = selectedModel()
@@ -233,17 +228,12 @@ async function loadSelection() {
       await rendering()
     }
   } finally {
-    picker.value = model.id
     ready()
   }
-}
-picker.onchange = () => {
-  location.hash = picker.value
 }
 const quality = el<HTMLSelectElement>('quality')
 const defaultQuality = quality.value
 const filmControl = el('historical')
-const filmName = el('filmName')
 const filmMenu = el<HTMLSelectElement>('filmStyle')
 const filmSuffix: Record<FilmStyle, string> = { off: '', mono: '-Historical', colour: '-Historical-Colour' }
 // An explicit film choice follows the user between aircraft.
@@ -252,7 +242,8 @@ function syncFilm() {
   const style = state.film
   filmControl.dataset.style = style
   filmMenu.value = style
-  filmName.textContent = style === 'off' ? 'Historical' : filmMenu.selectedOptions[0].text
+  const label = style === 'off' ? 'Historical film off' : filmMenu.selectedOptions[0].text
+  filmMenu.title = label + ' (F for B&W, C for colour)'
 }
 function selectFilm(style: FilmStyle) {
   filmOverride = state.film = style
@@ -342,13 +333,13 @@ function syncScene() {
         ? 'original'
         : 'custom'
   if (scenePreset.value !== key) scenePreset.value = key
-  const label = key === 'original' ? 'Scene presets' : scenePreset.selectedOptions[0].text
-  if (el('sceneName').textContent !== label) el('sceneName').textContent = label
+  const title = 'Scene presets · ' + scenePreset.selectedOptions[0].text + ' (← / →)'
+  if (scenePreset.title !== title) scenePreset.title = title
 }
 // Keep only the last requested stop if several keys arrive during a render.
 let sceneTarget: string | undefined
 async function applyScene(key: string) {
-  if (!viewer || picker.disabled) return
+  if (!viewer || isBusy()) return
   sceneTarget = key
   const random = key === 'shuffle' ? randomScene(model.id) : undefined
   const shot = key === 'original' ? undefined : (random ?? scenes[model.id][Number(key)])
@@ -489,9 +480,19 @@ function dimensions() {
   Object.assign(view.style, { width: vw + 'px', height: vh + 'px', left: x + 'px', top: y + 'px' })
   viewer?.resize(vw, vh, right, bottom)
 }
-const hints = el('hints')
+const hints = el<HTMLDialogElement>('hints')
+el('tuningHints').hidden = !tuningEnabled
+function toggleHints() {
+  if (hints.open) hints.close()
+  else {
+    hints.showModal()
+    hints.scrollTop = 0
+  }
+}
+el('help').onclick = toggleHints
+el('closeHints').onclick = () => hints.close()
+
 function layout() {
-  if (hints.matches(':popover-open')) hints.hidePopover()
   if (!isPhoto) {
     adjusting = false
     photoEdits.clear()
@@ -591,7 +592,7 @@ document.onfullscreenchange = () => {
 }
 const save = el<HTMLButtonElement>('save')
 save.onclick = async () => {
-  if (!viewer || picker.disabled || save.disabled) return
+  if (!viewer || isBusy() || save.disabled) return
   const label = save.innerHTML
   try {
     save.disabled = true
@@ -618,11 +619,21 @@ save.onclick = async () => {
   }
 }
 window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return
+  if (e.key === '?' && !e.isComposing && !e.defaultPrevented && e.target !== el('modelSearch')) {
+    e.preventDefault()
+    if (!e.repeat) toggleHints()
+    return
+  }
+  // Allow scrolling and native Escape dismissal without changing the scene underneath.
+  if (hints.open) {
+    if (stage.hidden || e.key !== 'Tab' || e.shiftKey) return
+    hints.close()
+  }
   if (stage.hidden) {
     catalogue.keydown(e)
     return
   }
-  if (e.ctrlKey || e.altKey || e.metaKey) return
   if ((e.key === 'Tab' && !e.shiftKey) || (e.key === 'Escape' && hudHidden)) {
     e.preventDefault()
     if (e.repeat) return
@@ -635,19 +646,21 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog.open) return
-  if (e.key === '?' && !e.isComposing && !e.defaultPrevented) {
-    if (!e.repeat && el('help').getClientRects().length) hints.togglePopover()
-    return
-  }
-  if (e.key === 'Escape' && hints.matches(':popover-open')) return
-  if (e.key === '+' || e.key === '=' || e.key === '-') {
-    if (e.defaultPrevented || e.isComposing || !viewer || picker.disabled) return
+  if (e.key === 'Backspace' || e.key === '+' || e.key === '=' || e.key === '-') {
+    if (e.defaultPrevented || e.isComposing) return
     if (
       e.target instanceof HTMLElement &&
       (e.target.isContentEditable ||
         e.target.matches('textarea, input:not([type=range]):not([type=checkbox])'))
     )
       return
+    if (e.key === 'Backspace') {
+      if (e.shiftKey) return
+      e.preventDefault()
+      if (!e.repeat) el('collectionLink').click()
+      return
+    }
+    if (!viewer || isBusy()) return
     e.preventDefault()
     viewer.zoom(e.key !== '-')
     return
@@ -719,10 +732,10 @@ window.addEventListener('resize', dimensions)
 // is requested. The same routes work in the offline HTML and on Pages.
 let started = false
 function navigate() {
+  if (hints.open) hints.close()
   const next = selectedModel()
   if (!next) {
     if (dialog.open) dialog.close()
-    if (hints.matches(':popover-open')) hints.hidePopover()
     stage.hidden = true
     collection.hidden = false
     document.title = '3Diorama'
