@@ -1,3 +1,4 @@
+import { openTuning } from '../tuning'
 import './panel.css'
 import { createElement, RotateCcw } from 'lucide'
 import type { Model } from '../models'
@@ -172,7 +173,7 @@ export function mountPanel(bridge: Bridge) {
     <button class="launch" title="Toggle live tuning (D)" aria-controls="tuning-panel">Tune <kbd>D</kbd></button>
     <aside id="tuning-panel" aria-label="Live tuning" hidden>
       <div class="heading">
-        <b>Live tuning</b><span>DEV</span>
+        <b>Live tuning</b><span>${import.meta.env.DEV ? 'DEV' : 'DEBUG'}</span>
         <button class="reset" aria-label="Reset tuning">Reset</button>
         <button class="close" title="Collapse (D)" aria-label="Collapse live tuning">−</button>
       </div>
@@ -188,11 +189,15 @@ export function mountPanel(bridge: Bridge) {
         <button class="import">Import JSON</button><input type="file" accept=".json,application/json" hidden>
         <button class="export">Export JSON</button>
       </div>
-      <div class="locks">
+${
+  import.meta.env.DEV
+    ? `<div class="locks">
         <button class="save">Lock to project</button>
         <button class="factory" title="Try factory settings without changing the saved project defaults">Factory defaults</button>
         <button class="unlock">Unlock</button>
-      </div>
+      </div>`
+    : ''
+}
       <div class="status" role="status"></div>
     </aside>`
   document.querySelector('main')!.append(host)
@@ -235,10 +240,12 @@ export function mountPanel(bridge: Bridge) {
     const changed = (Object.keys(state) as Key[]).some((k) => state[k] !== aircraft.defaults[k])
     reset.disabled = saving || (!changed && !inspect.checked)
     reset.title = locked ? 'Reset tuning to saved project defaults' : 'Reset tuning to factory defaults'
-    find('.unlock').hidden = find('.factory').hidden = !locked
-    find('.save').textContent = locked ? 'Update lock' : 'Lock to project'
-    find('.save').disabled = saving || (!!locked && !changed)
-    find('.unlock').disabled = saving
+    if (import.meta.env.DEV) {
+      find('.unlock').hidden = find('.factory').hidden = !locked
+      find('.save').textContent = locked ? 'Update lock' : 'Lock to project'
+      find('.save').disabled = saving || (!!locked && !changed)
+      find('.unlock').disabled = saving
+    }
     report(
       aircraft.name +
         ' · ' +
@@ -396,7 +403,6 @@ export function mountPanel(bridge: Bridge) {
     shadowView(false)
     apply(aircraft.defaults)
   }
-  find('.factory').onclick = () => apply(factory[aircraft.id])
   const fileInput = find<HTMLInputElement>('input[type=file]')
   find('.import').onclick = () => fileInput.click()
   fileInput.onchange = async () => {
@@ -424,29 +430,32 @@ export function mountPanel(bridge: Bridge) {
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
-  async function save(unlock: boolean) {
-    const id = aircraft.id
-    saving = true
-    sync()
-    try {
-      const response = await fetch('/__airframe/defaults', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(unlock ? { unlock: id } : preset(id, state)),
-      })
-      if (!response.ok) throw Error(await response.text())
-      bridge.loadDefaults(await response.json())
-      saving = false
+  if (import.meta.env.DEV) {
+    find('.factory').onclick = () => apply(factory[aircraft.id])
+    async function save(unlock: boolean) {
+      const id = aircraft.id
+      saving = true
       sync()
-      if (unlock && aircraft.id === id) apply(factory[id])
-    } catch (error) {
-      saving = false
-      sync()
-      report((error as Error).message, true)
+      try {
+        const response = await fetch('/__airframe/defaults', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(unlock ? { unlock: id } : preset(id, state)),
+        })
+        if (!response.ok) throw Error(await response.text())
+        bridge.loadDefaults(await response.json())
+        saving = false
+        sync()
+        if (unlock && aircraft.id === id) apply(factory[id])
+      } catch (error) {
+        saving = false
+        sync()
+        report((error as Error).message, true)
+      }
     }
+    find('.save').onclick = () => save(false)
+    find('.unlock').onclick = () => save(true)
   }
-  find('.save').onclick = () => save(false)
-  find('.unlock').onclick = () => save(true)
-  toggle(new URLSearchParams(location.search).has('debug'))
+  toggle(openTuning)
   return sync
 }

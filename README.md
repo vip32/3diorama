@@ -44,7 +44,7 @@ Orbit or adjust the shot to turn it into a **Custom scene**. Choose **Original s
 
 A small indicator shows scenery loading, aircraft assembly and rendering. It clears when the first frame is ready. During photo export, **Save photo** shows the rendering and PNG encoding stages. Both indicators respect the browser’s reduced-motion preference.
 
-Drag to orbit, scroll to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
+Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
 
 All three dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
@@ -72,9 +72,9 @@ For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the 
 - [Chase view](photos/Chase.png) was captured at 2560 × 1440.
 - [Cockpit detail](photos/Cockpit.png) was captured at 2560 × 1707.
 
-## Tune a scene during development
+## Tune a scene
 
-Run `npm run dev`, open the local address Vite prints and press **D** or click **Tune**. Append `?debug` to open the panel immediately, for example `/?debug#stuka`. The nine groups cover atmosphere, clouds, lighting, shadows, aircraft, weathering, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
+Open [the viewer with live tuning](https://vip32.github.io/3diorama/?debug) or add `?debug` before the aircraft identifier, for example `/?debug#stuka`. The normal public URL keeps the panel disabled. In local development, run `npm run dev` and press **D** or click **Tune**. The nine groups cover atmosphere, clouds, lighting, shadows, aircraft, weathering, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
 
 - **Before** uses the settings from when you opened the panel. **Set before** saves the current settings for comparison. **After** shows your live edits.
 - **Split** shows both looks through one camera. Drag the divider or use the slider. Orbit, zoom, pan, focal length, focus, crop and aircraft pose stay aligned on both sides, even when you resize the window. Selecting an aircraft, a scene preset or **Random** starts a fresh comparison for that scene. PNG exports always use **After**.
@@ -82,7 +82,7 @@ Run `npm run dev`, open the local address Vite prints and press **D** or click *
 - **Reset** in the tuning header restores all controls for the current aircraft. It uses saved project defaults when available and factory settings otherwise. Open a modified section and click its circular arrow to reset only that section. With a saved lock, **Factory defaults** lets you try the original values. These actions leave the project file untouched.
 - **Lock to project** writes the current values to [src/project-defaults.json](src/project-defaults.json) on the local Vite server. **Update lock** replaces them and **Unlock** removes the entry and restores factory settings. Other aircraft keep their own defaults. An explicit film selection still follows you between aircraft.
 
-Only locked values carry over into a fresh session or a production build. Review the JSON change and commit it with the project when you want to share a look. The production viewer, including the offline HTML file, excludes the panel, comparison controls and project writer.
+Only locked values carry over into a fresh session or a production build. Review the JSON change and commit it with the project when you want to share a look. On GitHub Pages and in the offline HTML file, use JSON export to keep your edits. Project locking is available only on the local Vite development server.
 
 ### Tune weathering
 

@@ -79,7 +79,7 @@ export function shadowFragment(source: string) {
   )
 }
 
-export function aircraftShadows(noise: T.Data3DTexture) {
+export function aircraftShadows(noise: T.Data3DTexture, tuningEnabled: boolean) {
   const uniforms = {
     cloudNoise: { value: noise },
     veilScale: { value: 1 },
@@ -92,7 +92,7 @@ export function aircraftShadows(noise: T.Data3DTexture) {
   const prepare: T.Material['onBeforeCompile'] = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = shadowFragment(shader.fragmentShader)
-    if (import.meta.env.DEV) {
+    if (tuningEnabled) {
       shader.uniforms.inspectShadows = diagnostic
       shader.fragmentShader =
         'uniform bool inspectShadows;\n' +
@@ -106,7 +106,7 @@ export function aircraftShadows(noise: T.Data3DTexture) {
   function mount(aircraft: T.Group) {
     for (const mesh of solidParts(aircraft)) {
       if (!(mesh.material instanceof T.MeshStandardMaterial)) continue
-      if (import.meta.env.DEV) mesh.layers.enable(1)
+      if (tuningEnabled) mesh.layers.enable(1)
       mesh.material.onBeforeCompile = prepare
     }
   }

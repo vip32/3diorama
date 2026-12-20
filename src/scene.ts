@@ -1,3 +1,4 @@
+import { tuningEnabled } from './tuning'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Model, Settings } from './models'
@@ -271,7 +272,7 @@ export async function makeScene(
   const rim = new T.DirectionalLight(0xc8dfff, 0.65)
   rim.position.set(2.7, 3.9, -3.2)
   scene.add(sun, fill, rim)
-  if (import.meta.env.DEV) for (const light of [sun, fill, rim]) light.layers.enable(1)
+  if (tuningEnabled) for (const light of [sun, fill, rim]) light.layers.enable(1)
   const manager = new T.LoadingManager()
   manager.onProgress = (_, done, total) => progress.scenery(done, total)
   const loader = new T.TextureLoader(manager)
@@ -286,7 +287,7 @@ export async function makeScene(
     loader.loadAsync(aerial),
   ])
   const volume = cloudVolume(software)
-  const shadows = aircraftShadows(volume.noise)
+  const shadows = aircraftShadows(volume.noise, tuningEnabled)
   const air = daylight()
   const develop = lens(renderer, software)
   const sky = atmosphere(clouds, atlas, ground, volume.map, air.map, volume.noise)
@@ -441,9 +442,9 @@ export async function makeScene(
     camera.updateMatrixWorld()
     const at = focussed ? bank.localToWorld(focusPoint.clone()) : controls.target.clone()
     const focusDepth = -at.applyMatrix4(camera.matrixWorldInverse).z
-    const tuning = import.meta.env.DEV && !photo && !document.body.classList.contains('hud-hidden')
+    const tuning = tuningEnabled && !photo && !document.body.classList.contains('hud-hidden')
     const inspect = tuning && shadowView
-    if (import.meta.env.DEV && before && tuning) {
+    if (before && tuning) {
       // Render both images in this frame, without changing the controls,
       // camera, model pose or live settings for the reference pass.
       before(
@@ -465,7 +466,7 @@ export async function makeScene(
     render(state, focusDepth, photo, inspect)
   }
   function render(state: Settings, focusDepth: number, photo: boolean, inspect: boolean) {
-    if (import.meta.env.DEV && inspect) {
+    if (inspect) {
       // Draw only the light mask on opaque aircraft surfaces. Skip the sky,
       // glass, photographic processing and reflection caches entirely.
       const mask = camera.layers.mask
@@ -550,7 +551,7 @@ export async function makeScene(
   // distance alone clips the wingtips at large bank angles and narrow crops.
   const outline: T.Vector3[] = []
   function mount(next: Model) {
-    const adjustable = import.meta.env.DEV || weatheringLevels(state).some((level) => level !== 1)
+    const adjustable = tuningEnabled || weatheringLevels(state).some((level) => level !== 1)
     const aircraft = buildFinish(adjustable, next.build)
     applyOcclusion(aircraft, embeddedBytes(maps['../assets/' + next.occlusion]))
     shadows.mount(aircraft)
@@ -665,6 +666,13 @@ export async function makeScene(
   controls.addEventListener('start', () => {
     initial = false
   })
+  function zoom(inward: boolean) {
+    if (!controls.enabled || !controls.enableZoom) return
+    initial = false
+    const scale = 0.88 ** controls.zoomSpeed
+    if (inward) controls.dollyIn(scale)
+    else controls.dollyOut(scale)
+  }
   function resize(w: number, h: number, right = 0, bottom = 0) {
     width = w
     height = h
@@ -789,6 +797,7 @@ export async function makeScene(
   }
   return {
     select,
+    zoom,
     frameReady,
     resize,
     reset,
@@ -798,7 +807,7 @@ export async function makeScene(
     clearFocus,
     preset,
     invalidate,
-    ...(import.meta.env.DEV
+    ...(tuningEnabled
       ? {
           setShadowView(enabled: boolean) {
             if (shadowView === enabled) return

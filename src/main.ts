@@ -1,3 +1,4 @@
+import { tuningEnabled } from './tuning'
 import {
   createIcons,
   Layers,
@@ -127,7 +128,7 @@ function identify() {
     name +
       ' over ' +
       model.setting +
-      '. Drag to orbit, scroll to zoom, right drag to pan. Left and right arrows change presets. Add Shift to switch aircraft. Tab toggles the HUD.',
+      '. Drag to orbit, scroll or use plus and minus to zoom, right drag to pan. Left and right arrows change presets. Add Shift to switch aircraft. Tab toggles the HUD.',
   )
   picker.value = model.id
   scenePreset.replaceChildren(new Option('Original scene', 'original'))
@@ -243,7 +244,7 @@ function selectFilm(style: FilmStyle) {
   filmOverride = state.film = style
   syncFilm()
   viewer?.invalidate()
-  if (import.meta.env.DEV) syncPanel?.()
+  syncPanel?.()
 }
 filmMenu.onchange = () => selectFilm(filmMenu.value as FilmStyle)
 filmButtons.forEach((button) => {
@@ -290,7 +291,7 @@ function slider(
     sync()
     syncScene()
     viewer?.update(id !== 'aperture' && id !== 'exposure')
-    if (import.meta.env.DEV) syncPanel?.()
+    syncPanel?.()
   }
   sliders.set(id, sync)
 }
@@ -426,7 +427,7 @@ function update(drag = false, reason?: 'scene' | 'keepView') {
   sliders.forEach((sync) => sync())
   weatherButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.weather)))
   viewer?.update(drag, reason !== 'keepView')
-  if (import.meta.env.DEV) syncPanel?.(reason === 'scene' ? reason : undefined)
+  syncPanel?.(reason === 'scene' ? reason : undefined)
 }
 weatherButtons.forEach(
   (b, i) =>
@@ -446,7 +447,7 @@ function dimensions() {
   const w = innerWidth,
     h = innerHeight
   const portrait = compact.matches && w < h
-  const tuning = import.meta.env.DEV ? document.querySelector('#tuning-panel:not([hidden])') : null
+  const tuning = tuningEnabled ? document.querySelector('#tuning-panel:not([hidden])') : null
   let vw = w,
     vh = h,
     x = 0,
@@ -616,6 +617,18 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog.open) return
+  if (e.key === '+' || e.key === '=' || e.key === '-') {
+    if (e.defaultPrevented || e.isComposing || !viewer || picker.disabled) return
+    if (
+      e.target instanceof HTMLElement &&
+      (e.target.isContentEditable ||
+        e.target.matches('textarea, input:not([type=range]):not([type=checkbox])'))
+    )
+      return
+    e.preventDefault()
+    viewer.zoom(e.key !== '-')
+    return
+  }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     if (e.defaultPrevented || e.isComposing) return
     // Native controls keep their arrow keys. Tab moves focus to the canvas
@@ -703,7 +716,7 @@ makeScene(
     await rendering()
     ready()
     await loadSelection()
-    if (import.meta.env.DEV) {
+    if (tuningEnabled) {
       import('./dev/panel').then(({ mountPanel }) => {
         syncPanel = mountPanel({
           state,
