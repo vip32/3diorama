@@ -1,3 +1,5 @@
+import { MathUtils } from 'three'
+import { deposit, gunResidue } from './weathering'
 import { sheet } from './paint'
 
 type Canvas = ReturnType<typeof sheet>
@@ -13,11 +15,19 @@ const black = '#171d1c',
 function whitewash(p: Canvas, w: number, h: number, seed: number) {
   const { line, random, stain } = p
   for (let i = 0; i < seed; i++) random()
-  for (let i = 0; i < w * h * 30; i++) {
-    const x = random() * w - 0.28,
-      y = random() * h
-    stain(x, y, 0.23 + random() * 0.46, 0.055 + random() * 0.25, random() < 0.58 ? '#f4f3e8b0' : '#dedfd8a3')
-  }
+  p.layer('base', () => {
+    for (let i = 0; i < w * h * 30; i++) {
+      const x = random() * w - 0.28,
+        y = random() * h
+      stain(
+        x,
+        y,
+        0.23 + random() * 0.46,
+        0.055 + random() * 0.25,
+        random() < 0.58 ? '#f4f3e8b0' : '#dedfd8a3',
+      )
+    }
+  })
   for (let i = 0; i < w * h * 62; i++) {
     const x = random() * w - 0.34,
       y = random() * h,
@@ -33,23 +43,25 @@ function whitewash(p: Canvas, w: number, h: number, seed: number) {
       line(ink, x + l * a, y + offset + dy * a, x + l * b, y + offset + dy * b, 0.0009 + random() * 0.0041)
     }
   }
-  for (let i = 0; i < w * h * 25; i++) {
-    const x = random() * w,
-      y = random() * h,
-      r = random() ** 3 * 0.068
-    for (let j = 0; j < 9; j++) {
-      const dx = x + (random() - 0.5) * 2 * r,
-        dy = y + (random() - 0.5) * r
-      line(
-        random() < 0.5 ? '#333e339b' : '#51533a89',
-        dx,
-        dy,
-        dx + random() * 0.026,
-        dy - 0.003,
-        random() * 0.005,
-      )
+  p.layer('paintWear', () => {
+    for (let i = 0; i < w * h * 25; i++) {
+      const x = random() * w,
+        y = random() * h,
+        r = random() ** 3 * 0.068
+      for (let j = 0; j < 9; j++) {
+        const dx = x + (random() - 0.5) * 2 * r,
+          dy = y + (random() - 0.5) * r
+        line(
+          random() < 0.5 ? '#333e339b' : '#51533a89',
+          dx,
+          dy,
+          dx + random() * 0.026,
+          dy - 0.003,
+          random() * 0.005,
+        )
+      }
     }
-  }
+  })
 }
 function cross(p: Canvas, x: number, y: number, d: number) {
   const { rect, c } = p
@@ -73,6 +85,39 @@ function finish(p: Canvas) {
   m.clearcoatRoughness = 0.46
   return m
 }
+
+// Follow the upper wing/fuselage intersection in stuka.ts. Stations in metres
+// give x from the spinner, body paint ordinate (2 - y), half-breadth, plume
+// width on the wing and soot coverage. The stain widens behind the exhausts.
+const exhaustProfile = [
+  [2.46, 2.14, 0.47, 0.22, 0],
+  [2.96, 2.24, 0.46, 0.4, 0.63],
+  [3.12, 2.18, 0.48, 0.46, 0.77],
+  [3.6, 2.08, 0.492, 0.55, 0.84],
+  [4.25, 2.085, 0.487, 0.59, 0.83],
+  [4.9, 2.164, 0.476, 0.54, 0.69],
+  [5.4, 2.263, 0.461, 0.45, 0.37],
+  [5.78, 2.34, 0.45, 0.39, 0],
+]
+
+function exhaust(p: Canvas, side: number, surface: 'body' | 'upper' | 'lower') {
+  const body = surface === 'body'
+  const lower = surface === 'lower'
+  deposit(
+    p,
+    side,
+    exhaustProfile.map(([x, y, z, width, coverage]) =>
+      body ? [x, y, 0.3, coverage] : [x, z, width, coverage],
+    ),
+    {
+      offset: body ? 0 : 2.7,
+      bounds: body ? [2.46, 5.78, 1.7, 2.7] : [2.93, lower ? 3.16 : 5.78, 0.32, 1.17],
+      // The exhaust just catches the rounded leading edge underneath.
+      fade: lower ? (x, v) => 1 - MathUtils.smoothstep(x - (2.935 + 0.04 * v), 0, 0.16) : undefined,
+    },
+  )
+}
+
 export function stukaBody(s: number) {
   const p = sheet(11, 2.85, 370)
   const { rect, path, joint, line, panel, rivets, text, stain, random, disk, wear } = p
@@ -89,7 +134,7 @@ export function stukaBody(s: number) {
   for (let x = 3.07; x < 10.43; x += 0.451) {
     joint(x, x < 9.5 ? 1.18 : 0.204, x, 2.78)
     rivets(x + 0.014, 1.047, x + 0.014, 2.72, 0.04, 0.0034)
-    stain(x, 1.934, 0.035, 0.61, '#191c1b33')
+    p.layer('base', () => stain(x, 1.934, 0.035, 0.61, '#191c1b33'))
   }
   for (const v of [1.561, 1.918, 2.392]) joint(2.59, v, 10.48, v)
   for (const v of [1.71, 2.071, 2.226]) rivets(3.2, v, 10.48, v, 0.039, 0.0038)
@@ -113,10 +158,12 @@ export function stukaBody(s: number) {
   joint(10.378, 0.2, 10.401, 1.885, 0.017)
   joint(10.401, 1.885, 10.92, 1.942, 0.01)
   panel(10.76, 0.736, 0.218, 0.648)
-  for (let y = 0.4; y < 1.712; y += 0.158) {
-    stain(10.73, y, 0.41, 0.035, '#25262038')
-    line('#fffefa7d', 10.419, y, 11, y, 0.005)
-  }
+  p.layer('base', () => {
+    for (let y = 0.4; y < 1.712; y += 0.158) {
+      stain(10.73, y, 0.41, 0.035, '#25262038')
+      line('#fffefa7d', 10.419, y, 11, y, 0.005)
+    }
+  })
   for (const x of [0.724, 1.6, 2.67, 3.223]) {
     joint(x, 1.084, x - 0.19, 2.612, 0.007)
     rivets(x - 0.024, 1.29, x - 0.18, 2.54, 0.139, 0.012)
@@ -138,16 +185,18 @@ export function stukaBody(s: number) {
   for (const x of [3.012, 4.474, 6.998, 8.219]) {
     text('Hier anheben', x, 2.321, 0.028, black, 0.78, flip)
   }
-  // Soot over the removable cowl and the inner wing.
-  stain(1.747, 2.14, 1.16, 0.172, '#1d1914f3')
-  for (let i = 0; i < 216; i++) {
-    const t = random(),
-      x = 1.414 + t * 2.087,
-      y = 2.14 - t * 0.091 + (random() - 0.5) * (0.143 + t * 0.288)
-    stain(x, y, 0.09 + random() * 0.85, 0.005 + random() * 0.064, i % 7 === 0 ? '#976a4124' : '#231f1925')
-  }
+  // Short, concentrated streaks immediately behind the exhaust stacks.
+  p.layer('exhaustSoot', () => {
+    stain(1.747, 2.14, 1.16, 0.172, '#1d1914f3')
+    for (let i = 0; i < 216; i++) {
+      const t = random(),
+        x = 1.414 + t * 2.087,
+        y = 2.14 - t * 0.091 + (random() - 0.5) * (0.143 + t * 0.288)
+      stain(x, y, 0.09 + random() * 0.85, 0.005 + random() * 0.064, i % 7 === 0 ? '#976a4124' : '#231f1925')
+    }
+  })
   for (let i = 0; i < 400; i++) wear(0.676 + random() ** 2 * 0.69, 1.489 + random() * 0.816, 0.8)
-  stain(4.291, 2.184, 1.421, 0.218, '#32291ec0')
+  exhaust(p, s, 'body')
   return finish(p)
 }
 export function stukaWing(s: number, upper: boolean) {
@@ -162,7 +211,7 @@ export function stukaWing(s: number, upper: boolean) {
   cross(p, 1.493, 4.803, upper ? 1.225 : 1.291)
   for (let z = 0.674; z < 6.87; z += 0.327) {
     rivets(0.125, z, 3.9, z, 0.037, 0.0039)
-    stain(1.94, z, 1.596, 0.033, '#22231c29')
+    p.layer('base', () => stain(1.94, z, 1.596, 0.033, '#22231c29'))
   }
   for (const z of [0.594, 1.435, 1.575, 1.92, 2.55, 3.22, 4.14, 5.062, 5.773, 6.613]) joint(0, z, 3.98, z)
   for (const x of [0.804, 1.29, 1.82, 2.252, 2.62]) joint(x, 0.22, x, 6.86)
@@ -181,12 +230,14 @@ export function stukaWing(s: number, upper: boolean) {
       rect('#292c28', start, 0.528, 0.813, 0.202)
       for (let k = 0; k < 16; k++) line('#91978c9c', start + k * 0.05, 0.535, start + k * 0.05, 0.729, 0.009)
     }
-    for (let i = 0; i < 440; i++) {
-      const z = 0.475 + random() ** 2 * 0.57,
-        x = 0.854 + random() * 2.797
-      wear(x, z, 0.396 + random() * 0.883)
-      if (i % 8 === 0) stain(x, z, 0.157, 0.047, '#221b1134')
-    }
+    p.layer('walkwayWear', () => {
+      for (let i = 0; i < 440; i++) {
+        const z = 0.475 + random() ** 2 * 0.57,
+          x = 0.854 + random() * 2.797
+        wear(x, z, 0.396 + random() * 0.883)
+        if (i % 8 === 0) stain(x, z, 0.157, 0.047, '#221b1134')
+      }
+    })
     line('#892e24', 0.654, 0.813, 3.538, 0.813, 0.015)
     text('Nicht betreten', 2.098, 0.927, 0.039, black, 0.91, s < 0)
   } else {
@@ -199,6 +250,8 @@ export function stukaWing(s: number, upper: boolean) {
     const z = random() * 6.827
     wear(0.293 + 0.059 * z + random() ** 3 * 0.176, z, random() * 0.74)
   }
+  exhaust(p, s, upper ? 'upper' : 'lower')
+  gunResidue(p, s, 2.935 - 2.7, 1.952, 0.168, upper ? 0.52 : 0.63)
   return finish(p)
 }
 export function winterPart(kind: 'tail' | 'tyre' | 'spinner') {

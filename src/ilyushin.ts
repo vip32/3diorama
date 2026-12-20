@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { grid, paint, section, spinnerSides, canopyFrames, workshop, type P } from './geometry'
 import { aviator } from './pilot'
+import { exhaustSteel, stackUV } from './paint'
 import { armouredShell, stormWing, stabiliser, nacelle, ilSpinner, intake, lowerBlue } from './vvs'
 
 const tau = Math.PI * 2
@@ -91,14 +92,15 @@ export function buildIl2() {
   const plane = new T.Group()
   plane.name = 'Ilyushin Il-2 · Kursk'
   plane.position.x = -4.82
-  const { mesh, rod, tube, block, oval } = workshop(plane)
+  const { mesh, rod, tube, block, oval, fairing } = workshop(plane)
   const green = paint('#545936', 0.49, 0.18),
     charcoal = paint('#272a24', 0.52, 0.19),
     grey = paint('#535851', 0.44, 0.32)
   const steel = paint('#8a8b83', 0.36, 0.71),
     dark = paint('#141715', 0.51, 0.34),
     carbon = paint('#0c0e0d', 0.87, 0.02)
-  const oxide = paint('#5a4336', 0.55, 0.61),
+  const oxide = exhaustSteel(),
+    stackLip = paint('#49433b', 0.72, 0.27),
     blue = paint(lowerBlue, 0.48, 0.16),
     rubber = paint('#23221e', 0.86, 0.02)
   const white = paint('#e2e0cc', 0.69, 0.035),
@@ -233,14 +235,16 @@ export function buildIl2() {
       )
     }
   }
+  const leadingEdge = (z: number) => section(wing, z)[0]
   for (const s of sides) {
+    const upperWing = stormWing(s, true, leadingEdge)
     for (const face of sides) {
-      airfoil(wing, s, face, stormWing(s, face > 0))
+      airfoil(wing, s, face, face > 0 ? upperWing : stormWing(s, false, leadingEdge))
       airfoil(tail, s, face, face > 0 ? topTail : bottomTail)
     }
     // Cannon fairings, shallow gun ports, pitot and empty underwing rails.
     const z = 2.756 * s
-    oval([2.684, -0.247, z], [0.336, 0.108, 0.096], green)
+    fairing([2.684, -0.247, z], [0.336, 0.108, 0.096], upperWing, [2.02, 4.4, 7.3])
     rod([1.793, -0.249, z], [2.475, -0.249, z], 0.024, metal, 0.044, 28)
     rod([1.785, -0.249, z], [1.899, -0.249, z], 0.036, dark, 0.034, 24)
     rod([1.781, -0.249, z], [1.786, -0.249, z], 0.022, carbon)
@@ -304,8 +308,9 @@ export function buildIl2() {
         z = s * (0.47 + 0.006 * j)
       const at: P = [x + 0.106, 0.18, z + 0.103 * s],
         end: P = [x + 0.137, 0.179, z + 0.113 * s]
-      tube([[x, 0.178, z - 0.028 * s], [x + 0.013, 0.177, z + 0.047 * s], at], 0.067, oxide)
-      rod(at, end, 0.067, grey, 0.073, 26)
+      const stack = tube([[x, 0.178, z - 0.028 * s], [x + 0.013, 0.177, z + 0.047 * s], at], 0.067, oxide)
+      stackUV(stack.geometry, j, s)
+      rod(at, end, 0.067, stackLip, 0.073, 26)
       rod(end, [end[0] + 0.002, 0.179, end[2] + s * 0.001], 0.057, carbon, 0.06, 26)
     }
     tube(

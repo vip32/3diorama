@@ -1,4 +1,5 @@
 import { sheet } from './paint'
+import { deposit, footTraffic, gunResidue, runback } from './weathering'
 
 // Early two-seat aircraft. Dimensions on each drawing are metres. Panelwork
 // is concentrated on the armoured shell, detachable covers and centre section.
@@ -45,10 +46,48 @@ function star(p: Skin, x: number, y: number, r: number, angle = 0) {
   c.restore()
 }
 function varnish(p: Skin) {
+  // The field finish scatters highlights more than the restored Spitfire.
+  p.metal.save()
+  p.metal.globalCompositeOperation = 'screen'
+  p.metal.fillStyle = '#002900'
+  p.metal.fillRect(0, 0, p.metal.canvas.width, p.metal.canvas.height)
+  p.metal.restore()
   const m = p.finish()
-  m.clearcoat = 0.105
-  m.clearcoatRoughness = 0.46
+  m.clearcoat = 0.052
+  m.clearcoatRoughness = 0.58
   return m
+}
+
+// Each station gives x, the exhaust centre on the side drawing, radius,
+// coverage, then the upper wing joint on both drawings (2.4 - y, |z|).
+const plume = [
+  [1.18, 2.221, 0.08, 0, 2.7, 0.48],
+  [2.28, 2.221, 0.132, 0.84, 2.7, 0.5],
+  [2.75, 2.232, 0.176, 0.8, 2.378, 0.549],
+  [3, 2.244, 0.19, 0.78, 2.335, 0.563],
+  [3.36, 2.251, 0.208, 0.74, 2.308, 0.574],
+  [3.9, 2.268, 0.228, 0.665, 2.297, 0.552],
+  [4.5, 2.28, 0.245, 0.4, 2.352, 0.546],
+  [4.8, 2.286, 0.254, 0.24, 2.395, 0.542],
+  [5.4, 2.29, 0.265, 0, 2.51, 0.528],
+]
+
+function exhaust(p: Skin, side: number, wing: boolean) {
+  // Continue just the lower fringe over the curved fillet. The plume is
+  // well above the wing at the leading edge and spreads across the top aft.
+  const spread = 1.77
+  deposit(
+    p,
+    side,
+    plume.map(([x, centre, radius, alpha, joint, z]) =>
+      wing ? [x, z - (joint - centre) * spread, radius * spread, alpha] : [x, centre, radius, alpha],
+    ),
+    {
+      offset: wing ? 2.02 : 0,
+      bounds: wing ? [2.48, 5.4, 0.42, 1.05] : [1.18, 5.4, 1.96, 2.62],
+      colour: [30, 26, 22],
+    },
+  )
 }
 function cap(p: Skin, x: number, y: number, r: number) {
   p.disk('#151710', x, y, r)
@@ -63,7 +102,7 @@ function cap(p: Skin, x: number, y: number, r: number) {
     )
 }
 export function armouredShell(s: number) {
-  const p = sheet(11.6, 3.4, 348)
+  const p = sheet(11.6, 3.4, 348, 1943 + s)
   const { rect, stain, path, rivets, text, joint, line, panel, random, wear, disk } = p
   rect(olive, 0, 0, 11.6, 3.4)
   sprayed(
@@ -83,10 +122,12 @@ export function armouredShell(s: number) {
   star(p, 10.36, 0.897, 0.538)
   joint(10.36, 0.267, 10.36, 1.763, 0.017)
   joint(10.36, 1.754, 11.458, 1.754, 0.014)
-  for (let y = 0.45; y < 1.7; y += 0.174) {
-    line('#c5c6ae61', 10.389, y, 11.4, y, 0.007)
-    stain(10.913, y + 0.021, 0.631, 0.051, '#0b0c08a9')
-  }
+  p.layer('base', () => {
+    for (let y = 0.45; y < 1.7; y += 0.174) {
+      line('#c5c6ae61', 10.389, y, 11.4, y, 0.007)
+      stain(10.913, y + 0.021, 0.631, 0.051, '#0b0c08a9')
+    }
+  })
   line('#151912', 11.064, 1.298, 11.177, 1.757, 0.014)
   line('#151912', 11.064, 1.298, 11.306, 1.298, 0.009)
   // Removable cowl doors, engine rail fasteners and armour bolts.
@@ -112,19 +153,24 @@ export function armouredShell(s: number) {
   text('Ил-2', 5.97, 2.305, 0.046, chalk, 0.89, s < 0)
   text('НЕ ВСТАВАТЬ', 4.538, 2.034, 0.028, chalk, 0.86, s < 0)
   for (let i = 0; i < 13; i++) line('#b9bca39b', 4.309 + i * 0.038, 1.765, 4.309 + i * 0.038, 1.835, 0.003)
-  // Brown-grey exhaust wash with a denser black centre just aft of the stacks.
-  for (let i = 0; i < 200; i++) {
-    const t = random(),
-      x = 1.69 + t * 2.97
-    stain(
-      x,
-      2.24 + t * 0.092 + (random() - 0.5) * (0.13 + 0.265 * t),
-      0.17 + random() * 0.81,
-      0.017 + random() * 0.063,
-      i % 6 === 0 ? '#ab77512e' : '#120e0c29',
-    )
-  }
-  stain(2.19, 2.227, 0.92, 0.123, '#0f100cef')
+  // Fine, warm ash trails over the darker carbon at the stacks.
+  exhaust(p, s, false)
+  p.layer('exhaustSoot', () => {
+    for (let i = 0; i < 90; i++) {
+      const t = random(),
+        x = 1.73 + t * 2.12
+      stain(
+        x,
+        2.221 + t * 0.025 + (random() - 0.5) * (0.1 + 0.158 * t),
+        0.12 + random() * 0.46,
+        0.003 + random() * 0.025,
+        i % 4 === 0 ? '#ab896520' : '#120e0c27',
+      )
+    }
+  })
+  runback(p, 2.7, 1.973, 0.34, 0.034)
+  runback(p, 1.15, 2.472, 0.61, 0.046)
+  runback(p, 3.35, 2.088, 0.45, 0.035)
   for (let j = 0; j < 360; j++) {
     const x = random() < 0.6 ? 0.623 + random() ** 3 * 0.317 : 3.72 + random() * 1.97
     wear(x, x < 1 ? 1.91 + random() * 0.87 : 1.946 + random() ** 3 * 0.22, 0.83)
@@ -140,8 +186,8 @@ export function armouredShell(s: number) {
   return varnish(p)
 }
 
-export function stormWing(side: number, top: boolean) {
-  const p = sheet(4.4, 7.3, 338)
+export function stormWing(side: number, top: boolean, leadingEdge: (z: number) => number) {
+  const p = sheet(4.4, 7.3, 338, 2056 + side + (top ? 0 : 4))
   const { rect, stain, line, panel, joint, rivets, wear, random, text, disk } = p
   rect(top ? olive : lowerBlue, 0, 0, 4.4, 7.3)
   if (top) {
@@ -155,7 +201,7 @@ export function stormWing(side: number, top: boolean) {
   for (const z of [0.61, 1.102, 1.429, 2.052, 2.135, 2.521, 2.937, 3.225]) {
     joint(0.165, z, 4.198, z)
     rivets(0.293, z + 0.02, 4.058, z + 0.02, 0.05, 0.004)
-    stain(2.18, z, 1.63, 0.023, '#20170747')
+    p.layer('base', () => stain(2.18, z, 1.63, 0.023, '#20170747'))
   }
   for (const x of [0.997, 1.36, 2.327, 3.148]) joint(x, 0.448, x, 3.168)
   for (const z of [1.01, 1.336, 1.94, 2.215, 3.093, 4.008, 6.038]) cap(p, 1.203 + z * 0.088, z, 0.054)
@@ -165,13 +211,15 @@ export function stormWing(side: number, top: boolean) {
   panel(1.678, 3.009, 0.233, 0.158)
   panel(2.465, 2.069, 0.318, 0.24)
   // Fabric ribs and aileron trim, subtler on the laminated outer panels.
-  for (let i = 0; i < 16; i++) {
-    const z = 3.896 + i * 0.186,
-      x = 3.366 - (z - 3.896) * 0.174
-    stain(x - 0.133, z, 0.234, 0.053, '#0f120f4f')
-    line('#d8d8c133', x - 0.312, z, x + 0.031, z, 0.012)
-  }
-  for (let z = 3.303; z < 6.79; z += 0.294) stain(2.08, z, 1.342, 0.038, '#b1aa8c16')
+  p.layer('base', () => {
+    for (let i = 0; i < 16; i++) {
+      const z = 3.896 + i * 0.186,
+        x = 3.366 - (z - 3.896) * 0.174
+      stain(x - 0.133, z, 0.234, 0.053, '#0f120f4f')
+      line('#d8d8c133', x - 0.312, z, x + 0.031, z, 0.012)
+    }
+    for (let z = 3.303; z < 6.79; z += 0.294) stain(2.08, z, 1.342, 0.038, '#b1aa8c16')
+  })
   joint(3.158, 3.895, 3.045, 4.462, 0.011)
   if (top) {
     for (let j = 0; j < 8; j++) {
@@ -179,12 +227,8 @@ export function stormWing(side: number, top: boolean) {
       line(rubber, 1.29, z, 3.882, z, 0.026)
       line('#83827091', 1.31, z + 0.005, 3.84, z + 0.005, 0.004)
     }
-    for (let j = 0; j < 398; j++) {
-      const x = 1.36 + random() * 2.545,
-        z = 0.466 + random() ** 2 * 0.764
-      wear(x, z, 0.47 + random())
-      if (j % 10 === 0) stain(x, z, 0.22, 0.059, '#b7a57735')
-    }
+    exhaust(p, side, true)
+    footTraffic(p, side, 1.27, 0.839, 2.59, side > 0 ? 1 : 0.64)
     text('НЕ СТАНОВИТЬСЯ', 2.372, 1.051, 0.039, chalk, 0.88, side < 0)
     line('#b23523', 1.299, 0.998, 3.934, 0.998, 0.012)
   } else {
@@ -192,17 +236,20 @@ export function stormWing(side: number, top: boolean) {
     joint(3.305, 0.47, 2.926, 3.805, 0.009)
     for (const z of [2.53, 2.86, 3.278, 3.78]) {
       rect(rubber, 1.893, z, 0.046, 0.179)
-      stain(2.09, z + 0.096, 0.7, 0.111, '#261907a5')
+      runback(p, 1.933, z + 0.089, 0.57 + random() * 0.56, 0.14)
     }
   }
-  for (let i = 0; i < 378; i++) {
-    const z = random() * 6.68
-    wear(0.36 + Math.max(0, z - 2.117) * 0.15 + random() ** 3 * 0.141, z, random() * 0.97)
-  }
-  for (const z of [2.466, 2.946]) {
-    disk(black, 0.836, z, 0.019)
-    stain(1.465, z, 1.34, 0.097, '#1d191276')
-  }
+  p.layer('paintWear', () => {
+    for (let i = 0; i < 378; i++) {
+      const z = 0.51 + random() * 6.68
+      const x = leadingEdge(z) - 2.02 + random() ** 3 * 0.141
+      if (z < 3.225) wear(x, z, random() * 0.97)
+      else line('#c5ad7863', x, z, x + random() * 0.015, z + 0.001, 0.002)
+    }
+  })
+  // Residue is aligned with the actual fairings in ilyushin.ts.
+  gunResidue(p, side, 2.433 - 2.02, 2.304, 0.093, 0.69)
+  gunResidue(p, side, 2.37 - 2.02, 2.756, 0.147, 0.92)
   return varnish(p)
 }
 
@@ -212,10 +259,12 @@ export function stabiliser(top: boolean) {
   if (top) sprayed(p, 'M0 .18 Q.932 1.57 1.456 2.63 L2.448 2.61 Q1.63 .908 1.551 .11Z')
   p.joint(1.858, 0, 1.858, 2.5, 0.014)
   p.panel(2.317, 0.442, 0.165, 0.712)
-  for (let z = 0.26; z < 2.541; z += 0.18) {
-    p.line('#12140f94', 1.877, z, 2.893, z, 0.007)
-    p.stain(2.223, z, 0.513, 0.043, '#b5b39948')
-  }
+  p.layer('base', () => {
+    for (let z = 0.26; z < 2.541; z += 0.18) {
+      p.line('#12140f94', 1.877, z, 2.893, z, 0.007)
+      p.stain(2.223, z, 0.513, 0.043, '#b5b39948')
+    }
+  })
   p.rivets(1.075, 0.228, 1.65, 2.103)
   return varnish(p)
 }

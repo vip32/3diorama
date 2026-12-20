@@ -1,7 +1,7 @@
 import './panel.css'
 import { createElement, RotateCcw } from 'lucide'
 import type { Model } from '../models'
-import { factory, type Settings, type ProjectDefaults } from '../settings'
+import { factory, weatheringDefaults, type Settings, type ProjectDefaults } from '../settings'
 import { maxBytes, options, parsePreset, preset, ranges } from './presets'
 import { comparison, type BeforePass } from './comparison'
 
@@ -70,6 +70,17 @@ const groups: [string, Partial<Record<Key, string>>][] = [
     },
   ],
   [
+    'Weathering',
+    {
+      weathering: 'Overall strength',
+      exhaustSoot: 'Exhaust soot',
+      gunResidue: 'Gun residue',
+      paintWear: 'Paint wear',
+      walkwayWear: 'Walkway wear',
+      grime: 'Oil & grime',
+    },
+  ],
+  [
     'Camera',
     { lens: 'Focal length', exposure: 'Exposure', depthOfField: 'Depth of field', aperture: 'Aperture' },
   ],
@@ -115,7 +126,8 @@ function format(key: Key, value: number) {
   if (key === 'bank' || key === 'dive' || key === 'azimuth') return value + '°'
   if (key === 'cloud') return value + '%'
   if (key === 'shadowBias') return value.toFixed(5)
-  if (key === 'cloudShadows' || key === 'shadows') return Math.round(value * 100) + '%'
+  if (key === 'cloudShadows' || key === 'shadows' || key in weatheringDefaults)
+    return Math.round(value * 100) + '%'
   if (key === 'visibility') return value + ' km'
   if (key === 'lens') return value + ' mm'
   if (key === 'exposure') return value.toFixed(1) + ' EV'
@@ -288,6 +300,9 @@ export function mountPanel(bridge: Bridge) {
         row.title = 'Reduce surface speckling with a small negative offset. Large offsets can detach shadows.'
       if (key === 'shadowResolution')
         row.title = 'Higher resolutions show smaller details and use more graphics memory.'
+      if (key === 'weathering')
+        row.title =
+          'Scale all five effects. At 0% the effects are hidden and their individual levels stay editable.'
       input.setAttribute('aria-label', entries[key]!)
       const value = document.createElement('output')
       row.append(entries[key]!, input)

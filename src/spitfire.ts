@@ -6,6 +6,9 @@ import {
   grey,
   sky,
   bladePaint,
+  cannonCover,
+  exhaustSteel,
+  stackUV,
   radiatorPaint,
   spinnerPaint,
   fuselagePaint,
@@ -68,7 +71,8 @@ export function buildSpitfire() {
   const frame = paint('#374035', 0.47, 0.42),
     ocean = paint(grey),
     light = paint(belly)
-  const exhaust = paint('#7f7062', 0.41, 0.68),
+  const exhaust = exhaustSteel(),
+    oxide = paint('#514940', 0.63, 0.42),
     rubber = paint('#1a1918', 0.8, 0.07)
   const brass = paint('#b68038', 0.39, 0.76)
   const tailPaint = stabilizerPaint(),
@@ -113,7 +117,7 @@ export function buildSpitfire() {
     const skin = fuselagePaint(s)
     airframe(body, s, skin, 280)
     airframe(fin, s, skin, 112)
-    wing(model, s, wingPaint(s, true), wingPaint(s, false))
+    wing(model, s, wingPaint(s, true), wingPaint(s, false), cannonCover(s))
     for (const upper of [true, false]) {
       mesh(
         grid(
@@ -231,14 +235,16 @@ export function buildSpitfire() {
           s * (z + r * Math.cos(a) * Math.sin(angle)),
         ]
       }
-      mesh(
+      const stack = mesh(
         grid(14, 32, (t, v) => [...pipe(t, v * TAU, 0.058 - 0.008 * t), t, v], s < 0),
         exhaust,
-      ).name = 'Exhaust stack'
+      )
+      stack.name = 'Exhaust stack'
+      stackUV(stack.geometry, j, s)
       // Oxide ring and the welded seam behind the lip of each stack.
       mesh(
         grid(4, 32, (u, v) => [...pipe(0.84 + u * 0.14, v * TAU, 0.0519 - 0.001 * u), u, v], s < 0),
-        paint('#796852', 0.51, 0.62),
+        oxide,
       )
       mesh(
         grid(3, 32, (u, v) => [...pipe(1, v * TAU, 0.05 - u * 0.005), u, v], s < 0),
@@ -251,7 +257,7 @@ export function buildSpitfire() {
       tube(
         [pipe(0, Math.PI / 2, 0.058), pipe(0.46, Math.PI / 2, 0.055), pipe(0.98, Math.PI / 2, 0.05)],
         0.0019,
-        exhaust,
+        oxide,
       )
       tube(
         Array.from({ length: 25 }, (_, k) => pipe(1, (k * TAU) / 24, 0.049)),

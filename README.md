@@ -74,7 +74,7 @@ For a portrait, select Cockpit, set the aperture to ƒ/2.8 and click or tap the 
 
 ## Tune a scene during development
 
-Run `npm run dev`, open the local address Vite prints and press **D** or click **Tune**. Append `?debug` to open the panel immediately, for example `/?debug#stuka`. The eight groups cover atmosphere, clouds, lighting, shadows, aircraft, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
+Run `npm run dev`, open the local address Vite prints and press **D** or click **Tune**. Append `?debug` to open the panel immediately, for example `/?debug#stuka`. The nine groups cover atmosphere, clouds, lighting, shadows, aircraft, weathering, camera, film and colour, and orbit controls. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
 
 - **Before** uses the settings from when you opened the panel. **Set before** saves the current settings for comparison. **After** shows your live edits.
 - **Split** shows both looks through one camera. Drag the divider or use the slider. Orbit, zoom, pan, focal length, focus, crop and aircraft pose stay aligned on both sides, even when you resize the window. Selecting an aircraft, a scene preset or **Random** starts a fresh comparison for that scene. PNG exports always use **After**.
@@ -83,6 +83,18 @@ Run `npm run dev`, open the local address Vite prints and press **D** or click *
 - **Lock to project** writes the current values to [src/project-defaults.json](src/project-defaults.json) on the local Vite server. **Update lock** replaces them and **Unlock** removes the entry and restores factory settings. Other aircraft keep their own defaults. An explicit film selection still follows you between aircraft.
 
 Only locked values carry over into a fresh session or a production build. Review the JSON change and commit it with the project when you want to share a look. The production viewer, including the offline HTML file, excludes the panel, comparison controls and project writer.
+
+### Tune weathering
+
+Press **D** and expand **Weathering**. Each slider runs from 0% to 200%. At 100% the aircraft keeps its original finish. **Overall strength** multiplies all five effects. Set it to zero to see clean paint with the camouflage, insignia, fasteners and panel lines intact. Your individual settings stay in place.
+
+- **Exhaust soot** adjusts carbon and ash from the engine, including the streaks that reach the wing roots on the Stuka and Il-2.
+- **Gun residue** adjusts the smudges on and behind gun openings and fairings.
+- **Paint wear** controls chipped edges, scratches and patches of oxidised paint.
+- **Walkway wear** adjusts scuffs and dust where the crew steps onto the wing.
+- **Oil & grime** controls streaks around access panels, outlets and wheel wells.
+
+For a close comparison, zoom in on a wing root, click **Set before**, choose **Split** and change one slider. Use the circular arrow beside **Weathering** to restore this aircraft’s finish without changing the view or lighting. The sliders affect the viewer and PNG photos. The standalone GLBs retain their original finishes.
 
 ### Tune shadows
 

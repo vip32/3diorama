@@ -45,7 +45,7 @@ export function buildStuka() {
   const model = new T.Group()
   model.name = 'Junkers Ju 87 D-3 · Winter'
   model.position.x = -4.5
-  const { mesh, rod, block, tube, oval } = workshop(model)
+  const { mesh, rod, block, tube, oval, fairing } = workshop(model)
   const enamel = paint('#c5c6b8', 0.56, 0.16),
     ash = paint('#959c95'),
     slate = paint('#849397'),
@@ -161,8 +161,9 @@ export function buildStuka() {
     return [le + span * t, y + thick * (face * profile(t) + 0.097 * Math.sin(Math.PI * t)) - 0.043 * t, z]
   }
   for (const s of sides) {
+    const upperWing = stukaWing(s, true)
     for (const face of sides) {
-      const skin = stukaWing(s, face > 0)
+      const skin = face > 0 ? upperWing : stukaWing(s, false)
       function airfoil(lo: number, hi: number, flap: boolean) {
         mesh(
           grid(
@@ -244,7 +245,7 @@ export function buildStuka() {
     b.block([-0.37, -0.045, 0], [0.022, 0.127, 0.471], black)
     b.block([0.455, -0.103, 0], [0.311, 0.028, 0.556], ash).rotation.z = 0.193
     for (let j = -8; j <= 8; j++) b.block([-0.384, -0.049, j * 0.026], [0.007, 0.115, 0.008], steel)
-    oval([3.393, -0.319, 1.948 * s], [0.493, 0.114, 0.105], enamel).rotation.z = 0.064
+    fairing([3.393, -0.319, 1.948 * s], [0.493, 0.114, 0.105], upperWing, [2.7, 4, 7]).rotation.z = 0.064
     rod([2.875, -0.435, 1.952 * s], [3.113, -0.435, 1.952 * s], 0.058, iron)
     rod([2.868, -0.435, 1.952 * s], [2.881, -0.435, 1.952 * s], 0.037, black)
     oval([3.987, -0.278, 4.17 * s], [0.572, 0.083, 0.162], slate)

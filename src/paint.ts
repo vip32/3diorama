@@ -1,4 +1,6 @@
+import { finishLayers } from './finish'
 import { wingFront } from './wing'
+import { deposit, footTraffic, gunResidue, runback } from './weathering'
 import * as T from 'three'
 
 // Orthographic paint coordinates in metres. One pixel is roughly 2 mm on the airframe.
@@ -10,17 +12,17 @@ const red = '#b73b2b',
   blue = '#172949',
   chalk = '#edece0',
   yellow = '#f1b729'
-function randomStream() {
-  let n = 1943
+function randomStream(n: number) {
   return () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296
 }
 
-export function sheet(width: number, height: number, scale: number) {
+export function sheet(width: number, height: number, scale: number, seed = 1943) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
-  const c = canvas.getContext('2d')!
-  const random = randomStream()
+  const { surface, layer, attach } = finishLayers()
+  const c = surface(canvas)
+  const random = randomStream(seed)
   c.scale(canvas.width / width, canvas.height / height)
   function rect(color: string, x: number, y: number, w: number, h: number) {
     c.fillStyle = color
@@ -49,11 +51,11 @@ export function sheet(width: number, height: number, scale: number) {
   const mask = document.createElement('canvas')
   mask.width = Math.round(width * scale * 0.67)
   mask.height = Math.round(height * scale * 0.67)
-  const metal = mask.getContext('2d')!
+  const metal = surface(mask)
   metal.scale(mask.width / width, mask.height / height)
   metal.fillStyle = '#825d0d'
   metal.fillRect(0, 0, width, height)
-  const mottling = randomStream()
+  const mottling = randomStream(seed)
   for (let i = 0; i < width * height * 60; i++) {
     const x = mottling() * width,
       y = mottling() * height
@@ -78,12 +80,14 @@ export function sheet(width: number, height: number, scale: number) {
   }
   // Minute wear is concentrated where covers come off and boots scrape paint.
   function wear(x: number, y: number, size: number = 1) {
-    const l = (0.003 + mottling() ** 2 * 0.02) * size
-    const a = mottling() * 1.7 - 0.85
-    const t = (0.0007 + mottling() * 0.0027) * size
-    line('#231c18a1', x, y + t, x + l, y + a * l + t, t * 1.5)
-    line(mottling() > 0.3 ? '#aea999bd' : '#d6d2bae0', x, y, x + l, y + a * l, t)
-    relief('#6958cf', x, y, x + l, y + a * l, t * 1.5)
+    layer('paintWear', () => {
+      const l = (0.003 + mottling() ** 2 * 0.02) * size
+      const a = mottling() * 1.7 - 0.85
+      const t = (0.0007 + mottling() * 0.0027) * size
+      line('#231c18a1', x, y + t, x + l, y + a * l + t, t * 1.5)
+      line(mottling() > 0.3 ? '#aea999bd' : '#d6d2bae0', x, y, x + l, y + a * l, t)
+      relief('#6958cf', x, y, x + l, y + a * l, t * 1.5)
+    })
   }
   function rivets(x: number, y: number, u: number, v: number, pitch = 0.038, r = 0.004) {
     const n = Math.max(1, Math.round(Math.hypot(u - x, v - y) / pitch))
@@ -161,47 +165,51 @@ export function sheet(width: number, height: number, scale: number) {
     disk(red, x, y, r * (type === 'top' ? 0.404 : 0.426))
   }
   function stain(x: number, y: number, w: number, h: number, color: string) {
-    c.save()
-    c.translate(x, y)
-    c.scale(w, h)
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1)
-    g.addColorStop(0, color)
-    g.addColorStop(1, color.slice(0, 7) + '00')
-    c.fillStyle = g
-    c.fillRect(-1, -1, 2, 2)
-    c.restore()
+    layer('grime', () => {
+      c.save()
+      c.translate(x, y)
+      c.scale(w, h)
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1)
+      g.addColorStop(0, color)
+      g.addColorStop(1, color.slice(0, 7) + '00')
+      c.fillStyle = g
+      c.fillRect(-1, -1, 2, 2)
+      c.restore()
+    })
   }
   function finish() {
-    // Layer patches of oxidised paint, fastener wear and fine film grain.
-    for (let i = 0; i < width * height * 13; i++)
-      stain(
-        random() * width,
-        random() * height,
-        0.025 + random() * 0.42,
-        0.015 + random() * 0.2,
-        random() > 0.5 ? '#17140720' : '#d6caaa18',
-      )
-    for (let i = 0; i < width * height * 38; i++) {
-      const x = random() * width,
-        y = random() * height
-      rect(
-        random() > 0.54 ? '#dfdbcb72' : '#16110978',
-        x,
-        y,
-        0.002 + random() * 0.012,
-        0.001 + random() * 0.003,
-      )
-    }
-    // Subtle variations along the airflow break up long uninterrupted highlights.
-    for (let i = 0; i < width * height * 21; i++) {
-      const x = random() * width,
-        y = random() * height
-      const length = 0.05 + random() ** 3 * 0.47
-      const thickness = 0.001 + random() ** 3 * 0.012
-      const angle = (random() - 0.5) * 0.043
-      line(random() > 0.5 ? '#bdb5951d' : '#140e0b21', x, y, x + length, y + angle * length, thickness)
-      relief(random() > 0.5 ? '#86682743' : '#76b41f44', x, y, x + length, y + angle * length, thickness)
-    }
+    layer('paintWear', () => {
+      // Layer patches of oxidised paint, fastener wear and fine film grain.
+      for (let i = 0; i < width * height * 13; i++)
+        stain(
+          random() * width,
+          random() * height,
+          0.025 + random() * 0.42,
+          0.015 + random() * 0.2,
+          random() > 0.5 ? '#17140720' : '#d6caaa18',
+        )
+      for (let i = 0; i < width * height * 38; i++) {
+        const x = random() * width,
+          y = random() * height
+        rect(
+          random() > 0.54 ? '#dfdbcb72' : '#16110978',
+          x,
+          y,
+          0.002 + random() * 0.012,
+          0.001 + random() * 0.003,
+        )
+      }
+      // Subtle variations along the airflow break up long uninterrupted highlights.
+      for (let i = 0; i < width * height * 21; i++) {
+        const x = random() * width,
+          y = random() * height
+        const length = 0.05 + random() ** 3 * 0.47
+        const thickness = 0.001 + random() ** 3 * 0.012
+        const angle = (random() - 0.5) * 0.043
+        line(random() > 0.5 ? '#bdb5951d' : '#140e0b21', x, y, x + length, y + angle * length, thickness)
+        relief(random() > 0.5 ? '#86682743' : '#76b41f44', x, y, x + length, y + angle * length, thickness)
+      }
+    })
     const grain = document.createElement('canvas')
     grain.width = grain.height = 512
     const ctx = grain.getContext('2d')!,
@@ -226,6 +234,7 @@ export function sheet(width: number, height: number, scale: number) {
     map.colorSpace = T.SRGBColorSpace
     map.flipY = false
     map.anisotropy = 8
+    attach(map, physical)
     return new T.MeshPhysicalMaterial({
       clearcoat: 0.18,
       clearcoatRoughness: 0.261,
@@ -239,19 +248,125 @@ export function sheet(width: number, height: number, scale: number) {
       side: T.DoubleSide,
     })
   }
-  return { c, wear, random, rect, disk, path, line, rivets, joint, panel, text, roundel, stain, finish }
+  return {
+    c,
+    metal,
+    layer,
+    wear,
+    random,
+    rect,
+    disk,
+    path,
+    line,
+    rivets,
+    joint,
+    panel,
+    text,
+    roundel,
+    stain,
+    finish,
+  }
+}
+
+// Both stack meshes run from the engine at U=0 to the outlet at U=1.
+// The lip carries a layer of carbon over heat-discoloured steel.
+export function exhaustSteel() {
+  const height = 0.36 * 6
+  const p = sheet(0.18, height, 540)
+  const heat = p.c.createLinearGradient(0, 0, 0.18, 0)
+  heat.addColorStop(0, '#423f39')
+  heat.addColorStop(0.32, '#786151')
+  heat.addColorStop(0.61, '#65564c')
+  heat.addColorStop(0.83, '#464345')
+  heat.addColorStop(1, '#222220')
+  p.c.fillStyle = heat
+  p.c.fillRect(0, 0, 0.18, height)
+  p.layer('exhaustSoot', () => {
+    for (let i = 0; i < 5880; i++) {
+      const x = p.random() * 0.18,
+        y = p.random() * height
+      p.stain(
+        x,
+        y,
+        0.001 + p.random() ** 3 * 0.032,
+        0.001 + p.random() * 0.008,
+        i % 3 ? '#21191540' : '#c7a58242',
+      )
+    }
+  })
+  p.metal.fillStyle = '#82a15c'
+  p.metal.fillRect(0, 0, 0.18, height)
+  const m = p.finish()
+  m.clearcoat = 0
+  return m
+}
+
+// Each outlet uses a different strip of the same steel texture.
+export function stackUV(geometry: T.BufferGeometry, index: number, side: number) {
+  const uv = geometry.attributes.uv
+  const strip = side > 0 ? index : 5 - index
+  for (let i = 0; i < uv.count; i++) uv.setY(i, (strip + uv.getY(i)) / 6)
+}
+
+// Unwrap the tapered Spitfire cannon cover around its axis. A carbon ring
+// at the opening trails off along the cover, with grime at the rear collar.
+export function cannonCover(side: number) {
+  const p = sheet(1.012, 0.4, 560, 618 + side)
+  p.rect('#626f74', 0, 0, 1.012, 0.4)
+  p.layer('gunResidue', () => {
+    const stain = p.c.createLinearGradient(0, 0, 1.012, 0)
+    stain.addColorStop(0, '#181718eb')
+    stain.addColorStop(0.063, '#29251e8f')
+    stain.addColorStop(0.32, '#42393126')
+    stain.addColorStop(0.72, '#42393100')
+    stain.addColorStop(1, '#27252165')
+    p.c.fillStyle = stain
+    p.c.fillRect(0, 0, 1.012, 0.4)
+    for (let j = 0; j < 140; j++) {
+      const x = p.random() ** 3 * 0.67
+      p.stain(x, p.random() * 0.4, 0.04 + p.random() * 0.19, 0.002 + p.random() * 0.024, '#291c122b')
+    }
+  })
+  for (let j = 0; j < 65; j++) p.wear(0.89 + p.random() * 0.025, p.random() * 0.4, 0.39)
+  const m = p.finish()
+  m.clearcoat = 0.07
+  return m
+}
+
+// The Spitfire's exhaust is well above the wing. A separate narrow band
+// of grime follows the curved fillet, in both the body and wing drawings.
+function fillet(p: ReturnType<typeof sheet>, side: number, wing: boolean) {
+  const joint = [
+    [2.12, 2.064, 0.358, 0],
+    [2.4, 1.899, 0.421, 0.25],
+    [2.7, 1.84, 0.437, 0.33],
+    [3.1, 1.815, 0.447, 0.39],
+    [3.8, 1.851, 0.436, 0.4],
+    [4.4, 1.949, 0.398, 0.32],
+    [4.7, 2.04, 0.336, 0.19],
+    [4.94, 2.096, 0.272, 0],
+  ]
+  deposit(
+    p,
+    side,
+    joint.map(([x, y, z, amount]) => [x, wing ? z : y, wing ? 0.145 : 0.084, amount]),
+    { kind: 'grime', offset: wing ? 1.8 : 0, dulling: 85 },
+  )
 }
 
 export function fuselagePaint(side: number) {
-  const { c, wear, random, rect, disk, path, line, rivets, joint, panel, text, roundel, stain, finish } =
-    sheet(9.6, 2.4, 425)
+  const p = sheet(9.6, 2.4, 425, 434 + side)
+  const { c, wear, random, rect, disk, path, line, rivets, joint, panel, text, roundel, stain, finish } = p
   // y = 1.50 on the drawing is the propeller axis.
   rect(grey, 0, 0, 9.6, 2.4)
   path(
     green,
     'M3.42 0 L3.07 1.04 C2.56 1.877 1.706 1.35 1.24 1.909 L3.83 2.3 Q4.465 1.421 5.645 1.827 T7.73 1.663 C8.164 1.518 9.1 .947 9.63 1.469 L9.63 0 H8.624 C8.623 .789 8.05 1.702 7.31 1.054 S5.7 1.553 5.404 1.2 L4.56 0Z',
   )
-  path(belly, 'M0 1.67 L.69 1.74 L1.56 2.02 2.92 2.12 5.82 2.02 8.6 1.83 9.6 1.57 V2.4 H0Z')
+  path(
+    belly,
+    'M0 1.67 L.69 1.74 L1.56 2.02 2.92 2.12 4.54 2.056 Q5.04 2.236 5.82 2.02 L8.6 1.83 9.6 1.57 V2.4 H0Z',
+  )
   rect(sky, 7.73, 0, 0.472, 2.4)
   rect(red, 8.408, 0.523, 0.267, 0.61)
   rect(chalk, 8.675, 0.523, 0.069, 0.61)
@@ -294,7 +409,7 @@ export function fuselagePaint(side: number) {
   for (const x of [0.67, 2.69, 3.55, 4.11, 4.64, 5.04, 5.46, 5.9, 6.31, 6.72, 7.13, 7.54, 7.95, 8.33, 8.62]) {
     joint(x, x < 8.2 ? 0.74 : 1.04, x, 2.4, x === 2.69 || x === 0.67 ? 0.007 : 0.003)
     if (x > 4.8) rivets(x + 0.012, 0.8, x + 0.012, 2.15)
-    stain(x, 1.5, 0.04, 0.65, '#20171038')
+    p.layer('base', () => stain(x, 1.5, 0.04, 0.65, '#20171038'))
   }
   for (const y of [1.18, 1.77, 1.99]) joint(y === 1.8 ? 2.77 : 3.58, y, 9.5, y, 0.0028)
   for (const y of [1.3, 1.416, 1.666, 1.91]) rivets(4.66, y, 8.55, y, 0.032, 0.0033)
@@ -340,26 +455,32 @@ export function fuselagePaint(side: number) {
   joint(8.99, 0.2, 8.99, 1.12, 0.012)
   joint(8.99, 1.12, 9.09, 1.71, 0.012)
   for (let x = 9.09; x < 9.5; x += 0.094) {
-    stain(x, 0.78, 0.045, 0.93, '#00000040')
+    p.layer('base', () => stain(x, 0.78, 0.045, 0.93, '#00000040'))
     line('#ffffff35', x, 0.21, x, 1.59, 0.006)
   }
-  // Heat deposits, exhaust stains and the dark fillet where the wing meets the body.
-  stain(1.648, 1.404, 0.77, 0.131, '#1c130eff')
-  for (let i = 0; i < 14; i++)
-    stain(
-      2.064 + random() * 0.6,
-      1.31 + random() * 0.18,
-      0.49 + random() * 0.88,
-      0.014 + random() * 0.208,
-      '#3928181b',
-    )
-  for (let i = 0; i < 93; i++) {
-    const dx = random(),
-      xx = 1.81 + dx * 1.02,
-      yy = 1.394 - 0.052 * dx + (random() - 0.5) * (0.089 + 0.235 * dx)
-    stain(xx, yy, 0.13 + 0.45 * random(), 0.004 + 0.028 * random(), i % 4 ? '#26191015' : '#ada7911e')
-  }
-  stain(3.688, 1.958, 1.62, 0.19, '#18181183')
+  // Outlet centres sit 94 mm above the thrust line. The narrow, dry
+  // exhaust fan diffuses across the cowl, clear of the entry door.
+  deposit(
+    p,
+    side,
+    [
+      [0.96, 1.406, 0.061, 0],
+      [1.71, 1.406, 0.1, 0.61],
+      [1.935, 1.407, 0.128, 0.55],
+      [2.286, 1.416, 0.157, 0.39],
+      [2.78, 1.435, 0.197, 0.185],
+      [3.51, 1.464, 0.226, 0],
+    ],
+    { colour: [46, 39, 36] },
+  )
+  p.layer('exhaustSoot', () => {
+    for (let i = 0; i < 80; i++) {
+      const t = random()
+      const y = 1.406 + 0.025 * t + (random() - 0.5) * (0.068 + 0.138 * t)
+      stain(1.87 + t, y, 0.092 + random() * 0.34, 0.003 + random() * 0.016, i % 3 ? '#211e1a1b' : '#c1ae9824')
+    }
+  })
+  fillet(p, side, false)
   text('OIL', 2.395, 1.17, 0.024, '#151616a1', 1, flip)
   text('LIFT HERE', 8.01, 1.626, 0.033, '#171b14', 0.8, flip)
   text('W/T', 5.69, 1.423, 0.033, '#1b1913', 1, flip)
@@ -398,8 +519,8 @@ export function fuselagePaint(side: number) {
 }
 
 export function wingPaint(side: number, upper: boolean) {
-  const { c, wear, random, rect, disk, path, line, rivets, joint, panel, text, roundel, stain, finish } =
-    sheet(4, 5.7, 408)
+  const p = sheet(4, 5.7, 408, 943 + side + (upper ? 0 : 4))
+  const { c, wear, random, rect, disk, path, line, rivets, joint, panel, text, roundel, stain, finish } = p
   rect(upper ? grey : belly, 0, 0, 4, 5.7)
   if (upper) {
     path(
@@ -409,24 +530,7 @@ export function wingPaint(side: number, upper: boolean) {
         : 'M1.65 0 C2.4 1.11 .76 .01 0 1.59 V2.36 C1.55 1.76 1.87 2.42 2.7 1.39 S3.4 1.67 4 1.27 V0Z M0 3.2 C1.93 2.7 .59 4.2 2.65 3.25 S3 2.32 4 3.13 V4.9 C2.4 5.52 2.62 3.76 1.01 4.28 S.85 3.54 0 4.04Z M0 5.65 Q1 4.67 2 5.56 V6 H0Z',
     )
     roundel(1.477, 3.952, 0.701, 'top')
-    stain(1.68, 0.425, 1.72, 0.21, '#1617128c')
-    for (let i = 0; i < (side === 1 ? 830 : 175); i++) {
-      const x = 1.48 + random() * 1.27,
-        z = 0.489 + random() ** 2 * 0.54
-      wear(x, z, 0.12 + random() ** 2 * 1.32)
-      if (i % 9 === 1) stain(x, z, 0.083, 0.045, '#302d2452')
-    }
-    for (let i = 0; i < 111; i++) {
-      const x = 1.64 + random() * 1.1,
-        y = 0.5 + random() ** 1.8 * 0.48
-      rect(
-        random() > 0.36 ? '#dbcfc055' : '#080a0b7c',
-        x,
-        y,
-        0.01 + random() ** 3 * 0.021,
-        0.003 + random() * 0.008,
-      )
-    }
+    fillet(p, side, true)
   } else {
     roundel(1.5, 4.14, 0.425, 'bottom')
     // Well surround, hydraulic access hatches and discharge streaks.
@@ -439,29 +543,24 @@ export function wingPaint(side: number, upper: boolean) {
     for (const z of [1.73, 2.13, 3.126, 3.88]) {
       panel(1.784, z, 0.205, 0.083)
       rect('#242824', 1.811, z + 0.021, 0.135, 0.041)
-      for (let j = 0; j < 20; j++)
-        stain(
-          2.05 + random() * 0.29,
-          z + 0.05 + (random() - 0.5) * 0.069,
-          0.093 + random() * 0.43,
-          0.01 + random() * 0.081,
-          '#4e433114',
-        )
+      runback(p, 1.944, z + 0.041, 0.41 + random() * 0.36, 0.062)
     }
     for (const z of [0.62, 1.17, 1.86, 2.463, 3.212, 3.808, 4.234]) {
       disk('#303b38', 0.725, z, 0.044)
       disk('#9ea9aa', 0.725, z, 0.04)
       line('#505350', 0.714, z, 0.735, z)
     }
-    for (let i = 0; i < 96; i++) {
-      const z = 0.42 + random() ** 2 * 0.96
-      stain(1.67 + random() * 0.74, z, 0.233 + random() * 0.68, 0.003 + random() * 0.046, '#4b382121')
+    // Streaking alongside the radiator shoulders and behind the wheel lip.
+    for (const z of [0.566, 1.316]) {
+      runback(p, 1.606, z, 0.92 + random() * 0.21, 0.053)
+      runback(p, 2.218, z, 0.52, 0.033)
     }
+    runback(p, 1.714, 1.606, 0.71, 0.099)
   }
   // Spar lines and removable covers, with a second row of fine flush rivets.
   for (let z = 0.6; z < 5.53; z += 0.264) {
     rivets(wingFront(z) - 1.75, z, 3.94, z, 0.028, 0.0035)
-    stain(2.08, z, 1.52, 0.032, '#1519211f')
+    p.layer('base', () => stain(2.08, z, 1.52, 0.032, '#1519211f'))
   }
   for (const z of [0.63, 1.364, 2.102, 2.81, 3.52, 4.22, 4.91, 5.28]) {
     joint(0, z, z > 2.8 ? 2.185 : 4, z)
@@ -494,17 +593,9 @@ export function wingPaint(side: number, upper: boolean) {
       line('#1a1b19ae', 1.512, z, 1.576, z, 0.006)
     }
   }
-  if (upper) {
-    for (let j = 0; j < 6; j++) {
-      const x = 1.728 + 0.7 * random(),
-        y = 0.57 + 0.333 * random()
-      for (let n = 0; n < 42; n++) {
-        const d = 0.076 * random(),
-          a = random() * Math.PI * 2
-        wear(x + d * Math.cos(a), y + d * Math.sin(a), 0.25 + random() ** 3 * 1.65)
-      }
-    }
-  }
+  // The door is on the port side. Localise wear between it and the
+  // trailing edge, across the finished paint and panel fasteners.
+  if (upper) footTraffic(p, side, 1.48, 0.705, 1.26, side > 0 ? 0.72 : 0.19)
   panel(1.006, 1.713, 0.914, 0.599)
   panel(1.21, 2.387, 0.31, 0.277)
   panel(1.12, 2.916, 0.533, 0.327)
@@ -539,8 +630,9 @@ export function wingPaint(side: number, upper: boolean) {
   for (const z of [3.057, 3.758]) {
     const x = wingFront(z) - 1.814
     rect('#972e22', x, z, 0.122, 0.126)
-    stain(x + 0.143, z + 0.063, 0.137, 0.067, '#3b1a1075')
+    p.layer('gunResidue', () => stain(x + 0.143, z + 0.063, 0.137, 0.067, '#3b1a1075'))
   }
+  gunResidue(p, side, wingFront(2.064) - 1.8, 2.064, 0.108, 0.29)
   for (let i = 0; i < 485; i++) {
     const z = 0.7 + random() * 4.83
     wear(wingFront(z) - 1.8 + random() ** 3 * 0.13, z, 0.59 * random())
@@ -549,7 +641,7 @@ export function wingPaint(side: number, upper: boolean) {
 }
 
 export function stabilizerPaint(upper = true) {
-  const { rect, path, joint, rivets, stain, finish } = sheet(2, 2, 420)
+  const { rect, path, joint, rivets, stain, layer, finish } = sheet(2, 2, 420)
   rect(upper ? green : belly, 0, 0, 2, 2)
   if (upper) path(grey, 'M.3 0 Q1.09 .52 .52 1.19 T1.99 1.24 V0Z')
   joint(1.087, 0, 1.087, 1.521, 0.008)
@@ -561,7 +653,7 @@ export function stabilizerPaint(upper = true) {
   for (let i = 0; i < 14; i++) {
     const y = 0.112 * i
     rivets(0.2, y, 1.78, y)
-    stain(1.643, y, 0.61, 0.038, upper ? '#14171749' : '#14171727')
+    layer('base', () => stain(1.643, y, 0.61, 0.038, upper ? '#14171749' : '#14171727'))
   }
   return finish()
 }

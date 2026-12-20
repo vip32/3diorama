@@ -48,7 +48,13 @@ function height(x: number, z: number, upper: boolean) {
 const wheelX = 3.158,
   wheelZ = 1.601,
   radius = 0.343
-export function wing(model: T.Group, s: number, upperMat: T.Material, lowerMat: T.Material) {
+export function wing(
+  model: T.Group,
+  s: number,
+  upperMat: T.Material,
+  lowerMat: T.Material,
+  cannonMat: T.Material,
+) {
   const { mesh, tube, rod, oval } = workshop(model)
   const name = s > 0 ? 'Port' : 'Starboard'
   const skin = (x: number, z: number, upper: boolean): [number, number, number, number, number] => [
@@ -273,10 +279,17 @@ export function wing(model: T.Group, s: number, upperMat: T.Material, lowerMat: 
       },
       s < 0,
     ),
-    paint('#626f74', 0.37, 0.32),
+    cannonMat,
   ).name = 'Tapered fairing'
   rod([x - 0.974, y + 0.019, z * s], [x - 0.94, y + 0.019, z * s], 0.016, gap, 0.019)
-  rod([x - 0.051, y + 0.001, z * s], [x + 0.032, y + 0.001, z * s], 0.073, metal, 0.073, 32)
+  rod(
+    [x - 0.051, y + 0.001, z * s],
+    [x + 0.032, y + 0.001, z * s],
+    0.073,
+    paint('#585951', 0.53, 0.44),
+    0.073,
+    32,
+  )
   mesh(
     grid(
       48,

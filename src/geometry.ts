@@ -77,6 +77,19 @@ export function workshop(parent: T.Group) {
     object.scale.set(...size)
     return object
   }
+  // Carry the wing's paint across a raised blister, including any streak
+  // behind its opening. Each blister needs its own UVs on the shared sphere.
+  function fairing(at: P, size: P, mat: T.Material, [origin, chord, span]: P) {
+    const part = oval(at, size, mat)
+    part.geometry = unitSphere.clone()
+    const { position, uv } = part.geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      const x = at[0] + position.getX(i) * size[0]
+      const z = at[2] + position.getZ(i) * size[2]
+      uv.setXY(i, (x - origin) / chord, Math.abs(z) / span)
+    }
+    return part
+  }
   function rod(a: P, b: P, r: number, m: T.Material, r2 = r, sides = 16) {
     const dir = new T.Vector3(...b).sub(new T.Vector3(...a))
     const object = mesh(new T.CylinderGeometry(r2, r, dir.length(), sides), m)
@@ -96,7 +109,7 @@ export function workshop(parent: T.Group) {
       m,
     )
   }
-  return { mesh, block, oval, rod, tube }
+  return { mesh, block, oval, fairing, rod, tube }
 }
 
 export function canopyFrames(parent: T.Group, green: T.Material, black: T.Material, steel: T.Material) {

@@ -91,7 +91,7 @@ function selectedModel() {
 let locks = projectDefaults as ProjectDefaults
 function loadDefaults(config: ProjectDefaults) {
   locks = config
-  // Older locks predate the shadow controls.
+  // Older locks can predate the shadow and weathering controls.
   for (const item of models) item.defaults = { ...factory[item.id], ...config[item.id] }
 }
 loadDefaults(locks)

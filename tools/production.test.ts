@@ -25,6 +25,8 @@ test('the offline viewer embeds the photo gallery and excludes development tools
     'tuning-panel',
     'tuning-reference',
     'Shadows only',
+    'Exhaust soot',
+    'Walkway wear',
     'inspectShadows',
     'setShadowView',
     'Lock to project',

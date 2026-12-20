@@ -1,6 +1,6 @@
 import type { FilmStyle } from './lens'
 
-// Separate these additions so presets from before the shadow controls still load.
+// Keep additions grouped so older presets can pick up each complete set.
 export const shadowDefaults = {
   ambientOcclusion: 1.2,
   cloudShadows: 0.7,
@@ -8,6 +8,14 @@ export const shadowDefaults = {
   shadowTint: '#f2f7ff',
   shadowBias: -0.00011,
   shadowResolution: 0,
+}
+export const weatheringDefaults = {
+  weathering: 1,
+  exhaustSoot: 1,
+  gunResidue: 1,
+  paintWear: 1,
+  walkwayWear: 1,
+  grime: 1,
 }
 
 // Factory values stay independent of any presets saved for a particular aircraft.
@@ -40,6 +48,7 @@ const channel = {
   ...shadowDefaults,
   canopy: 1,
   rpm: 1800,
+  ...weatheringDefaults,
   film: 'off' as FilmStyle,
   bloom: 1,
   vignette: 1,

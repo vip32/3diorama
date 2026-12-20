@@ -8,6 +8,7 @@ import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
 import { applyOcclusion } from './occlusion'
+import { aircraftFinish, buildFinish, weatheringLevels } from './finish'
 import { aircraftShadows, highCloud, shadowResponse } from './shadows'
 import salient from '../assets/salient.png'
 import kursk from '../assets/kursk.png'
@@ -314,6 +315,7 @@ export async function makeScene(
   })
   const probe = new T.CubeCamera(0.77, 13, shell)
   let canopy: T.Object3D
+  const finish = aircraftFinish()
   let setOptics: ReturnType<typeof optics>
   let skyKey = '',
     shellKey = ''
@@ -345,6 +347,7 @@ export async function makeScene(
       state.cloudShadows,
       state.weatherCoupling,
       state.rpm,
+      ...weatheringLevels(state),
     ].join()
   }
   function reflections(state: Settings, drag: boolean) {
@@ -547,9 +550,11 @@ export async function makeScene(
   // distance alone clips the wingtips at large bank angles and narrow crops.
   const outline: T.Vector3[] = []
   function mount(next: Model) {
-    const aircraft = next.build()
+    const adjustable = import.meta.env.DEV || weatheringLevels(state).some((level) => level !== 1)
+    const aircraft = buildFinish(adjustable, next.build)
     applyOcclusion(aircraft, embeddedBytes(maps['../assets/' + next.occlusion]))
     shadows.mount(aircraft)
+    if (adjustable) finish.mount(aircraft)
     // Only keep one aircraft resident. The environment and its render targets
     // are shared and remain valid across model switches.
     const surfaces = new Set<T.Material>(),
@@ -713,6 +718,7 @@ export async function makeScene(
     const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / response.size
     sun.shadow.normalBias = texel * (0.9 + response.radius)
     shadows.update(state, solar.dir, response.cloud)
+    finish.update(state)
     sun.color.copy(solar.color).multiply(tint.set(state.sunTint))
     sun.intensity = [5.65, 5.37, 1.14, 0.87][weather] * state.sunlight * solar.power * (0.45 + 0.55 * clarity)
     fill.color.set(0xe4eeff).lerp(new T.Color(0x9caed4), warm)

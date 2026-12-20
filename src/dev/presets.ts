@@ -1,4 +1,11 @@
-import { factory, shadowDefaults, type AircraftId, type ProjectDefaults, type Settings } from '../settings.ts'
+import {
+  factory,
+  shadowDefaults,
+  weatheringDefaults,
+  type AircraftId,
+  type ProjectDefaults,
+  type Settings,
+} from '../settings.ts'
 
 // The panel, file importer and local project writer share one set of limits.
 export const ranges = {
@@ -25,6 +32,12 @@ export const ranges = {
   cloudShadows: [0, 1, 0.01],
   shadowBias: [-0.001, 0.001, 0.00001],
   canopy: [0, 2, 0.01],
+  weathering: [0, 2, 0.01],
+  exhaustSoot: [0, 2, 0.01],
+  gunResidue: [0, 2, 0.01],
+  paintWear: [0, 2, 0.01],
+  walkwayWear: [0, 2, 0.01],
+  grime: [0, 2, 0.01],
   bloom: [0, 4, 0.01],
   vignette: [0, 2, 0.01],
   grain: [0, 4, 0.01],
@@ -64,12 +77,12 @@ function valid(key: keyof Settings, v: unknown) {
 }
 
 function readSettings(id: AircraftId, input: unknown): Settings {
-  // Upgrade only a complete legacy set. A partial set of new keys is invalid.
-  const value =
-    record(input) && Object.keys(shadowDefaults).every((key) => !Object.hasOwn(input, key))
-      ? { ...shadowDefaults, ...input }
-      : input
-  if (!record(value)) throw Error('Missing settings.')
+  if (!record(input)) throw Error('Missing settings.')
+  const value = { ...input }
+  // Upgrade only wholly absent groups. Partially supplied groups must fail validation.
+  for (const defaults of [shadowDefaults, weatheringDefaults]) {
+    if (Object.keys(defaults).every((key) => !Object.hasOwn(input, key))) Object.assign(value, defaults)
+  }
   const base = factory[id]
   for (const key of Object.keys(value)) {
     if (!Object.hasOwn(base, key)) throw Error('Unknown setting “' + key + '”.')

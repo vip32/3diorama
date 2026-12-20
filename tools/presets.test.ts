@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
-import { factory, type AircraftId } from '../src/settings'
-import { maxBytes, parsePreset, preset, validateProject } from '../src/dev/presets'
+import { factory, shadowDefaults, weatheringDefaults, type AircraftId } from '../src/settings'
+import { maxBytes, parsePreset, preset, ranges, validateProject } from '../src/dev/presets'
 import { projectDefaults } from './projectDefaults'
 
 test('all factory presets round trip, including the fixed Spitfire pitch', () => {
@@ -16,6 +16,48 @@ test('all factory presets round trip, including the fixed Spitfire pitch', () =>
   }
   validateProject({})
   validateProject(factory)
+})
+
+test('weathering sliders round trip independently, including with overall strength at zero', () => {
+  const tuned = {
+    weathering: 0,
+    exhaustSoot: 1.43,
+    gunResidue: 2,
+    paintWear: 0.01,
+    walkwayWear: 0.6,
+    grime: 1.1,
+  }
+  for (const key of Object.keys(tuned) as (keyof typeof tuned)[]) {
+    assert.deepEqual(ranges[key], [0, 2, 0.01])
+    for (const settings of Object.values(factory)) assert.equal(settings[key], 1)
+  }
+  const saved = preset('spitfire', { ...factory.spitfire, ...tuned })
+  assert.deepEqual(parsePreset(JSON.parse(JSON.stringify(saved))), saved)
+  assert.deepEqual(validateProject({ spitfire: saved.settings }), { spitfire: saved.settings })
+})
+
+test('older presets and locks gain weathering defaults, but partial or invalid settings fail', () => {
+  const saved = preset('stuka', { ...factory.stuka, cloudShadows: 0.28, time: 12 })
+  const legacy = Object.fromEntries(
+    Object.entries(saved.settings).filter(([k]) => !(k in weatheringDefaults)),
+  )
+  const oldest = Object.fromEntries(Object.entries(legacy).filter(([k]) => !(k in shadowDefaults)))
+  for (const settings of [legacy, oldest]) {
+    const expected = { ...factory.stuka, ...settings }
+    assert.deepEqual(parsePreset({ ...saved, settings }).settings, expected)
+    assert.deepEqual(validateProject({ stuka: settings }), { stuka: expected })
+  }
+  for (const settings of [
+    { ...legacy, weathering: 1 },
+    { ...oldest, gunResidue: 1 },
+    { ...saved.settings, exhaustSoot: 2.01 },
+    { ...saved.settings, paintWear: -0.01 },
+    { ...saved.settings, walkwayWear: 0.115 },
+    { ...saved.settings, grime: '1' },
+  ]) {
+    assert.throws(() => parsePreset({ ...saved, settings }))
+    assert.throws(() => validateProject({ stuka: settings }))
+  }
 })
 
 test('incomplete, out-of-range or unknown values fail before applying any changes', () => {
@@ -78,6 +120,8 @@ test('the local writer isolates aircraft, rejects foreign and invalid writes, an
     cloudShadows: 0.43,
     weatherCoupling: false,
     shadowResolution: 2048,
+    weathering: 0.74,
+    exhaustSoot: 1.38,
   }
   const draft = preset('il2', settings)
   assert.equal(await post(draft, 'https://example.org'), 403)
