@@ -2,15 +2,23 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import { paint, workshop } from './geometry'
 
-export type Service = 'raf' | 'luftwaffe' | 'vvs' | 'usaf'
+// Flying clothing by air arm. 'luftwaffe' dresses the Stuka's winter crew,
+// 'jagd' a single-seat fighter pilot in summer kit.
+export type Service = 'raf' | 'luftwaffe' | 'jagd' | 'vvs' | 'usaf' | 'vpaf'
+// Seat, consoles and panel. Most aircraft share their air arm's station.
+export type Cockpit = Exclude<Service, 'jagd'> | 'bf109' | 'fw190'
+// Hard helmets, ejection seats and jet cockpit furniture.
+export const isJet = (service: Service | Cockpit) => service === 'usaf' || service === 'vpaf'
 export type FlightKit = ReturnType<typeof flightKit>
 
 const colours = {
   // helmet leather, suit, collar/vest, harness, gloves
   raf: ['#77452b', '#405575', '#e4af3e', '#e0cf9d', '#a97b52'],
   luftwaffe: ['#503b2e', '#675341', '#998052', '#bdad8e', '#573d2b'],
+  jagd: ['#5b4632', '#8a7650', '#b39548', '#c1ae86', '#4d3527'],
   vvs: ['#443831', '#889070', '#555948', '#c5b07a', '#633f2c'],
   usaf: ['#55493a', '#7a835d', '#565e42', '#afb38a', '#7f8270'],
+  vpaf: ['#4a3b2e', '#a7a58b', '#77775f', '#b5b398', '#5b412e'],
 }
 
 function layer(w: number, h: number) {
@@ -135,7 +143,12 @@ function surface(kind: Surface) {
 
 // A single set of maps belongs to the aircraft, shared by both seats.
 // Separate dyes reuse the same physical weave, hide or painted finish.
-export function flightKit(service: Service) {
+// The kapok life vest replaces the narrow collar band over water.
+export function flightKit(
+  service: Service,
+  cockpit: Cockpit = service === 'jagd' ? 'bf109' : service,
+  lifeVest = false,
+) {
   const [cap, suit, collar, harness, gloves] = colours[service]
   const maps = new Map<Surface, ReturnType<typeof surface>>()
   function material(name: string, kind: Surface, color: string, roughness = 1) {
@@ -143,7 +156,7 @@ export function flightKit(service: Service) {
     const m = new T.MeshStandardMaterial({ name, color, side: T.DoubleSide, roughness, ...maps.get(kind) })
     return m
   }
-  const jet = service === 'usaf'
+  const jet = isJet(service)
   const visor = new T.MeshPhysicalMaterial({
     name: jet ? 'Smoke visor' : 'Tinted goggle glass',
     color: jet ? '#202f39' : '#343b3c',
@@ -156,18 +169,22 @@ export function flightKit(service: Service) {
   })
   return {
     service,
-    badge: jet ? squadronPatch() : undefined,
+    cockpit,
+    lifeVest,
+    badge: service === 'usaf' ? squadronPatch() : undefined,
     leather: material('Grained flying leather', 'hide', cap, 0.84),
     edge: material('Leather binding', 'hide', '#40291e', 0.79),
     helmet: material('Ivory lacquer', 'enamel', '#f6f3eb'),
     stripe: material('Helmet stripe', 'enamel', '#ba3729'),
     cloth: material('Flying suit', 'twill', suit),
-    vest: material('Padded vest', 'twill', collar),
-    glove: material('Gauntlet', jet ? 'twill' : 'hide', gloves),
+    vest: lifeVest
+      ? material('Kapok life vest', 'twill', collar)
+      : material('Padded vest', 'twill', service === 'jagd' ? suit : collar),
+    glove: material('Gauntlet', service === 'usaf' ? 'twill' : 'hide', gloves),
     lining: material(
       'Collar lining',
       service === 'luftwaffe' ? 'fleece' : 'twill',
-      service === 'luftwaffe' ? '#d8b990' : jet ? '#555839' : '#c8bda0',
+      service === 'luftwaffe' ? '#d8b990' : service === 'vpaf' ? '#8c8a70' : jet ? '#555839' : '#c8bda0',
     ),
     web: material('Stitched harness', 'webbing', harness),
     rubber: material('Moulded rubber', 'rubber', '#282922'),

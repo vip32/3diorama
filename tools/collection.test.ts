@@ -11,20 +11,45 @@ test('every model belongs to a named collection and the three aircraft are in WW
   for (const id of ['il2', 'stuka', 'spitfire']) assert(ww2.some((model) => model.id === id))
 })
 
-test('Vietnam War starts with the Phantom and keeps keyboard selection in its collection', () => {
+test('the German fighters are found by name, maker and variant within WW2 only', () => {
+  for (const [queries, id] of [
+    [['Bf 109', 'bf109 f-2', 'Messerschmitt'], 'bf109'],
+    [['Fw 190', 'FW190 A-1', 'Focke-Wulf', 'focke wulf'], 'fw190'],
+  ] as const) {
+    for (const q of queries) {
+      assert.deepEqual(
+        modelsInCollection(models, 'ww2', q).map((m) => m.id),
+        [id],
+        q,
+      )
+      assert.deepEqual(modelsInCollection(models, 'vietnam', q), [])
+    }
+  }
+})
+
+test('Vietnam War pairs the Phantom with the MiG and keeps keyboard selection in its collection', () => {
   assert.equal(collections.vietnam, 'Vietnam War')
   const jets = modelsInCollection(models, 'vietnam')
   assert.deepEqual(
     jets.map((m) => m.id),
-    ['f4'],
+    ['f4', 'mig21'],
   )
-  for (const q of ['F-4', 'F4', 'Phantom II', 'McDonnell']) {
-    assert.deepEqual(modelsInCollection(models, 'vietnam', q), jets)
-    assert.deepEqual(modelsInCollection(models, 'ww2', q), [])
+  for (const [queries, id] of [
+    [['F-4', 'F4', 'Phantom II', 'McDonnell'], 'f4'],
+    [['MiG-21', 'mig 21pf', 'Fishbed', 'Mikoyan'], 'mig21'],
+  ] as const) {
+    for (const q of queries) {
+      assert.deepEqual(
+        modelsInCollection(models, 'vietnam', q).map((m) => m.id),
+        [id],
+      )
+      assert.deepEqual(modelsInCollection(models, 'ww2', q), [])
+    }
   }
-  assert.equal(cycleChoice(jets, jets[0], 1), jets[0])
-  assert.equal(cycleChoice(jets, jets[0], -1), jets[0])
-  assert.equal(jets[0].prop, undefined)
+  assert.equal(cycleChoice(jets, jets[0], 1), jets[1])
+  assert.equal(cycleChoice(jets, jets[1], 1), jets[0])
+  assert.equal(cycleChoice(jets, jets[0], -1), jets[1])
+  for (const jet of jets) assert.equal(jet.prop, undefined)
 })
 
 test('browsing and searching require a collection and stay within it', () => {

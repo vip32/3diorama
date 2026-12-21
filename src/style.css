@@ -1324,6 +1324,22 @@ body:not(.photo) #marker {
   background: white;
   clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 59%, 81% 96%, 50% 73%, 19% 96%, 31% 59%, 0 36%, 38% 36%);
 }
+.badge.vpaf {
+  display: inline-block;
+  width: 35px;
+  height: 20px;
+  position: relative;
+  background:
+    radial-gradient(circle, #c8312a 0 8px, #f0c42c 8.5px 9.5px, transparent 10px),
+    linear-gradient(transparent 6px, #f0c42c 6px 7px, #c8312a 7px 13px, #f0c42c 13px 14px, transparent 14px);
+}
+.badge.vpaf::after {
+  content: '';
+  position: absolute;
+  inset: 4px 12px 3px;
+  background: #f0c42c;
+  clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 59%, 81% 96%, 50% 73%, 19% 96%, 31% 59%, 0 36%, 38% 36%);
+}
 .badge.star {
   display: inline-block;
   width: 21px;

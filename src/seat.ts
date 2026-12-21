@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { assemble, type FlightKit } from './flightKit'
+import { assemble, isJet, type FlightKit } from './flightKit'
 import { grid, workshop, type P } from './geometry'
 
 // Use the same scratched lacquer, hide and weave maps as the crew. Only
@@ -13,12 +13,20 @@ function finishes(kit: FlightKit) {
     m.metalness = metalness
     return m
   }
-  const armour = { raf: '#61705a', luftwaffe: '#464a45', vvs: '#607270', usaf: '#343435' }
+  const armour = {
+    raf: '#61705a',
+    luftwaffe: '#464a45',
+    vvs: '#607270',
+    usaf: '#343435',
+    vpaf: '#3d4240',
+    bf109: '#3f4342',
+    fw190: '#3f4342',
+  }
   return {
-    shell: tint(kit.helmet, 'Seat frame', armour[kit.service], 0.32),
-    cushion: tint(kit.leather, 'Headrest hide', kit.service === 'luftwaffe' ? '#47352a' : '#2c2926'),
-    bucket: kit.service === 'raf' ? tint(kit.helmet, 'Pressed resin seat', '#87422a') : kit.dark,
-    curtain: kit.service === 'usaf' ? curtainCord() : null,
+    shell: tint(kit.helmet, 'Seat frame', armour[kit.cockpit], 0.32),
+    cushion: tint(kit.leather, 'Headrest hide', kit.cockpit === 'luftwaffe' ? '#47352a' : '#2c2926'),
+    bucket: kit.cockpit === 'raf' ? tint(kit.helmet, 'Pressed resin seat', '#87422a') : kit.dark,
+    curtain: kit.cockpit === 'usaf' ? curtainCord() : null,
   }
 }
 
@@ -49,10 +57,11 @@ const materials = new WeakMap<FlightKit, ReturnType<typeof finishes>>()
 export function flightSeat(parent: T.Group, kit: FlightKit, rear = false) {
   if (!materials.has(kit)) materials.set(kit, finishes(kit))
   const { shell, cushion, bucket, curtain } = materials.get(kit)!
-  const { steel, dark, rubber, edge, leather, web, service } = kit
+  const { steel, dark, rubber, edge, leather, web } = kit
+  const service = kit.cockpit
   const raf = service === 'raf',
     vvs = service === 'vvs',
-    jet = service === 'usaf'
+    jet = isJet(service)
   const parts = new T.Group()
   const { mesh, rod, tube } = workshop(parts)
   const sides = [-1, 1]
@@ -73,7 +82,7 @@ export function flightSeat(parent: T.Group, kit: FlightKit, rear = false) {
       const r = 1 - 0.17 * v ** 4
       const h = y + height * signed(Math.cos(t)) * r
       // Set the rear of the pad flush against the sloping armour.
-      const offset = jet ? 0 : ((h - 440) * 0.1 * (v + 1)) / 2
+      const offset = curtain ? 0 : ((h - 440) * 0.1 * (v + 1)) / 2
       return [x + depth * v + offset, h, width * signed(Math.sin(t)) * r]
     }
     mesh(

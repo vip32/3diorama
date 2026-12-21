@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { consoleDetails } from './consoleDetails'
 import { dashboard, dimensions } from './dashboard'
-import { assemble, type FlightKit } from './flightKit'
+import { assemble, isJet, type FlightKit } from './flightKit'
 import { paint, workshop, type P } from './geometry'
 import { aviator } from './pilot'
 import { flightSeat } from './seat'
@@ -21,15 +21,17 @@ export function crewStation(parent: T.Group, kit: FlightKit, rear = false) {
 // Build the support, padded coaming and reflector sight in the same
 // millimetre coordinates as the dial artwork, facing aft towards the seat.
 export function instruments(parent: T.Group, kit: FlightKit, at: P, rear = false) {
-  const panel = dashboard(parent, kit.service, rear)
+  const panel = dashboard(parent, kit.cockpit, rear)
   panel.position.set(...at)
   const parts = new T.Group()
   const { block, tube, rod } = workshop(parts)
-  const [width, height] = dimensions[kit.service]
+  const [width, height] = dimensions[kit.cockpit]
   const z = width / 2,
     y = height / 2
-  const jet = kit.service === 'usaf'
-  const depth = { raf: 170, luftwaffe: 100, vvs: 92, usaf: 260 }[kit.service]
+  const jet = isJet(kit.cockpit)
+  const depth = { raf: 170, luftwaffe: 100, vvs: 92, usaf: 260, vpaf: 240, bf109: 120, fw190: 150 }[
+    kit.cockpit
+  ]
   const casing = kit.helmet.clone()
   casing.name = 'Instrument housing'
   casing.color.set(jet ? '#303434' : '#242724')

@@ -17,6 +17,12 @@ import kursk from '../assets/kursk.png'
 import aerial from '../assets/steppe.png'
 import valley from '../assets/vietnam.webp'
 import jungle from '../assets/jungle.webp'
+import delta from '../assets/delta.webp'
+import paddies from '../assets/paddies.webp'
+import barbarossa from '../assets/barbarossa.webp'
+import strips from '../assets/fields.webp'
+import kanal from '../assets/kanal.webp'
+import boulonnais from '../assets/boulonnais.webp'
 import river from '../assets/stalingrad.png'
 import streets from '../assets/volga.png'
 import channel from '../assets/channel.png'
@@ -25,13 +31,15 @@ import weather from '../assets/weather.png'
 
 const maps = import.meta.glob<string>('../assets/*.bin', { eager: true, query: '?inline', import: 'default' })
 const { degToRad } = T.MathUtils
+// Heading offsets that place each panorama's centre in its opening views.
+const PLATE_TURN = { jungle: 0.455, delta: 0.455, barbarossa: 0.455, kanal: 0.455 }
 // This backdrop samples distant sky plates by view direction. The low and high
 // elevations fade out instead of sampling an adjacent row of the weather atlas.
 const skyShader = `
 uniform sampler2D clouds, atlas, nadir, volumeLayer, landscape, overhead, nearField;
 uniform bool winter, steppe, tropical;
 ${skyDirection}
-uniform float level, clarity, warmth, hazeStrength;
+uniform float level, clarity, warmth, hazeStrength, plateTurn;
 uniform vec3 skyTint, cloudTint;
 ${highCloud}
 uniform int weather;
@@ -131,7 +139,7 @@ void main(){
     // Keep the distant ridges level through an orbit. Crossfade the two
     // tree-lined margins, then project the independent vertical aerial below.
     float turn=heading+.07;
-    float x=fract(.455+(turn*6.+.16*sin(3.*turn))/6.2831853)*.89;
+    float x=fract(plateTurn+(turn*6.+.16*sin(3.*turn))/6.2831853)*.89;
     vec2 uv=vec2(x,clamp(.952+1.85*elevation,.002,.998));
     vec3 valley=mix(textureLod(landscape,uv+vec2(.89,0.),0.).rgb,
                     textureLod(landscape,uv,0.).rgb,smoothstep(.0,.11,x));
@@ -227,6 +235,7 @@ function atmosphere(
       winter: { value: false },
       steppe: { value: false },
       tropical: { value: false },
+      plateTurn: { value: 0.455 },
       landscape: { value: null as T.Texture | null },
       overhead: { value: null as T.Texture | null },
       nearField: { value: null as T.Texture | null },
@@ -296,20 +305,48 @@ export async function makeScene(
   const manager = new T.LoadingManager()
   manager.onProgress = (_, done, total) => progress.scenery(done, total)
   const loader = new T.TextureLoader(manager)
-  const [clouds, atlas, ground, city, streetsMap, distant, close, fields, ridges, forest] = await Promise.all(
-    [
-      loader.loadAsync(channel),
-      loader.loadAsync(weather),
-      loader.loadAsync(nadir),
-      loader.loadAsync(river),
-      loader.loadAsync(streets),
-      loader.loadAsync(salient),
-      loader.loadAsync(kursk),
-      loader.loadAsync(aerial),
-      loader.loadAsync(valley),
-      loader.loadAsync(jungle),
-    ],
-  )
+  const [
+    clouds,
+    atlas,
+    ground,
+    city,
+    streetsMap,
+    distant,
+    close,
+    fields,
+    ridges,
+    forest,
+    plain,
+    paddyMap,
+    russia,
+    stripMap,
+    coast,
+    hedges,
+  ] = await Promise.all([
+    loader.loadAsync(channel),
+    loader.loadAsync(weather),
+    loader.loadAsync(nadir),
+    loader.loadAsync(river),
+    loader.loadAsync(streets),
+    loader.loadAsync(salient),
+    loader.loadAsync(kursk),
+    loader.loadAsync(aerial),
+    loader.loadAsync(valley),
+    loader.loadAsync(jungle),
+    loader.loadAsync(delta),
+    loader.loadAsync(paddies),
+    loader.loadAsync(barbarossa),
+    loader.loadAsync(strips),
+    loader.loadAsync(kanal),
+    loader.loadAsync(boulonnais),
+  ])
+  // A single panorama with a tiled vertical aerial beneath it.
+  const plates = {
+    jungle: [ridges, forest],
+    delta: [plain, paddyMap],
+    barbarossa: [russia, stripMap],
+    kanal: [coast, hedges],
+  }
   const volume = cloudVolume(software)
   const shadows = aircraftShadows(volume.noise, tuningEnabled)
   const air = daylight()
@@ -642,12 +679,14 @@ export async function makeScene(
     sun.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate = true
     const steppe = model.terrain === 'steppe'
-    const tropical = model.terrain === 'jungle'
+    // Every single-panorama terrain shares the tropical projection.
+    const panorama = model.terrain in plates ? (model.terrain as keyof typeof plates) : undefined
     uniforms.winter.value = model.terrain === 'river'
     uniforms.steppe.value = steppe
-    uniforms.tropical.value = tropical
-    uniforms.landscape.value = tropical ? ridges : steppe ? distant : city
-    uniforms.overhead.value = tropical ? forest : steppe ? fields : streetsMap
+    uniforms.tropical.value = !!panorama
+    uniforms.plateTurn.value = panorama ? PLATE_TURN[panorama] : 0.455
+    uniforms.landscape.value = panorama ? plates[panorama][0] : steppe ? distant : city
+    uniforms.overhead.value = panorama ? plates[panorama][1] : steppe ? fields : streetsMap
     uniforms.nearField.value = steppe ? close : null
     canopy = aircraft.getObjectByName('Perspex hood') as Hood
     setOptics = optics(aircraft, dome.texture, probe, model)

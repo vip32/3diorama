@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { grid, section, workshop, type P } from './geometry'
-import type { FlightKit, Service } from './flightKit'
+import { isJet, type Cockpit, type FlightKit } from './flightKit'
 
 const { sin, cos, PI, abs } = Math
 const tau = 2 * PI
@@ -9,11 +9,13 @@ const curve = (points: P[]) => new T.CatmullRomCurve3(points.map((p) => new T.Ve
 
 // Millimetres in the seat frame. Place the fingers on the actual grips.
 // Negative Z is the pilot's right hand. Gunner coordinates face aft.
-function grip(service: Service, rear: boolean, s: number): P {
-  if (service === 'usaf') return rear ? [-303, 173, 204 * s] : s < 0 ? [-287, 173, -32] : [-280, 180, 215]
+function grip(service: Cockpit, rear: boolean, s: number): P {
+  if (isJet(service)) return rear ? [-303, 173, 204 * s] : s < 0 ? [-287, 173, -32] : [-280, 180, 215]
   if (service === 'luftwaffe')
     return rear ? [-283, 264, 103 * s] : s < 0 ? [-223, 198, -29] : [-217, 201, 223]
   if (service === 'vvs') return rear ? [-288, 193, 103 * s] : s < 0 ? [-198, 224, -36] : [-205, 209, 221]
+  if (service === 'bf109') return s < 0 ? [-226, 196, -24] : [-196, 214, 196]
+  if (service === 'fw190') return s < 0 ? [-234, 192, -26] : [-206, 212, 214]
   return s < 0 ? [-204, 227, -51] : [-178, 231, 211]
 }
 
@@ -22,7 +24,7 @@ function grip(service: Service, rear: boolean, s: number): P {
 function sleeves(parts: T.Group, arms: T.Group, k: FlightKit, rear: boolean, s: number) {
   const { mesh, tube, rod } = workshop(arms)
   const upper = workshop(parts)
-  const [x, y, z] = grip(k.service, rear, s)
+  const [x, y, z] = grip(k.cockpit, rear, s)
   const elbow = new T.Vector3(rear ? -34 : 4, 89 + 9 * s, 207 * s)
   const wrist = new T.Vector3(x + 49, y - 13, z + 9 * s)
   const rows = [
@@ -144,7 +146,7 @@ export function flightSuit(parts: T.Group, arms: T.Group, k: FlightKit, rear: bo
   const { mesh, rod, tube } = workshop(parts)
   const raf = k.service === 'raf',
     winter = k.service === 'luftwaffe',
-    jet = k.service === 'usaf'
+    jet = isJet(k.service)
   function loft(rows: number[][], mat: T.Material, fold: number) {
     mesh(
       grid(36, 48, (u, v) => {
@@ -208,8 +210,8 @@ export function flightSuit(parts: T.Group, arms: T.Group, k: FlightKit, rear: bo
   for (const s of [-1, 1]) {
     sleeves(parts, arms, k, rear, s)
     // A continuous padded stole curves over the shoulder and down the chest.
-    // The Soviets wear a much narrower turned-down jacket collar.
-    const padded = raf || jet
+    // Soviet-trained crews wear a much narrower turned-down collar.
+    const padded = raf || k.service === 'usaf' || k.lifeVest
     const path = curve([
       [106, 325, -6 * s],
       [83, 333, 76 * s],

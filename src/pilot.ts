@@ -3,12 +3,12 @@ import { grid, workshop, type P } from './geometry'
 import { flyingHelmet } from './flyingHelmet'
 import { jetHelmet } from './jetHelmet'
 import { flightSuit } from './flightSuit'
-import { assemble, type FlightKit } from './flightKit'
+import { assemble, isJet, type FlightKit } from './flightKit'
 
 // Route the flexible oxygen hose from the *posed* mask to the chest.
 // A fixed hose rotates through the shoulder when the pilot looks aside.
 function oxygen(group: T.Group, outlet: T.Vector3, k: FlightKit, rear: boolean) {
-  const jet = k.service === 'usaf'
+  const jet = isJet(k.service)
   // The rear gunners need both wrists free outboard of the hose.
   const gunner = rear && !jet
   const path = new T.CatmullRomCurve3([
@@ -61,7 +61,7 @@ function oxygen(group: T.Group, outlet: T.Vector3, k: FlightKit, rear: boolean) 
 // aft, while the two jet crew look in different directions along the run.
 export function aviator(parent: T.Group, kit: FlightKit, rear = false) {
   const { service } = kit,
-    jet = service === 'usaf'
+    jet = isJet(service)
   const pilot = new T.Group()
   pilot.name = rear ? (jet ? 'Backseater' : service === 'vvs' ? 'Rear gunner' : 'Radio operator') : 'Pilot'
   parent.add(pilot)
@@ -72,7 +72,11 @@ export function aviator(parent: T.Group, kit: FlightKit, rear = false) {
   const head = new T.Group()
   head.name = jet ? 'Flight helmet and sun visor' : 'Flying helmet and goggles'
   head.position.set(rear ? -0.018 : -0.009, 0.478, rear ? -0.012 : 0.011)
-  const yaw = rear ? (jet ? -0.29 : -0.56) : { raf: 0.41, vvs: 0.3, usaf: 0.34, luftwaffe: 0.2 }[service]
+  const yaw = rear
+    ? jet
+      ? -0.29
+      : -0.56
+    : { raf: 0.41, vvs: 0.3, usaf: 0.34, luftwaffe: 0.2, jagd: 0.33, vpaf: 0.27 }[service]
   const pitch = rear ? (jet ? 0.17 : -0.055) : jet ? 0.09 : 0.035
   head.rotation.set(rear ? 0.05 : -0.055, yaw, pitch, 'YXZ')
   pilot.add(head)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createCanvas } from '@napi-rs/canvas'
 import { Box3, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import { flightKit } from '../src/flightKit'
+import { flightKit, isJet } from '../src/flightKit'
 import { aviator } from '../src/pilot'
 import { models } from '../src/models'
 
@@ -17,13 +17,14 @@ test('every aircraft offers both a cockpit overview and a pilot portrait', () =>
   }
 })
 
-for (const service of ['raf', 'luftwaffe', 'vvs', 'usaf'] as const) {
+for (const service of ['raf', 'luftwaffe', 'vvs', 'usaf', 'vpaf', 'jagd'] as const) {
   test(service + ' crew have textured flying gear and a hose attached to each posed mask', () => {
     const kit = flightKit(service)
-    const jet = service === 'usaf'
+    const jet = isJet(service)
     const seat = new Group()
     const front = aviator(seat, kit)
-    const crew = service === 'raf' ? [front] : [front, aviator(seat, kit, true)]
+    const single = service === 'raf' || service === 'vpaf' || service === 'jagd'
+    const crew = single ? [front] : [front, aviator(seat, kit, true)]
     assert.equal(seat.getObjectByName('Pilot'), front)
     const turns = new Set<number>()
     for (const person of crew) {

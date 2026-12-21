@@ -1,10 +1,10 @@
 # 3Diorama — WW2 and the Vietnam War
 
-**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all four aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
+**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all seven aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
 
 ## Choose a model
 
-The first collection opens automatically. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka and Spitfire Mk IX. **Vietnam War** opens with the F-4C Phantom II on a bomb run over central Vietnam. Use the menu above the search box to switch collections and clear the search.
+The first collection opens automatically. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka, Spitfire Mk IX, Bf 109 F-2 and Fw 190 A-1. **Vietnam War** opens with the F-4C Phantom II on a bomb run over central Vietnam, followed by the MiG-21PF Fishbed-D intercepting over North Vietnam. Use the menu above the search box to switch collections and clear the search.
 
 Pick a preview to load the 3D scene. Press **Backspace** or click the grid button at the top left of the viewer to return with your collection and search intact. **Backspace** also works in photo mode and with the HUD hidden.
 
@@ -12,12 +12,15 @@ Type a model name or manufacturer into **Search models** to filter as you type. 
 
 Direct model links select the corresponding collection automatically. Browser Back and Forward work between the collection and individual models.
 
-| Aircraft | Scene | Identifier |
-| --- | --- | --- |
-| Ilyushin Il-2 Sturmovik | Tank battle near Kursk, July 1943 | [`#il2`](https://vip32.github.io/3diorama/#il2) |
-| Junkers Ju 87 D-3 Stuka | Stalingrad, winter 1942–43 | [`#stuka`](https://vip32.github.io/3diorama/#stuka) |
-| Supermarine Spitfire Mk IX | English Channel, 1943 | [`#spitfire`](https://vip32.github.io/3diorama/#spitfire) |
-| McDonnell F-4C Phantom II | Central Vietnam, 1966 | [`#f4`](https://vip32.github.io/3diorama/#f4) |
+| Aircraft                            | Scene                             | Identifier                                                |
+| ----------------------------------- | --------------------------------- | --------------------------------------------------------- |
+| Ilyushin Il-2 Sturmovik             | Tank battle near Kursk, July 1943 | [`#il2`](https://vip32.github.io/3diorama/#il2)           |
+| Junkers Ju 87 D-3 Stuka             | Stalingrad, winter 1942–43        | [`#stuka`](https://vip32.github.io/3diorama/#stuka)       |
+| Supermarine Spitfire Mk IX          | English Channel, 1943             | [`#spitfire`](https://vip32.github.io/3diorama/#spitfire) |
+| McDonnell F-4C Phantom II           | Central Vietnam, 1966             | [`#f4`](https://vip32.github.io/3diorama/#f4)             |
+| Mikoyan-Gurevich MiG-21PF Fishbed-D | North Vietnam, 1966–67            | [`#mig21`](https://vip32.github.io/3diorama/#mig21)       |
+| Messerschmitt Bf 109 F-2            | Operation Barbarossa, summer 1941 | [`#bf109`](https://vip32.github.io/3diorama/#bf109)       |
+| Focke-Wulf Fw 190 A-1               | Channel coast, August 1941        | [`#fw190`](https://vip32.github.io/3diorama/#fw190)       |
 
 Open the **ⓘ** beside the aircraft details and choose **Photos** to browse the [reference photographs](#reference-photographs). Select a thumbnail to change the photo. Click or tap the main image to enlarge it, then tap it again or press **Esc** to return. You can drag across a wide photo on a phone. The images and credits work offline. **View source** opens the archive record online.
 
@@ -29,7 +32,7 @@ Select the filmstrip icon in the top bar to open the **Historical film** menu. *
 
 Press **F** for B&W or **C** for historical colour. Press the same key again to return to Off. Both shortcuts work with the HUD hidden. The look stays set across aircraft and camera changes and applies to saved photos. Monochrome filenames include `Historical` and historical colour filenames include `Historical-Colour`.
 
-The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of the Il-2, Stuka and Phantom. The released bombs keep their positions relative to the aircraft as you adjust the pose. There is no timeline or flight simulation.
+The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of every aircraft except the Spitfire. The released bombs keep their positions relative to the aircraft as you adjust the pose. There is no timeline or flight simulation.
 
 ## Choose a scene preset
 
@@ -37,14 +40,17 @@ Select the layers icon in the top bar to open **Scene presets**. Each aircraft h
 
 Press **←** or **→** to cycle through Original and the three named presets. Use **Shift + ←** or **Shift + →** to switch aircraft within the current collection. Both shortcuts wrap around and work with the HUD hidden. When a slider or another menu has focus, its arrow keys still adjust that control.
 
-| Aircraft | Profile | Chase | Third view |
-| --- | --- | --- | --- |
-| Il-2 | First light | Attack run | Storm front · Head-on |
-| Stuka | Frozen Volga | Bomb release | Winter dusk · Head-on |
-| Spitfire | Dawn patrol | Cloud tops | Last light · Underside |
-| Phantom II | River crossing | Into the valley | Monsoon break · Head-on |
+| Aircraft   | Profile        | Chase                | Third view                      |
+| ---------- | -------------- | -------------------- | ------------------------------- |
+| Il-2       | First light    | Attack run           | Storm front · Head-on           |
+| Stuka      | Frozen Volga   | Bomb release         | Winter dusk · Head-on           |
+| Spitfire   | Dawn patrol    | Cloud tops           | Last light · Underside          |
+| Phantom II | River crossing | Into the valley      | Monsoon break · Head-on         |
+| MiG-21PF   | Red River      | Through the overcast | Turning in · Underside          |
+| Bf 109 F-2 | Over the Dvina | Afternoon sweep      | Breaking away · Underside       |
+| Fw 190 A-1 | Channel patrol | Morning scramble     | Bouncing the Circus · Underside |
 
-Use the gold shuffle button or choose **Random scene** from the menu to generate a new shot of the current aircraft. Each shuffle varies the camera direction, light, weather, visibility, bank and camera settings. The Phantom, Stuka and Il-2 also vary their dive angle. The film style, photo crop, grid and output size stay as you set them.
+Use the gold shuffle button or choose **Random scene** from the menu to generate a new shot of the current aircraft. Each shuffle varies the camera direction, light, weather, visibility, bank and camera settings. All aircraft except the Spitfire also vary their dive angle. The film style, photo crop, grid and output size stay as you set them.
 
 Orbit or adjust the shot to turn it into a **Custom scene**. Hover over the layers icon to see the current scene. Choose **Original scene** to restore the aircraft’s starting composition and conditions. Scene choices leave the saved project defaults untouched.
 
@@ -56,9 +62,9 @@ Press **?** or click the **?** button beside Reset view for the keyboard and mou
 
 Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
 
-All four dioramas open in late afternoon. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
+Most dioramas open in the afternoon. The Bf 109 starts in mid-morning. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
-**Propeller blur** starts on for the three WW2 aircraft. The Phantom hides propeller and shutter controls. The shutter selector changes the arc of the three Il-2 or Stuka blades or the four yellow-tipped Spitfire blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
+**Propeller blur** starts on for the five WW2 aircraft. The Phantom and MiG-21 hide propeller and shutter controls. The shutter selector changes the arc of the three Il-2, Stuka, Bf 109 or Fw 190 blades or the four yellow-tipped Spitfire blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
 
 ## Take a photograph
 
@@ -100,7 +106,7 @@ Only locked values carry over into a fresh session or a production build. Review
 Press **D** and expand **Weathering**. Each slider runs from 0% to 200%. At 100% the aircraft keeps its original finish. **Overall strength** multiplies the effects below. Set it to zero to see clean paint with the camouflage, insignia, fasteners and panel lines intact. Your individual settings stay in place.
 
 - **Exhaust soot** adjusts carbon and ash from the engine, including the streaks that reach the wing roots on the Stuka and Il-2 and the heat shields behind the Phantom’s twin nozzles.
-- **Gun residue** adjusts the smudges on and behind gun openings and fairings. The F-4C carries no gun pod and omits this control.
+- **Gun residue** adjusts the smudges on and behind gun openings and fairings. The F-4C carries no gun pod and the MiG-21PF has no cannon, so both omit this control.
 - **Paint wear** controls chipped edges, scratches and patches of oxidised paint.
 - **Walkway wear** adjusts scuffs and dust where the crew steps onto the wing.
 - **Oil & grime** controls streaks around access panels, outlets and wheel wells.
@@ -129,11 +135,11 @@ npm run dev
 
 - `npm run build` type-checks the code and bundles the viewer into one HTML file.
 - `npm run clouds` regenerates the seamless 128³ density texture in `assets/billows.bin` from four scales of cellular noise.
-- `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb), [the Spitfire](models/Spitfire-Mk-IX.glb) and [the Phantom II](models/F-4C-Phantom-II.glb). Rebuild one with `npm run model -- <id>` using `il2`, `stuka`, `spitfire` or `f4`. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
+- `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb), [the Spitfire](models/Spitfire-Mk-IX.glb), [the Phantom II](models/F-4C-Phantom-II.glb), [the MiG-21PF](models/MiG-21PF-Fishbed-D.glb), [the Bf 109 F-2](models/Bf-109-F-2.glb) and [the Fw 190 A-1](models/Fw-190-A-1.glb). Rebuild one with `npm run model -- <id>` using `il2`, `stuka`, `spitfire`, `f4`, `mig21`, `bf109` or `fw190`. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
 - `npm test` checks the cockpit fittings, instrument maps, pilot poses and materials, scene variations, preset validation, the local project writer and the contents of the production build.
 - `npm run check` runs the tests and model generator, then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included. `npm run preview` serves the production build.
 
-The browser and exporter share the same TypeScript geometry and procedural paint generators. Each GLB is in metres with Y up, the nose along negative X and the port wing along positive Z. Each contains the unbanked aircraft and crew. The WW2 models include solid propellers. In a model editor you can hide the Stuka’s `Released bomb` group or any of the Phantom’s four `M117 · released` groups. Embedded colour, metalness, roughness and normal maps describe the paint, fasteners, wear and exposed metal. The viewer derives bump shading from the original height channel and adds environment lighting, canopy reflections, cast shadows and the shutter effect. Use the HTML viewer for weather, atmosphere, camera optics and photo exports.
+The browser and exporter share the same TypeScript geometry and procedural paint generators. Each GLB is in metres with Y up, the nose along negative X and the port wing along positive Z. Each contains the unbanked aircraft and crew. The WW2 models include solid propellers. In a model editor you can hide the Stuka’s `Released bomb` group, any of the Phantom’s four `M117 · released` groups or the MiG-21’s centreline `PTB-490` tank. Embedded colour, metalness, roughness and normal maps describe the paint, fasteners, wear and exposed metal. The viewer derives bump shading from the original height channel and adds environment lighting, canopy reflections, cast shadows and the shutter effect. Use the HTML viewer for weather, atmosphere, camera optics and photo exports.
 
 Rendering is on demand. The browser uses fewer pixels and fewer cloud samples while the camera or controls are moving, then resolves the still at higher quality. PNG captures use a separate quality setting for the cloud pass. A hardware-accelerated browser gives the smoothest controls. A 4K print can take tens of seconds on software WebGL. Use HD on memory-limited devices.
 
@@ -161,9 +167,9 @@ The [instrument builder](src/dashboard.ts) uses one layout for the engraved mark
 
 Examples from Photo mode include the [Spitfire panel](photos/Spitfire-Mk-IX-Instruments.png) and the [Phantom rear radar station](photos/F-4C-Rear-Instruments.png).
 
-The layouts interpret the [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), [Ju 87 D blind-flying panel](https://www.deutscheluftwaffe.de/originale-blindflugtafel-junkers-ju-87-d), [Smithsonian Il-2 cockpit photograph](https://airandspace.si.edu/multimedia-gallery/image/ilyushin-il-2-shturmovik-cockpit) and [USAF museum F-4C cockpit](https://www.nationalmuseum.af.mil/Upcoming/Photos/igphoto/2002935912/). [Martin-Baker’s Mk5](https://martin-baker.com/ejection-seats/mk5/) provided a reference for the Phantom seat hardware.
+The layouts interpret the [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), [Ju 87 D blind-flying panel](https://www.deutscheluftwaffe.de/originale-blindflugtafel-junkers-ju-87-d), [Smithsonian Il-2 cockpit photograph](https://airandspace.si.edu/multimedia-gallery/image/ilyushin-il-2-shturmovik-cockpit), [USAF museum F-4C cockpit](https://www.nationalmuseum.af.mil/Upcoming/Photos/igphoto/2002935912/) and a [MiG-21PFM cockpit photograph](https://commons.wikimedia.org/wiki/File:Cockpit_MiG-21PFM_02.jpg) by Ad Meskens. [Martin-Baker’s Mk5](https://martin-baker.com/ejection-seats/mk5/) provided a reference for the Phantom seat hardware.
 
-The seven seated aircrew share a [flight suit builder](src/flightSuit.ts) with separate poses for the controls and rear positions. [Flying helmets](src/flyingHelmet.ts) and [jet helmets](src/jetHelmet.ts) use different geometry for the shells, receivers, lenses and mask fittings. [Flight gear materials](src/flightKit.ts) generate colour, relief and roughness from seeded grain, fabric weave and wear. Tandem crews share one set of maps per aircraft. The GLBs carry the same detail with the height maps converted to tangent-space normals.
+The ten seated aircrew share a [flight suit builder](src/flightSuit.ts) with separate poses for the controls and rear positions. [Flying helmets](src/flyingHelmet.ts) and [jet helmets](src/jetHelmet.ts) use different geometry for the shells, receivers, lenses and mask fittings. [Flight gear materials](src/flightKit.ts) generate colour, relief and roughness from seeded grain, fabric weave and wear. Tandem crews share one set of maps per aircraft. The GLBs carry the same detail with the height maps converted to tangent-space normals.
 
 The **Pilot** view produced these 2560 px portraits of the [Spitfire](photos/Cockpit.png), [Stuka](photos/Ju-87-Cockpit.png), [Il-2](photos/Il-2-Cockpit.png) and [Phantom](photos/F-4C-Cockpit.png) crews.
 
@@ -185,16 +191,22 @@ The historical B&W filter converts the light to monochrome before tone mapping, 
 
 ## Reference photographs
 
-The offline viewer includes eight photographs from Wikimedia Commons. Each photo retains its own licence. The links below open the source records. The two Il-2 photographs provide historical context. The [white-arrow photographs](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem) that guided the markings are linked separately in the gallery.
+The offline viewer includes fourteen photographs from Wikimedia Commons. Each photo retains its own licence. The links below open the source records. The two Il-2 photographs provide historical context. The [white-arrow photographs](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem) that guided the markings are linked separately in the gallery.
 
 - [F-4Cs releasing bombs in August 1966](https://commons.wikimedia.org/wiki/File:F-4Cs_RB-66C_bombing_Vietnam_1966.jpeg) · U.S. Air Force, 020903-O-9999R-007, public domain.
 - [F-4Cs over Southeast Asia in 1966](https://commons.wikimedia.org/wiki/File:F-4Cs_over_Southeast_Asia_1966.jpg) · U.S. Air Force, 110330-F-DW547-004, public domain.
+- [MiG-21PF 4228 landing](https://commons.wikimedia.org/wiki/File:VPAF_MiG-21_landing_with_chute.jpg) · U.S. Air Force, 110330-F-DW547-008, public domain.
+- [MiG-21 4324 in Hanoi](https://commons.wikimedia.org/wiki/File:4324_MiG21_with_15_kill_stars.jpg) · kitmasterbloke / [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
 - [Il-2s at Kursk](https://commons.wikimedia.org/wiki/File:RIAN_archive_225_IL-2_attacking.jpg) · RIA Novosti archive, image #225 / Fyodor Levshin / [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 - [Il-2 in flight](https://commons.wikimedia.org/wiki/File:Il2_sturmovik.jpg) · Photographer unknown, public domain.
 - [Winter camouflage](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-393-1402-06A,_Russland,_Junkers_Ju_87.jpg) · Bundesarchiv, Bild 101I-393-1402-06A / Schalber / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
 - [Ju 87 on skis](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-392-1334-04,_Russland,_Junkers_Ju_87,_Wartung.jpg) · Bundesarchiv, Bild 101I-392-1334-04 / Wanderer, W. / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
 - [Spitfire IXc MH434 at Duxford](https://commons.wikimedia.org/wiki/File%3ASupermarine_Spitfire_IXc_%E2%80%98MH434_-_ZD-B%E2%80%99_%28G-ASJV%29_%2836224463622%29.jpg) · Alan Wilson / [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
 - [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File:Spitifire_controls.jpg) · Rottweiler, public domain.
+- [JG 54 Bf 109 F maintenance, August 1941](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-390-1220-19,_Russland,_Flugzeug_Me_109_des_JG_54,_Wartung.jpg) · Bundesarchiv, Bild 101I-390-1220-19 / Reiners / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
+- [Bf 109 F-4 in Ottawa](https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109F-4_02.JPG) · Ahunt, public domain.
+- [Fw 190s on an airfield in France, 1942](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-619-2664-07,_Focke-Wulf_Fw_190.jpg) · Bundesarchiv, Bild 101I-619-2664-07 / Kestner / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
+- [Captured Fw 190 A-3 at Farnborough](https://commons.wikimedia.org/wiki/File:A_captured_Focke_Wulf_Fw_190A-3_at_the_Royal_Aircraft_Establishment,_Farnborough,_with_the_RAE%27s_chief_test_pilot,_Wing_Commander_H_J_%22Willie%22_Wilson_at_the_controls,_August_1942._CH6411.jpg) · Royal Air Force official photographer / Imperial War Museums, CH 6411, public domain.
 
 The Kursk and Spitfire images use Wikimedia’s 960-pixel previews. The gallery preserves the full frame of each image. Only the small navigation thumbnails crop to fit.
 
@@ -207,6 +219,22 @@ The [National Museum of the U.S. Air Force](https://www.nationalmuseum.af.mil/Vi
 The crew’s gear draws on the Smithsonian’s [HGU-2A/P helmet](https://airandspace.si.edu/collection-objects/helmet-flying-protective-type-hgu-2ap-united-states-air-force/nasm_A19790544000) and [K-2B flying suit](https://airandspace.si.edu/collection-objects/suit-flying-type-k-2b-united-states-air-force/nasm_A19790546000). The helmet stripes and sleeve patch are original designs.
 
 The two 1966 photographs above informed the camouflage layout, wing tanks and spacing of the falling bombs. The tail number draws on aircraft 63-7544 in the release photograph. The valley, smoke and explosions are generated scenery. The aircraft, both crew members and four released bombs are 3D geometry.
+
+### Mikoyan-Gurevich MiG-21PF Fishbed-D
+
+This is an unpainted MiG-21PF of the Vietnam People’s Air Force’s 921st Fighter Regiment, carrying two R-3S missiles on APU-13 rails and a PTB-490 tank on the centreline pylon. The [National Museum of the U.S. Air Force](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/195970/mikoyan-gurevich-mig-21pf-fishbed-d/) describes the variant and its Vietnam service. The [MiG-21PF three-view drawing](https://commons.wikimedia.org/wiki/File:Mikoyan-Gurevich_MiG-21PF_3-view.svg) by Kaboldy guided the fuselage sections, intake cone, canopy and spine, delta wing, tail surfaces and ventral fin. The model spans 7.18 m over the wingtip lights and measures 14.93 m from the pitot tip to the fin fairing.
+
+The tactical number 4228 and the nose placement follow the wartime landing photograph above. The museum aircraft 4324 informed the bare-metal finish, missile stations and the insignia on the rear fuselage. The pitot position, pylon spacing, tank dimensions, sight, cockpit layout and Russian stencils are interpretive. The pilot’s helmet and suit are generic. No particular sortie or pilot is identified. The Red River delta, Tam Đảo hills and paddy fields are generated scenery.
+
+### Messerschmitt Bf 109 F-2
+
+White 10 is a Bf 109 F-2 of 7./JG 54 in the first weeks of Operation Barbarossa, in RLM 71 and 02 over 65 with soft mottle on the fuselage sides. The [Bf 109 F-2 three-view drawing](https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_F-2_3-seiten.jpg) guided the fuselage sections, canopy, rounded wingtips, chin oil cooler and unbraced tailplane. The model spans 9.92 m and measures 8.9 m. The [JG 54 maintenance photograph](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-390-1220-19,_Russland,_Flugzeug_Me_109_des_JG_54,_Wartung.jpg) informed the mottle, cross and fin swastika. The yellow fuselage band, lower cowling and wingtips follow Eastern Front practice in summer 1941 and are assumed for this aircraft. The pilot and Werknummer are unknown. The Berezina plain and fields are generated scenery.
+
+### Focke-Wulf Fw 190 A-1
+
+This is the Fw 190 A-1 of Hauptmann Walter Adolph, Kommandeur of II./JG 26 at Moorsele in August 1941, in RLM 74 and 75 over 76 with a black, white-edged double chevron ahead of the cross and the II. Gruppe bar behind it. The [Fw 190 A three-view drawing](https://commons.wikimedia.org/wiki/File:FW190_A3_3Seiten.jpg) guided the BMW 801 cowling, fuselage sections, hood, wing and tail; Björn Huber’s [A-1 and A-2/A-3 comparison](https://commons.wikimedia.org/wiki/File:Focke-Wulf_Fw_190_A-1_and_A-2-A-3_comparison_profile_line_drawing.jpg) confirms that the A-1 lacks the cooling slots behind the cowl. The model spans 10.51 m and measures 8.8 m. Adolph flew W.Nr. 0110 028 when he was lost on 18 September 1941. The individual details of his aircraft in August, the exact greys and the fuel triangle position are interpretive. The two wing-root MG 17s are shown without the optional outer MG FF. The Pas-de-Calais farmland and Channel coast are generated scenery.
+
+Both German fighters carry the national markings of 1941, including the swastika on the fin, as a historical depiction.
 
 ### Ilyushin Il-2 Sturmovik
 
@@ -238,4 +266,4 @@ The cockpit and flying gear draw on the [Mk IX cockpit at Prague Kbely](https://
 
 The closest clouds in Fair, Overcast and Storm have volume. A shader samples a 3D density field along each viewing ray and toward the sun. Cloud level raises the layer relative to the aircraft. Clear skips this pass. The open sky combines computed light and high cirrus with generated panoramas for the distant cloud banks, weather and English Channel landscape. They can repeat on a full orbit. Lighting, visibility, time of day and the scale of the clouds are artistic approximations.
 
-The built-in image generator produced [channel.png](assets/channel.png), [weather.png](assets/weather.png), [nadir.png](assets/nadir.png), the [Vietnam valley](assets/vietnam.webp), its [overhead view](assets/jungle.webp), both winter backgrounds and the three Kursk views ([wide](assets/salient.png), [close](assets/kursk.png) and [overhead](assets/steppe.png)). See [the art direction and prompts](assets/art-direction.md). Library, icon and font notices are included in the standalone HTML.
+The built-in image generator produced [channel.png](assets/channel.png), [weather.png](assets/weather.png), [nadir.png](assets/nadir.png), the [Vietnam valley](assets/vietnam.webp), its [overhead view](assets/jungle.webp), the MiG-21’s [Red River delta](assets/delta.webp) and [paddy fields](assets/paddies.webp), the Bf 109’s [Berezina plain](assets/barbarossa.webp) and [fields](assets/fields.webp), the Fw 190’s [Channel coast](assets/kanal.webp) and [Boulonnais farmland](assets/boulonnais.webp), both winter backgrounds and the three Kursk views ([wide](assets/salient.png), [close](assets/kursk.png) and [overhead](assets/steppe.png)). See [the art direction and prompts](assets/art-direction.md). Library, icon and font notices are included in the standalone HTML.

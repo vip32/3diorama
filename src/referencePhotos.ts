@@ -7,8 +7,15 @@ import mh434 from '../assets/references/spitfire-mh434.jpg'
 import cockpit from '../assets/references/spitfire-cockpit.jpg'
 import release from '../assets/references/f4-release.jpg'
 import formation from '../assets/references/f4-formation.jpg'
+import landing from '../assets/references/mig21-landing.jpg'
+import museum4324 from '../assets/references/mig21-4324.jpg'
+import jg54 from '../assets/references/bf109-jg54.jpg'
+import ottawa from '../assets/references/bf109-ottawa.jpg'
+import farnborough from '../assets/references/fw190-farnborough.jpg'
+import airfield from '../assets/references/fw190-airfield.jpg'
 
 export const licenses = {
+  'CC BY 2.0': 'https://creativecommons.org/licenses/by/2.0/',
   'CC BY-SA 2.0': 'https://creativecommons.org/licenses/by-sa/2.0/',
   'CC BY-SA 3.0': 'https://creativecommons.org/licenses/by-sa/3.0/',
   'CC BY-SA 3.0 DE': 'https://creativecommons.org/licenses/by-sa/3.0/de/deed.en',
@@ -48,6 +55,28 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       source: 'https://commons.wikimedia.org/wiki/File:F-4Cs_over_Southeast_Asia_1966.jpg',
     },
   ],
+  mig21: [
+    {
+      src: landing,
+      alt: 'A MiG-21 numbered 4228 rolls along a runway with its braking parachute open behind it.',
+      title: 'Landing · North Vietnam',
+      caption:
+        'Missile rails sit under the wing of this unpainted MiG-21PF of the Vietnam People’s Air Force. The red number 4228 is painted on the nose ahead of the canopy.',
+      credit: 'U.S. Air Force, 110330-F-DW547-008',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:VPAF_MiG-21_landing_with_chute.jpg',
+    },
+    {
+      src: museum4324,
+      alt: 'A bare-metal MiG-21 hangs in a museum hall with a red number 4324 and red stars on the nose.',
+      title: 'Hanoi · 2025',
+      caption:
+        'MiG-21 4324 hangs in the Vietnam Military History Museum. It carries R-3S missiles, a centreline tank, a red number on the nose and the national insignia on the rear fuselage.',
+      credit: 'kitmasterbloke',
+      license: 'CC BY 2.0',
+      source: 'https://commons.wikimedia.org/wiki/File:4324_MiG21_with_15_kill_stars.jpg',
+    },
+  ],
   il2: [
     {
       src: kursk,
@@ -66,6 +95,53 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       credit: 'Photographer unknown / Wikimedia Commons',
       license: 'Public domain',
       source: 'https://commons.wikimedia.org/wiki/File:Il2_sturmovik.jpg',
+    },
+  ],
+  bf109: [
+    {
+      src: jg54,
+      alt: 'Mechanics stand on the wing of a mottled Bf 109 with its engine cowling removed on a grass airfield.',
+      title: 'Field maintenance · August 1941',
+      caption:
+        'A Bf 109 F of Jagdgeschwader 54 is serviced in the open in northern Russia. The mottle on the fuselage side, the cross and the fin swastika show how the markings sat on the F series.',
+      credit: 'Bundesarchiv, Bild 101I-390-1220-19 / Reiners',
+      license: 'CC BY-SA 3.0 DE',
+      source:
+        'https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-390-1220-19,_Russland,_Flugzeug_Me_109_des_JG_54,_Wartung.jpg',
+    },
+    {
+      src: ottawa,
+      alt: 'A Bf 109 F in tan and green desert camouflage with a yellow nose and wingtips in a museum hall.',
+      title: 'Ottawa · 2009',
+      caption:
+        'This Bf 109 F-4 at the Canada Aviation and Space Museum wears North African colours. It shows the F series canopy, chin oil cooler, rounded wingtips and unbraced tailplane.',
+      credit: 'Ahunt',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109F-4_02.JPG',
+    },
+  ],
+  fw190: [
+    {
+      src: airfield,
+      alt: 'Fw 190s on an airfield in France, seen from behind with crosses on the upper wings and swastikas on the fins.',
+      title: 'Airfield in France · 1942',
+      caption:
+        'Early Fw 190 As stand ready on a French airfield. The grey splinter on the upper wings, the crosses well outboard and the fin swastika match the scheme worn on the Channel coast from 1941.',
+      credit: 'Bundesarchiv, Bild 101I-619-2664-07 / Kestner',
+      license: 'CC BY-SA 3.0 DE',
+      source:
+        'https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-619-2664-07,_Focke-Wulf_Fw_190.jpg',
+    },
+    {
+      src: farnborough,
+      alt: 'A captured Fw 190 in RAF roundels taxis on a grass airfield with its canopy open.',
+      title: 'Farnborough · August 1942',
+      caption:
+        'This Fw 190 A-3 landed in Wales by mistake and was tested by the Royal Aircraft Establishment. It kept its grey camouflage under the RAF markings and shows the slim hood, cowling and wide-track undercarriage of the early A series.',
+      credit: 'Royal Air Force official photographer / Imperial War Museums, CH 6411',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:A_captured_Focke_Wulf_Fw_190A-3_at_the_Royal_Aircraft_Establishment,_Farnborough,_with_the_RAE%27s_chief_test_pilot,_Wing_Commander_H_J_%22Willie%22_Wilson_at_the_controls,_August_1942._CH6411.jpg',
     },
   ],
   stuka: [

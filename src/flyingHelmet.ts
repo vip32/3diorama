@@ -11,11 +11,13 @@ const curve = (points: P[]) => new T.CatmullRomCurve3(points.map((p) => new T.Ve
 export function flyingHelmet(
   head: T.Group,
   k: FlightKit,
-  service: 'raf' | 'luftwaffe' | 'vvs',
+  service: 'raf' | 'luftwaffe' | 'jagd' | 'vvs',
   rear: boolean,
 ): P {
+  // German goggles, straps and fittings, with a fleece hem only in winter.
   const raf = service === 'raf',
-    winter = service === 'luftwaffe'
+    winter = service === 'luftwaffe',
+    german = winter || service === 'jagd'
   const parts = new T.Group()
   const { mesh, rod } = workshop(parts)
   const hardware = raf ? k.brass : k.steel
@@ -86,7 +88,7 @@ export function flyingHelmet(
     k.leather,
   )
   // Leather brow reinforcement follows the binding, wider on the VVS cap.
-  const padWidth = raf ? 9 : winter ? 14 : 22
+  const padWidth = raf ? 9 : german ? 14 : 22
   mesh(
     grid(52, 8, (u, v) => {
       const a = 1.02 * (2 * u - 1),
@@ -125,7 +127,7 @@ export function flyingHelmet(
   }
   for (const s of [-1, 1]) {
     // Follow two longitudinal cap panels from the brow to the neck.
-    const z0 = raf ? 0.33 : winter ? 0.4 : 0.29
+    const z0 = raf ? 0.33 : german ? 0.4 : 0.29
     seam(
       (t, offset) => {
         const h = T.MathUtils.lerp(-1.04, 2.38, t)
@@ -239,7 +241,7 @@ export function flyingHelmet(
       )
       snap([6, -27, s * 125], [0, 0, s], 5)
     } else {
-      const dip = winter ? 11 : 0
+      const dip = german ? 11 : 0
       cord(
         [
           [-35, -21 + dip, 114 * s],
@@ -271,7 +273,7 @@ export function flyingHelmet(
     // Mk VIII's two-plane glazing meets at a vertical facet. The other
     // frames are more oval with continuously curved glass.
     const lens = (a: number, r: number, depth: number): P => {
-      const w = signed(cos(a), raf ? 0.71 : winter ? 0.85 : 0.95) * r
+      const w = signed(cos(a), raf ? 0.71 : german ? 0.85 : 0.95) * r
       const h = signed(sin(a), raf ? 0.74 : 0.88) * r
       const sweep = raf ? Math.max(0, w - 0.12) * 33 : 16 * w + 12 * w * w
       return [
@@ -383,20 +385,20 @@ export function flyingHelmet(
     }
     mesh(
       grid(48, 4, (u, v) => [...along(u, 21 * (v - 0.5), 1.3 * sin(PI * v)), u, v], s < 0),
-      winter ? k.rubber : k.web,
+      german ? k.rubber : k.web,
     )
     for (const side of [-1, 1]) {
       cord(
         Array.from({ length: 33 }, (_, i) => along(i / 32, side * 10, 0)),
         1.05,
-        winter ? k.edge : k.stitch,
+        german ? k.edge : k.stitch,
         38,
       )
       rod([-82, 25 + side * 12, s * 106], [-63, 26 + side * 12, s * 107], 1.6, hardware, 1.6, 8)
     }
     for (const x of [-82, -72, -63]) rod([x, 13, s * 106], [x, 38, s * 107], 1.7, hardware, 1.7, 8)
     for (const t of raf ? [0.31, 0.69] : [0.67]) {
-      const length = raf ? 42 : winter ? 46 : 63
+      const length = raf ? 42 : german ? 46 : 63
       mesh(
         grid(
           5,
@@ -531,7 +533,7 @@ export function flyingHelmet(
     0.78,
   )
   // Microphone housing and recessed grille.
-  const mic = raf ? 32 : winter ? 27 : 23
+  const mic = raf ? 32 : german ? 27 : 23
   const disc = (a: number, b: number, r: number, m: T.Material, r2 = r) =>
     rod([-a, -60, 0], [-b, -60, 0], r, m, r2, 32)
   disc(151, 177, mic + 6, k.rubber, mic + 3)

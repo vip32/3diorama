@@ -7,6 +7,7 @@ const line = (n: number, fn: (u: number) => P) => Array.from({ length: n + 1 }, 
 const mix = T.MathUtils.lerp
 
 // HGU-2A/P with the single sliding sunshield and an MBU-5/P style mask.
+// The plain ZSh-3 shell and KM-32 mask share the same basic layout.
 // Dimensions here are in mm. The occupant looks along -X.
 export function jetHelmet(head: T.Group, k: FlightKit, rear: boolean): P {
   const gear = new T.Group()
@@ -101,12 +102,15 @@ export function jetHelmet(head: T.Group, k: FlightKit, rear: boolean): P {
 
   // Swept paint around the nape, wrapping up the side panels.
   // Leave a thin ivory pinline between the bands on the rear crew's shell.
-  for (const [a, b] of rear
-    ? [
-        [-12, -6],
-        [-2, 11],
-      ]
-    : [[-9, 9]]) {
+  const flashes = k.service === 'usaf'
+  for (const [a, b] of !flashes
+    ? []
+    : rear
+      ? [
+          [-12, -6],
+          [-2, 11],
+        ]
+      : [[-9, 9]]) {
     patch(k.stripe, 64, 5, (u, v) => {
       const t = mix(1.34, 2 * PI - 1.34, u)
       const y = 29 + 38 * cos(t) + mix(a, b, v)
@@ -142,7 +146,7 @@ export function jetHelmet(head: T.Group, k: FlightKit, rear: boolean): P {
   }
   patch(k.helmet, 58, 18, shield)
   // Short flashes on the visor cover continue the flight colours forward.
-  for (const s of [-1, 1]) {
+  for (const s of flashes ? [-1, 1] : []) {
     patch(
       k.stripe,
       28,
@@ -181,7 +185,7 @@ export function jetHelmet(head: T.Group, k: FlightKit, rear: boolean): P {
   }
   const [bx, by] = housing(0, 53)
   rod([bx + 1, by, 0], [bx - 6, by + 2, 0], 11, k.dark)
-  rod([bx - 5, by + 1.6, 0], [bx - 12, by + 4, 0], 9, k.stripe, 8)
+  rod([bx - 5, by + 1.6, 0], [bx - 12, by + 4, 0], 9, flashes ? k.stripe : k.dark, 8)
   rod([bx - 12, by + 4, 0], [bx - 13, by + 4.3, 0], 4, k.steel)
 
   loft(

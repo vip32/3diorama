@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { assemble, type FlightKit } from './flightKit'
+import { assemble, isJet, type FlightKit } from './flightKit'
 import { grid, workshop, type P } from './geometry'
 
 // Seat-local millimetres. The Spitfire has a high door ledge, while
@@ -19,6 +19,9 @@ const stations = {
     [-347, 166, 45, 154, 288, 373],
     [-347, 166, 106, 201, 288, 373],
   ],
+  vpaf: [[-338, 158, 52, 150, 286, 352]],
+  bf109: [[-292, 188, 112, 172, 248, 296]],
+  fw190: [[-306, 204, 86, 160, 256, 332]],
 }
 
 const markings = {
@@ -26,16 +29,30 @@ const markings = {
   luftwaffe: ['LICHT', 'SAUERSTOFF', 'LUFTSCHR.', 'FUNK'],
   vvs: ['СВЕТ', 'СЕТЬ', 'ШАГ', 'РАДИО'],
   usaf: ['LIGHTS', 'OXYGEN', 'IFF', 'DC BUS', 'UHF', 'AUDIO', 'AUX', 'FUEL'],
+  vpaf: ['СВЕТ', 'КИСЛОРОД', 'РАДИО', 'АРК', 'ТОПЛИВО', 'ФОРСАЖ', 'РЛС', 'СРО'],
+  bf109: ['SAUERSTOFF', 'FUNK', 'LUFTSCHR.', 'LICHT'],
+  fw190: ['SELBSTSCH.', 'FUNK', 'GASHEBEL', 'LICHT'],
 }
 
 export function consoleDetails(parent: T.Group, kit: FlightKit, rear = false) {
-  const { service, steel, dark, rubber, brass, stripe } = kit
-  const jet = service === 'usaf'
+  const { steel, dark, rubber, brass, stripe } = kit
+  const service = kit.cockpit
+  const jet = isJet(service)
   const gunner = rear && !jet
   const [front, end, deck, height, inner, outer] = stations[service][rear ? 1 : 0]
   const finish = kit.helmet.clone()
   finish.name = 'Scuffed cockpit enamel'
-  finish.color.set({ raf: '#73856b', luftwaffe: '#525853', vvs: '#768387', usaf: '#626a6b' }[service])
+  finish.color.set(
+    {
+      raf: '#73856b',
+      luftwaffe: '#525853',
+      vvs: '#768387',
+      usaf: '#626a6b',
+      vpaf: '#5d6667',
+      bf109: '#4b504e',
+      fw190: '#4b504e',
+    }[service],
+  )
   finish.roughness = 1
   finish.metalness = 0.28
   const parts = new T.Group()

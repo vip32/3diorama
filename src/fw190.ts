@@ -1,0 +1,319 @@
+import * as T from 'three'
+import { foil } from './bf109'
+import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
+import { exhaustSteel, stackUV } from './paint'
+import { body, cockpit, hull, semispan, skin, wing } from './fw190Details'
+import { fw190Body, fw190Fin, fw190Tail, fw190Wing, spinner70, vdmBlade } from './fw190Paint'
+
+const TAU = Math.PI * 2
+const sides = [1, -1]
+const smooth = T.MathUtils.smoothstep
+
+// Fin and rudder by height above the thrust line. Below the spine only the
+// rudder shows. The dorsal root reaches forward along the spine.
+const fin = [
+  [-0.15, 8.2, 8.26, 0, 0.004],
+  [-0.12, 8.18, 8.44, 0, 0.022],
+  [-0.05, 8.12, 8.6, 0, 0.032],
+  [0.05, 8, 8.7, 0, 0.038],
+  [0.2, 7.75, 8.76, 0, 0.045],
+  [0.35, 7.3, 8.775, 0, 0.055],
+  [0.466, 6.98, 8.775, 0, 0.06],
+  [0.52, 7.16, 8.775, 0, 0.058],
+  [0.667, 7.34, 8.77, 0, 0.054],
+  [0.92, 7.53, 8.74, 0, 0.048],
+  [1.1, 7.66, 8.7, 0, 0.042],
+  [1.25, 7.73, 8.66, 0, 0.036],
+  [1.36, 7.785, 8.59, 0, 0.03],
+  [1.42, 7.82, 8.545, 0, 0.024],
+  [1.456, 7.87, 8.52, 0, 0.018],
+  [1.474, 7.93, 8.33, 0, 0.012],
+  [1.487, 8.03, 8.2, 0, 0.006],
+  [1.49, 8.12, 8.14, 0, 0.002],
+]
+const tail = [
+  [0, 7.2, 8.12, 0.26, 0.045],
+  [0.5, 7.246, 8.119, 0.26, 0.04],
+  [1, 7.286, 8.119, 0.26, 0.034],
+  [1.4, 7.33, 8.1, 0.26, 0.028],
+  [1.6, 7.38, 8.06, 0.26, 0.022],
+  [1.72, 7.45, 7.98, 0.26, 0.016],
+  [1.8, 7.56, 7.86, 0.26, 0.009],
+  [1.84, 7.7, 7.72, 0.26, 0.002],
+]
+
+// The large root fillet climbs the fuselage side behind the cowl and runs
+// down past the flaps, as in the side view.
+function fillet(x: number, z: number) {
+  if (z >= 1.05) return 0
+  return 0.38 * smooth(x, 1.62, 2.18) * (1 - smooth(x, 3.1, 4.1)) * Math.min(1, ((1.05 - z) / 0.43) ** 2)
+}
+export function wingSurface(u: number, z: number, face: number) {
+  const [x, y] = foil(u, wing, z, face, 0.18)
+  return [x, face > 0 ? y + fillet(x, z) : y]
+}
+// Dense rows near the root, where the fillet curves fastest.
+const spanAt = (v: number) =>
+  v < 0.3 ? (1.2 * v) / 0.3 : 1.2 + (semispan - 1.2) * Math.sin(((v - 0.3) / 0.7) * (Math.PI / 2))
+
+// Oval fairings on the lower cowl sides, rounded in front and pointed
+// behind, standing about 70 mm proud of the cowl.
+function ear(x: number, y: number) {
+  if (x <= 0.95 || x >= 1.79) return 0
+  const front = x < 1.2 ? Math.sqrt(1 - ((1.2 - x) / 0.25) ** 2) : 1
+  const rear = x > 1.55 ? (1.79 - x) / 0.24 : 1
+  const reach = 0.13 * Math.min(front, rear)
+  const r = Math.abs(y + 0.135) / Math.max(reach, 1e-4)
+  return 0.07 * Math.min(front, Math.sqrt(rear)) * (1 - smooth(r, 0.4, 1))
+}
+
+function surfaces(root: T.Group) {
+  const { mesh, oval, rod } = workshop(root)
+  const stab = [fw190Tail(true), fw190Tail(false)]
+  const rudder = [fw190Fin(1), fw190Fin(-1)]
+  for (const [i, s] of sides.entries()) {
+    mesh(
+      grid(
+        56,
+        64,
+        (u, v) => {
+          const h = -0.15 + 1.64 * (1 - (1 - v) ** 1.6)
+          const [x, z] = foil(u, fin, h, s)
+          return [x, h, z, (x - 6.9) / 2, (1.55 - h) / 1.75]
+        },
+        s < 0,
+      ),
+      rudder[i],
+    ).name = 'Fin and rudder'
+    for (const face of [1, -1]) {
+      mesh(
+        grid(
+          80,
+          90,
+          (u, v) => {
+            const z = spanAt(v)
+            const [x, y] = wingSurface(u, z, face)
+            return [x, y, s * z, (x - 1.55) / 2.8, z / 5.3]
+          },
+          s * face > 0,
+        ),
+        fw190Wing(s, face > 0),
+      ).name = 'Wing'
+      mesh(
+        grid(
+          44,
+          28,
+          (u, v) => {
+            const z = 1.84 * Math.sin((v * Math.PI) / 2)
+            const [x, y] = foil(u, tail, z, face)
+            return [x, y, s * z, (x - 7.15) / 1.05, z / 1.9]
+          },
+          s * face > 0,
+        ),
+        stab[face > 0 ? 0 : 1],
+      ).name = 'Tailplane'
+    }
+    const nav = paint(s > 0 ? '#b02520' : '#178060', 0.18, 0.27)
+    nav.emissive.copy(nav.color).multiplyScalar(0.4)
+    oval([2.3, 0.103, s * 5.19], [0.05, 0.012, 0.014], nav)
+  }
+  // Pitot boom ahead of the starboard leading edge.
+  const steel = paint('#8a8d88', 0.36, 0.74)
+  const z = -2.58,
+    [lead] = section(wing, -z)
+  const [, y] = wingSurface(0.02, -z, 1)
+  rod([lead + 0.08, y - 0.01, z], [lead - 0.05, y - 0.01, z], 0.012, steel, 0.009, 12)
+  rod([lead - 0.05, y - 0.01, z], [0.8, y - 0.01, z], 0.008, steel, 0.008, 10)
+}
+
+// BMW 801 C installation: the cowl lip rolled into the annular intake, the
+// fan behind the spinner and the lower exhaust outlets ahead of the wing
+// root. The A-1 recess behind the cowl has no cooling slots, unlike the A-2.
+function engine(root: T.Group, skins: T.Material[]) {
+  const { mesh, block, oval, rod } = workshop(root)
+  const core = paint('#141615', 0.9, 0.3),
+    dark = paint('#232624', 0.7, 0.4)
+  const fan = paint('#2b2f2d', 0.5, 0.55),
+    black = paint('#101112', 0.85, 0.2)
+  const exhaust = exhaustSteel()
+  for (const [i, s] of sides.entries()) {
+    // Rolled lip, scaled from the cowl section at its front edge.
+    mesh(
+      grid(
+        14,
+        48,
+        (u, v) => {
+          const t = Math.PI * u
+          const k = 1 - (0.09 * (1 - Math.cos(t))) / 2
+          const x = 0.55 - 0.018 * Math.sin(t) + 0.05 * ((1 - Math.cos(t)) / 2) ** 2
+          const [[, y, z], paintY] = hull(0.55, v, s)
+          return [x, y * k, z * k, x / 9, paintY / 2.15]
+        },
+        s < 0,
+      ),
+      skins[i],
+    ).name = 'Cowl lip'
+    // Lower outlets with short stubs under the wing root.
+    const z = s * 0.42
+    oval([1.84, -0.555, z], [0.1, 0.06, 0.055], dark)
+    for (let j = 0; j < 2; j++) {
+      const x = 1.86 + 0.05 * j
+      const pipe = (t: number, a: number, r: number): P => [
+        x + 0.05 * t,
+        -0.575 + 0.016 * r * Math.sin(a),
+        z + s * (0.018 * j - 0.009) + 0.02 * r * Math.cos(a),
+      ]
+      const stack = mesh(
+        grid(6, 20, (t, v) => [...pipe(t, v * TAU, 1 - 0.1 * t), t, v], s < 0),
+        exhaust,
+      )
+      stack.name = 'Exhaust stack'
+      stackUV(stack.geometry, j, s)
+      oval(pipe(1, 0, 0), [0.004, 0.014, 0.018], black)
+    }
+  }
+  // Dark intake lining, the twelve-bladed fan and the engine face.
+  mesh(
+    grid(4, spinnerSides, (u, v) => {
+      const x = 0.585 + 0.18 * u,
+        r = 0.405 + 0.09 * u
+      return [x, r * Math.sin(v * TAU), r * Math.cos(v * TAU), u, v]
+    }),
+    core,
+  )
+  rod([0.762, 0, 0], [0.77, 0, 0], 0.5, core, 0.5, 64)
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * TAU
+    oval([0.758, 0.33 * Math.cos(a), 0.33 * Math.sin(a)], [0.02, 0.07, 0.07], dark)
+  }
+  rod([0.52, 0, 0], [0.6, 0, 0], 0.12, dark, 0.12, 40)
+  rod([0.6, 0, 0], [0.645, 0, 0], 0.13, fan, 0.13, 48)
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * TAU
+    const blade = block([0.622, 0.255 * Math.cos(a), 0.255 * Math.sin(a)], [0.01, 0.25, 0.075], fan, 0.004)
+    blade.rotation.set(a, 0.6, 0, 'XYZ')
+  }
+}
+
+export function buildFw190() {
+  const root = new T.Group()
+  root.name = 'Focke-Wulf Fw 190 A-1 • Hptm. Walter Adolph'
+  root.position.x = -4.4
+  const { mesh, rod, oval, tube, block } = workshop(root)
+  const steel = paint('#8a8d88', 0.36, 0.74),
+    black = paint('#101112', 0.85, 0.2)
+  const rubber = paint('#1a1918', 0.8, 0.04),
+    gun = paint('#1d1f1f', 0.42, 0.7)
+  const skins = sides.map(fw190Body)
+  for (const [i, s] of sides.entries()) {
+    mesh(
+      grid(
+        340,
+        72,
+        (u, v) => {
+          const x = 0.55 + u * (8.3 - 0.55)
+          const [[px, y, z], paintY] = hull(x, v, s)
+          return [px, y, z + s * ear(x, y), x / 9, paintY / 2.15]
+        },
+        s > 0,
+      ),
+      skins[i],
+    ).name = 'Fuselage'
+    // Cowl MG 17 barrels at the rear of their troughs.
+    const crown = (x: number) => section(body, x)[0]
+    rod([1.62, crown(1.62) - 0.018, s * 0.115], [1.8, crown(1.8) - 0.02, s * 0.115], 0.009, gun, 0.011, 10)
+    // Wing-root MG 17 muzzles just ahead of the leading edge.
+    const lead = section(wing, 0.94)[0]
+    const [, y] = foil(0.25, wing, 0.94, 0, 0.18)
+    rod([lead - 0.1, y, s * 0.94], [lead + 0.05, y, s * 0.94], 0.01, gun, 0.012, 10)
+    // Steps and the hand hold on the port side only.
+    if (s > 0) block([4.3, -0.18, skin(4.3, -0.18) + 0.004], [0.12, 0.05, 0.012], black, 0.004)
+  }
+  surfaces(root)
+  engine(root, skins)
+  // Spinner and three broad VDM blades.
+  const nose = [
+    [0, 0.01],
+    [0.04, 0.08],
+    [0.1, 0.14],
+    [0.2, 0.2],
+    [0.3, 0.225],
+    [0.4, 0.235],
+    [0.52, 0.24],
+  ]
+  mesh(
+    grid(64, spinnerSides, (u, v) => {
+      const x = u * 0.52,
+        r = section(nose, x)[0]
+      return [x, r * Math.sin(v * TAU), r * Math.cos(v * TAU), u, v]
+    }),
+    spinner70(0.52),
+  ).name = 'Spinner'
+  rod([0.515, 0, 0], [0.525, 0, 0], 0.238, black, 0.238, 84)
+  const bladeStart = root.children.length
+  const blade = [
+    [0.26, 0.07, 0.05, 0],
+    [0.38, 0.08, 0.048, 0.003],
+    [0.64, 0.13, 0.038, 0.012],
+    [1, 0.15, 0.028, 0.022],
+    [1.32, 0.145, 0.019, 0.016],
+    [1.52, 0.125, 0.013, 0.005],
+    [1.61, 0.09, 0.009, -0.005],
+    [1.65, 0.002, 0.001, -0.01],
+  ]
+  const vdm = vdmBlade()
+  for (let i = 0; i < 3; i++) {
+    const a = TAU * (i / 3 + 0.08),
+      sn = Math.sin(a),
+      cs = Math.cos(a)
+    const pt = (x: number, y: number, z: number): P => [x, y * cs - z * sn, z * cs + y * sn]
+    rod(pt(0.43, 0.19, 0), pt(0.43, 0.28, 0), 0.06, black, 0.058, 32)
+    mesh(
+      grid(
+        34,
+        32,
+        (u, v) => {
+          const r = 0.26 + u * 1.39,
+            [width, h, d] = section(blade, r)
+          const pitch = 0.74 - 0.32 * r,
+            q = width * Math.cos(TAU * v),
+            n = h * Math.sin(TAU * v)
+          return [
+            ...pt(
+              0.43 + q * Math.sin(pitch) + n * Math.cos(pitch),
+              r,
+              d + q * Math.cos(pitch) - n * Math.sin(pitch),
+            ),
+            u,
+            v,
+          ]
+        },
+        true,
+      ),
+      vdm,
+    ).name = 'Propeller blade'
+  }
+  const prop = new T.Group()
+  prop.name = 'Propeller'
+  prop.add(...root.children.slice(bladeStart))
+  root.add(prop)
+  // Antenna wire from the pulley on the hood to the top of the fin.
+  rod([3.96, 0.944, 0], [3.96, 0.968, 0], 0.006, black)
+  oval([3.96, 0.968, 0], [0.012, 0.008, 0.006], black)
+  tube(
+    [
+      [3.96, 0.968, 0],
+      [5.9, 1.21, 0],
+      [7.86, 1.445, 0],
+    ],
+    0.0012,
+    black,
+  )
+  // Semi-retracted tail wheel in its fork.
+  for (const z of [-0.045, 0.045]) rod([7.92, -0.12, z], [8.0, -0.27, z], 0.012, steel)
+  const wheel = rod([8, -0.27, -0.035], [8, -0.27, 0.035], 0.175, rubber, 0.175, 32)
+  wheel.name = 'Tail wheel'
+  rod([8, -0.27, -0.04], [8, -0.27, 0.04], 0.05, steel, 0.05, 20)
+  cockpit(root)
+  return root
+}

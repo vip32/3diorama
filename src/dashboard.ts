@@ -1,13 +1,21 @@
 import * as T from 'three'
-import { assemble, type Service } from './flightKit'
+import { assemble, isJet, type Cockpit } from './flightKit'
 import { grid, paint, workshop, type P } from './geometry'
 
 // Pilot's view, in millimetres from the upper left. One dial drawing
 // drives the printed fascia, the turned bezel and the recessed glass.
 type Kind = 'scale' | 'altimeter' | 'horizon' | 'heading' | 'turn' | 'scope' | 'climb' | 'clock'
 type Dial = [x: number, y: number, radius: number, label: string, value: number, limit: number, kind?: Kind]
-export const dimensions = { raf: [512, 256], luftwaffe: [570, 268], vvs: [607, 295], usaf: [563, 268] }
-const layouts: Record<Service, Dial[]> = {
+export const dimensions = {
+  raf: [512, 256],
+  luftwaffe: [570, 268],
+  vvs: [607, 295],
+  usaf: [563, 268],
+  vpaf: [520, 284],
+  bf109: [540, 262],
+  fw190: [560, 296],
+}
+const layouts: Record<Cockpit, Dial[]> = {
   raf: [
     [167, 64, 39, 'UP', 0.57, 4, 'climb'],
     [256, 64, 40, '', 0, 0, 'horizon'],
@@ -72,6 +80,55 @@ const layouts: Record<Service, Dial[]> = {
     [394, 172, 26, 'FLOW', 0.57, 10],
     [460, 172, 26, 'FLOW', 0.58, 10],
     [524, 174, 22, 'OIL', 0.62, 10],
+  ],
+  // MiG-21PF: KUS-2000, VD-28 and M-2.5 on the left, the RP-21 scope over
+  // the AGD-1 horizon and KSI compass, engine gauges to the right.
+  vpaf: [
+    [58, 54, 36, 'км/ч', 0.47, 2000],
+    [142, 54, 30, 'M', 0.36, 2.5],
+    [58, 138, 36, 'км', 0.38, 30, 'altimeter'],
+    [142, 138, 30, 'м/с', 0.56, 200, 'climb'],
+    [100, 196, 20, 'Поворот', 0.47, 0, 'turn'],
+    [260, 82, 58, '', 0, 0, 'scope'],
+    [218, 180, 34, '', 0.12, 0, 'horizon'],
+    [302, 180, 34, '', 0.71, 0, 'heading'],
+    [376, 52, 30, 'об/мин', 0.84, 110],
+    [462, 52, 30, '°C', 0.66, 900],
+    [376, 132, 30, 'Топливо', 0.62, 2500],
+    [462, 132, 30, 'Давл.', 0.48, 250],
+    [462, 196, 20, 'Время', 0.31, 12, 'clock'],
+  ],
+  // Bf 109 F: VDM pitch clock, flight instruments and boost/rpm on the
+  // left plate, temperatures, pressures, clock and fuel contents on the right.
+  bf109: [
+    [36, 40, 20, '', 0.38, 12, 'clock'],
+    [90, 68, 36, 'km/h', 0.47, 750],
+    [90, 152, 34, 'km', 0.29, 10, 'altimeter'],
+    [172, 60, 28, 'Wende', 0.52, 0, 'turn'],
+    [172, 148, 36, '', 0.62, 0, 'heading'],
+    [240, 60, 22, 'AFN', 0.5, 10],
+    [240, 152, 24, '°C', 0.64, 120],
+    [310, 64, 36, 'ata', 0.58, 2.5],
+    [310, 152, 36, 'U/min', 0.66, 36],
+    [424, 52, 22, '°C', 0.55, 120],
+    [488, 52, 24, 'kg/cm²', 0.45, 10],
+    [424, 120, 22, '', 0.3, 12, 'clock'],
+    [488, 124, 28, 'Liter', 0.71, 400],
+  ],
+  // Fw 190 A-1: ammunition counters above, then speed and height, turn
+  // and AFN 2, repeater compass, boost and rpm, pitch, fuel and engine.
+  fw190: [
+    [78, 112, 36, 'km/h', 0.46, 750],
+    [78, 196, 34, 'km', 0.27, 10, 'altimeter'],
+    [166, 112, 30, 'Wende', 0.5, 0, 'turn'],
+    [166, 196, 28, 'AFN', 0.5, 10],
+    [262, 152, 42, '', 0.58, 0, 'heading'],
+    [358, 112, 34, 'ata', 0.55, 2.5],
+    [358, 196, 34, 'U/min', 0.64, 30],
+    [446, 106, 26, '', 0.35, 12, 'clock'],
+    [446, 188, 28, 'Liter', 0.7, 300],
+    [514, 106, 24, 'kg/cm²', 0.45, 10],
+    [514, 184, 24, '°C', 0.6, 120],
   ],
 }
 const observer: Dial[] = [
@@ -243,12 +300,12 @@ function surface(ctx: Pen, colour = false) {
   return t
 }
 
-export function dashboard(parent: T.Group, service: Service, rear = false): T.Group {
+export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Group {
   const result = new T.Group()
   result.name = rear ? 'Rear instrument panel' : 'Instrument panel'
   parent.add(result)
   const [w, h] = dimensions[service]
-  const jet = service === 'usaf'
+  const jet = isJet(service)
   const dials = rear && jet ? observer : layouts[service]
   const parts = new T.Group()
   const { mesh, rod } = workshop(parts)
@@ -270,7 +327,15 @@ export function dashboard(parent: T.Group, service: Service, rear = false): T.Gr
     finish = layer()
   let seed = 812
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  c.fillStyle = { raf: '#27292a', luftwaffe: '#49504e', vvs: '#555c5b', usaf: '#454b4d' }[service]
+  c.fillStyle = {
+    raf: '#27292a',
+    luftwaffe: '#49504e',
+    vvs: '#555c5b',
+    usaf: '#454b4d',
+    vpaf: '#3f4545',
+    bf109: '#393d3c',
+    fw190: '#393d3c',
+  }[service]
   c.fillRect(0, 0, w, h)
   finish.fillStyle = '#75ad36'
   finish.fillRect(0, 0, w, h)
@@ -319,6 +384,12 @@ export function dashboard(parent: T.Group, service: Service, rear = false): T.Gr
     light(97, 59, green)
     plate(398, 82, 45, 95, '#674f3d')
     for (let i = 0; i < 3; i++) label(c, ['FUEL', 'PUMP', 'OIL'][i], 421, 99 + i * 29, 6)
+  } else if (service === 'vpaf') {
+    plate(14, 9, 172, 210)
+    plate(192, 9, 136, 210)
+    plate(334, 9, 172, 210)
+    label(c, 'Р П - 2 1', 260, 16, 6)
+    for (const [j, material] of [red, amber, green].entries()) light(362 + 30 * j, 198, material)
   } else if (jet) {
     plate(14, 9, rear ? 171 : 184, 190)
     plate(rear ? 186 : 203, 9, rear ? 190 : 149, 193)
@@ -337,6 +408,26 @@ export function dashboard(parent: T.Group, service: Service, rear = false): T.Gr
         label(c, name, x + 18, y, 5)
       }
     } else label(c, 'S C O P E', 272, 20, 6)
+  } else if (service === 'bf109') {
+    plate(14, 8, 356, 190, '#303433')
+    plate(384, 8, w - 396, h - 38)
+    for (const [j, material] of [red, amber, green].entries()) light(410 + 44 * j, h - 46, material)
+  } else if (service === 'fw190') {
+    // Twin SZKK 2 round counters for the fuselage MG 17s sit on the upper panel.
+    plate(14, 8, w - 28, 50, '#2c302f')
+    for (const [j, x] of [196, 328].entries()) {
+      c.fillStyle = '#0c0d0d'
+      c.fillRect(x, 16, 36, 34)
+      for (let k = 0; k < 9; k++) {
+        c.fillStyle = k < 6 ? ivory : '#b9483a'
+        c.fillRect(x + 4, 19 + k * 3.4, k % 3 ? 7 : 12, 0.9)
+      }
+      c.fillStyle = ivory
+      c.fillRect(x + 22, 24 + j * 4, 9, 14)
+      label(c, 'MG 17', x + 18 + (j ? 56 : -56), 33, 7)
+    }
+    plate(14, 64, w - 28, 168, '#303433')
+    for (const [j, material] of [red, amber, green].entries()) light(410 + 48 * j, h - 30, material)
   } else {
     const x = service === 'vvs' ? 408 : 374
     plate(16, 8, x - 37, h - 79, service === 'vvs' ? '#333938' : '#3b3e40')
@@ -351,6 +442,9 @@ export function dashboard(parent: T.Group, service: Service, rear = false): T.Gr
     usaf: rear
       ? ['POWER', 'GAIN', 'RANGE', 'FILTER', 'MODE', 'TEST']
       : ['INST', 'OXY', 'LIGHTS', 'TEST', 'PANEL', 'FUEL'],
+    vpaf: ['ПВД', 'КИСЛ.', 'СВЕТ', 'ФОРСАЖ', 'РЛС', 'ТОПЛ.'],
+    bf109: ['Zündung', 'Licht', 'Funk', 'Pitot', 'Pumpe', 'Netz'],
+    fw190: ['Zündung', 'Funk', 'Licht', 'Pitot', 'Pumpe', 'Netz'],
   }[service]
   const strip = jet ? w - 32 : service === 'raf' ? 308 : 350
   const left = service === 'raf' ? 88 : 16

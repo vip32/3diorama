@@ -16,6 +16,12 @@ test('the offline viewer embeds the collection, photo gallery and opt-in tuning 
   const artwork = [
     'vietnam.webp',
     'jungle.webp',
+    'delta.webp',
+    'paddies.webp',
+    'barbarossa.webp',
+    'fields.webp',
+    'kanal.webp',
+    'boulonnais.webp',
     'collection/valley.webp',
     ...models.map((model) => 'collection/models/' + model.id + '.webp'),
   ]

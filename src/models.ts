@@ -2,6 +2,9 @@ import { buildIl2 } from './ilyushin'
 import { buildStuka } from './stuka'
 import { buildSpitfire } from './spitfire'
 import { buildPhantom } from './phantom'
+import { buildMig21 } from './mig21'
+import { buildBf109 } from './bf109'
+import { buildFw190 } from './fw190'
 import type { Group } from 'three'
 import type { P } from './geometry'
 
@@ -33,7 +36,7 @@ export interface Model {
   build: () => Group
   file: string
   occlusion: string
-  terrain: 'river' | 'channel' | 'steppe' | 'jungle'
+  terrain: 'river' | 'channel' | 'steppe' | 'jungle' | 'delta' | 'barbarossa' | 'kanal'
   defaults: Settings
   adjustableDive: boolean
   views: Record<string, View>
@@ -216,6 +219,142 @@ export const models: Model[] = [
       nose: [-1.46, -0.107, 13.5, 8.31, 57],
       chase: [2.26, 0.786, 16.6, 9.91, 56],
       underside: [-0.615, -0.612, 17.3, 10.02, 49],
+    },
+  },
+  {
+    id: 'mig21',
+    collection: 'vietnam',
+    name: 'MiG-21PF Fishbed-D',
+    maker: 'Mikoyan-Gurevich',
+    service: 'Vietnam People’s Air Force',
+    setting: 'North Vietnam',
+    era: '1966–67',
+    badge: 'vpaf',
+    article:
+      'A MiG-21PF of the 921st Fighter Regiment turns in towards an American strike formation over the Red River delta, its centreline tank still in place. Ground controllers brought the unpainted fighters in fast from behind for a single pass with two R-3S heat-seeking missiles. Each bare alloy panel has its own tone, and heat has darkened the tail around the afterburner.',
+    reference: [
+      'MiG-21PF at the National Museum of the U.S. Air Force',
+      'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/195970/mikoyan-gurevich-mig-21pf-fishbed-d/',
+    ],
+    morePhotos: [
+      'MiG-21PF three-view drawing',
+      'https://commons.wikimedia.org/wiki/File:Mikoyan-Gurevich_MiG-21PF_3-view.svg',
+    ],
+    span: 7.18,
+    length: 14.93,
+    engine: 'Tumansky R-11F2-300',
+    configuration: 'Single seat, delta wing',
+    build: buildMig21,
+    file: 'MiG-21PF-Fishbed-D',
+    occlusion: 'mig21.bin',
+    terrain: 'delta',
+    defaults: factory.mig21,
+    adjustableDive: true,
+    target: [0.1, 0.05, 0],
+    cockpit: [-2.9, 0.86, 0.02],
+    probe: [-2.85, 1.2, 0],
+    wingSurface: 0,
+    views: {
+      formation: [-0.73, 0.235, 13.8, 8, 51],
+      cockpit: [-0.298, 0.19, 4.8, 2.6, 79],
+      instruments: [Math.PI / 2, 0.305, 0.62, 0.38, 28],
+      pilot: [-0.372, 0.09, 0.95, 0.56, 93],
+      profile: [0.043, 0.135, 16.6, 8.1, 62],
+      nose: [-1.46, -0.107, 11.5, 7, 57],
+      chase: [2.26, 0.786, 14.1, 8.4, 56],
+      underside: [-0.615, -0.612, 14.7, 8.5, 49],
+    },
+  },
+  {
+    id: 'bf109',
+    collection: 'ww2',
+    name: 'Bf 109 F-2',
+    maker: 'Messerschmitt',
+    service: 'Luftwaffe',
+    setting: 'Western Soviet Union',
+    era: 'Summer 1941',
+    badge: 'cross',
+    article:
+      'A Bf 109 F-2 of the 7th Staffel of Jagdgeschwader 54 crosses the forests and river meadows of the western Soviet Union in the first summer of Operation Barbarossa. White 10 still wears the 1940 pattern of two greens over pale blue, with a yellow band added behind the cross for the Eastern Front.',
+    note: 'The pilot and Werknummer of White 10 are unknown. The yellow lower cowling and wingtips follow Eastern Front practice in 1941 and are assumed. National markings, including the fin swastika, are shown as they were applied at the time.',
+    reference: [
+      'Bundesarchiv photograph of JG 54 Bf 109s, August 1941',
+      'https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-390-1220-19,_Russland,_Flugzeug_Me_109_des_JG_54,_Wartung.jpg',
+    ],
+    morePhotos: [
+      'Bf 109 F-2 three-view drawing',
+      'https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_F-2_3-seiten.jpg',
+    ],
+    span: 9.92,
+    length: 8.9,
+    engine: 'Daimler-Benz DB 601N',
+    configuration: 'Single seat, unbraced tailplane',
+    build: buildBf109,
+    file: 'Bf-109-F-2',
+    occlusion: 'bf109.bin',
+    terrain: 'barbarossa',
+    defaults: factory.bf109,
+    adjustableDive: true,
+    target: [0.1, -0.3, 0],
+    cockpit: [-0.93, 0.45, 0.085],
+    probe: [-0.83, 0.68, 0],
+    wingSurface: -0.2,
+    prop: { x: 0.36, radius: 1.5, blades: 3, yellowTips: false },
+    views: {
+      formation: [-0.596, 0.115, 9.2, 6.3, 46],
+      cockpit: [-0.278, 0.229, 2.3, 1.3, 92],
+      instruments: [Math.PI / 2, 0.305, 0.6, 0.38, 28],
+      pilot: [-0.125, 0.176, 0.9, 0.54, 88],
+      profile: [-0.196, 0.045, 10.1, 5.6, 52],
+      chase: [1.98, 0.193, 11, 6.8, 62],
+      underside: [-1.024, -0.658, 11, 7.4, 57],
+      nose: [-1.518, 0.045, 12.2, 6.9, 52],
+    },
+  },
+  {
+    id: 'fw190',
+    collection: 'ww2',
+    name: 'Fw 190 A-1',
+    maker: 'Focke-Wulf',
+    service: 'Luftwaffe',
+    setting: 'Western Front / Channel',
+    era: 'August 1941',
+    badge: 'cross',
+    article:
+      'Hauptmann Walter Adolph, commander of II. Gruppe of Jagdgeschwader 26, leads one of the first Fw 190 A-1s along the Channel coast in August 1941. The radial-engined fighter had only just reached the Gruppe at Moorsele in Belgium. It wears the new greys of the Western Front, his double chevron and the Gruppe bar either side of the cross.',
+    note: 'Adolph flew Fw 190 A-1 W.Nr. 0110 028 when he was lost over the Channel on 18 September 1941. Its individual details in August are not recorded, and the greys 74, 75 and 76 and the fuel triangle position follow other early A-1s. The two wing-root MG 17s are shown without the optional outer MG FF cannon. National markings, including the fin swastika, are shown as they were applied at the time.',
+    reference: [
+      'Imperial War Museums photograph CH 6411 of a captured Fw 190 A-3',
+      'https://commons.wikimedia.org/wiki/File:A_captured_Focke_Wulf_Fw_190A-3_at_the_Royal_Aircraft_Establishment,_Farnborough,_with_the_RAE%27s_chief_test_pilot,_Wing_Commander_H_J_%22Willie%22_Wilson_at_the_controls,_August_1942._CH6411.jpg',
+    ],
+    morePhotos: [
+      'Fw 190 A three-view drawing',
+      'https://commons.wikimedia.org/wiki/File:FW190_A3_3Seiten.jpg',
+    ],
+    span: 10.51,
+    length: 8.8,
+    engine: 'BMW 801 C-1',
+    configuration: 'Single seat, air-cooled radial',
+    build: buildFw190,
+    file: 'Fw-190-A-1',
+    occlusion: 'fw190.bin',
+    terrain: 'kanal',
+    defaults: factory.fw190,
+    adjustableDive: true,
+    target: [0.1, -0.25, 0],
+    cockpit: [-0.75, 0.75, 0.085],
+    probe: [-0.7, 0.95, 0],
+    wingSurface: -0.07,
+    prop: { x: 0.43, radius: 1.65, blades: 3, yellowTips: false },
+    views: {
+      formation: [-0.596, 0.115, 9.6, 6.4, 46],
+      cockpit: [-0.278, 0.229, 2.4, 1.35, 92],
+      instruments: [Math.PI / 2, 0.305, 0.6, 0.38, 28],
+      pilot: [-0.125, 0.176, 0.9, 0.54, 88],
+      profile: [-0.196, 0.045, 10.6, 5.8, 52],
+      chase: [1.98, 0.193, 11.4, 7, 62],
+      underside: [-1.024, -0.658, 11.4, 7.6, 57],
+      nose: [-1.518, 0.045, 12.6, 7.1, 52],
     },
   },
 ]

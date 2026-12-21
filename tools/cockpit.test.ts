@@ -5,13 +5,23 @@ import { Box3, Group, Mesh, SRGBColorSpace, Vector3 } from 'three'
 import { models } from '../src/models'
 import { crewStations } from '../src/phantomDetails'
 import { cockpit } from '../src/cockpit'
+import { cockpit as migCockpit } from '../src/mig21Details'
+import { cockpit as bf109Cockpit } from '../src/bf109Details'
+import { cockpit as fw190Cockpit } from '../src/fw190Details'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
 for (const model of models) {
   test(model.id + ' cockpit has textured seats, instruments and canopy fittings', () => {
     // Skip painting the entire airframe where a standalone cockpit builder exists.
-    const build = model.id === 'f4' ? crewStations : model.id === 'spitfire' ? cockpit : undefined
+    const builders: Partial<Record<string, (parent: Group) => void>> = {
+      f4: crewStations,
+      spitfire: cockpit,
+      mig21: migCockpit,
+      bf109: bf109Cockpit,
+      fw190: fw190Cockpit,
+    }
+    const build = builders[model.id]
     const aircraft = build ? new Group() : model.build()
     build?.(aircraft)
     const pilot = aircraft.getObjectByName('Pilot')!
@@ -23,7 +33,7 @@ for (const model of models) {
     assert(seat.x > 0.25 && seat.x < 0.45 && Math.abs(seat.z) < 0.01)
     assert(pilot.getObjectByName('Hands on controls')?.getObjectByName('Gauntlet'))
     const stations = [aircraft.getObjectByName('Pilot station')!]
-    if (model.id !== 'spitfire') stations.push(aircraft.getObjectByName('Rear crew station')!)
+    if (model.id === 'f4' || !build) stations.push(aircraft.getObjectByName('Rear crew station')!)
     for (const station of stations) {
       for (const name of ['Seat frame', 'Headrest hide', 'Engraved switch plates']) {
         const part = station.getObjectByName(name)

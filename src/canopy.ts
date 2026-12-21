@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { assemble, type FlightKit } from './flightKit'
+import { assemble, isJet, type FlightKit } from './flightKit'
 import { grid, workshop, type P } from './geometry'
 import { sheet } from './paint'
 
@@ -63,7 +63,15 @@ export function canopyFrames(parent: T.Group, kit: FlightKit, pane: Pane, layout
   const { mesh } = workshop(parts)
   const colours = new Map<string, T.Material>()
   const screw = fastener()
-  const base = { raf: '#4c5541', luftwaffe: '#444e44', vvs: '#60653f', usaf: '#53583d' }[kit.service]
+  const base = {
+    raf: '#4c5541',
+    luftwaffe: '#444e44',
+    vvs: '#60653f',
+    usaf: '#53583d',
+    vpaf: '#8f938f',
+    bf109: '#3d483b',
+    fw190: '#545c59',
+  }[kit.cockpit]
   const at = (x: number, v: number) => new T.Vector3(...pane(x, T.MathUtils.clamp(v, 0, 1)))
   const tau = Math.PI * 2
   const flatten = (q: number) => Math.sign(q) * Math.abs(q) ** 0.38
@@ -80,7 +88,8 @@ export function canopyFrames(parent: T.Group, kit: FlightKit, pane: Pane, layout
       const dx = at(x + 0.002, t).sub(at(x - 0.002, t))
       const dv = at(x, t + 0.002).sub(at(x, t - 0.002))
       const out = dx.cross(dv)
-      if (kit.service === 'usaf') out.negate()
+      // Jet glazing runs from starboard to port around the hood.
+      if (isJet(kit.cockpit)) out.negate()
       const tangent = points[Math.min(n, i + 1)]
         .clone()
         .sub(points[Math.max(0, i - 1)])

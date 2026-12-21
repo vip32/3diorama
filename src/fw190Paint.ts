@@ -1,0 +1,379 @@
+import { section } from './geometry'
+import { sheet } from './paint'
+import { crownV, keelV, sideV, wing } from './fw190Details'
+import { balkenkreuz, hakenkreuz, luftwaffeFinish, mottle, rlm } from './luftwaffe'
+import { deposit, footTraffic, gunResidue, runback } from './weathering'
+
+export { spinner70, vdmBlade } from './luftwaffe'
+
+type Sheet = ReturnType<typeof sheet>
+const { black, white, grey74, grey75, blue76 } = rlm
+
+// Height above the thrust line of the soft 74/75 demarcation on the sides.
+const demarcation = [
+  [0.5, 0.3],
+  [0.9, 0.36],
+  [1.8, 0.42],
+  [2.5, 0.5],
+  [2.9, 0.55],
+  [3.4, 0.46],
+  [4.4, 0.5],
+  [4.8, 0.55],
+  [5.5, 0.42],
+  [6.5, 0.36],
+  [7.5, 0.32],
+  [8.35, 0.28],
+]
+const edge = (x: number) => sideV(x, section(demarcation, x)[0]) + 0.012 * Math.sin(x * 7.3)
+const sideMottle = ['#77767a3a', '#59625f2c', '#8183733a']
+
+function polygon(p: Sheet, color: string, points: number[][]) {
+  p.c.beginPath()
+  for (const [x, y] of points) p.c.lineTo(x, y)
+  p.c.closePath()
+  p.c.fillStyle = color
+  p.c.fill()
+}
+function polyline(p: Sheet, points: number[][], t?: number) {
+  for (let i = 1; i < points.length; i++)
+    p.joint(...(points[i - 1] as [number, number]), ...(points[i] as [number, number]), t)
+}
+const range = (a: number, b: number, n = 24) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
+
+// Black command and Gruppe symbols with a white border and a fine black
+// edge, stroked so the border follows the arms.
+function emblem(p: Sheet, draw: (c: Sheet['c']) => void, width: number) {
+  const { c } = p
+  c.save()
+  c.lineJoin = 'miter'
+  c.lineCap = 'butt'
+  for (const [color, w] of [
+    [black, width + 0.07],
+    [white, width + 0.056],
+    [black, width],
+  ] as const) {
+    c.beginPath()
+    draw(c)
+    c.strokeStyle = color
+    c.lineWidth = w
+    c.stroke()
+  }
+  c.restore()
+}
+// Gruppenkommandeur's double chevron, pointing forward.
+function doubleChevron(p: Sheet, x: number, y: number, h: number) {
+  const reach = 0.24,
+    arm = 0.1
+  emblem(
+    p,
+    (c) => {
+      for (const dx of [0, 0.2]) {
+        c.moveTo(x + dx + reach, y - h / 2)
+        c.lineTo(x + dx, y)
+        c.lineTo(x + dx + reach, y + h / 2)
+      }
+    },
+    arm,
+  )
+}
+// Horizontal bar of the II. Gruppe, aft of the cross.
+function gruppeBar(p: Sheet, x: number, y: number, length: number) {
+  emblem(
+    p,
+    (c) => {
+      c.moveTo(x, y)
+      c.lineTo(x + length, y)
+    },
+    0.1,
+  )
+}
+
+// 74 splinters over 75 on each upper wing, in wing sheet coordinates (chord
+// aft of station 1.55, span from the centreline), after the 1941 pattern.
+const splinters: Record<number, number[][][]> = {
+  1: [
+    [
+      [-0.1, -0.1],
+      [1.1, -0.1],
+      [2.9, 0.5],
+      [2.9, 1.25],
+      [1.2, 0.85],
+      [-0.1, 1.5],
+    ],
+    [
+      [-0.1, 2.6],
+      [1.05, 2.85],
+      [2.9, 2.05],
+      [2.9, 3.85],
+      [1.35, 3.6],
+      [-0.1, 3.45],
+    ],
+    [
+      [-0.1, 4.45],
+      [1.0, 4.7],
+      [2.9, 4.5],
+      [2.9, 5.4],
+      [-0.1, 5.4],
+    ],
+  ],
+  [-1]: [
+    [
+      [-0.1, 0.5],
+      [0.95, 1.05],
+      [2.9, 1.8],
+      [2.9, -0.1],
+      [2.0, -0.1],
+      [1.0, 0.35],
+      [-0.1, -0.1],
+    ],
+    [
+      [-0.1, 2.05],
+      [1.45, 2.35],
+      [2.9, 2.95],
+      [2.9, 3.6],
+      [1.15, 3.8],
+      [-0.1, 3.05],
+    ],
+    [
+      [-0.1, 4.15],
+      [1.3, 4.4],
+      [2.9, 4.95],
+      [2.9, 5.4],
+      [-0.1, 5.4],
+    ],
+  ],
+}
+
+// X along the airframe, Y the developed girth from above the crown.
+export function fw190Body(s: number) {
+  const p = sheet(9, 2.15, 400, 190 + s)
+  const { c, rect, joint, rivets, panel, text, random, stain } = p
+  rect(blue76, 0, 0, 9, 2.15)
+  // Upper colours confined to the spine, splintered in transverse wedges so
+  // the two sheets meet on the centreline.
+  const xs = range(0.5, 8.4, 160)
+  const spine = new Path2D()
+  for (const x of xs) spine.lineTo(x, crownV(x) - 0.04)
+  for (const x of [...xs].reverse()) spine.lineTo(x, edge(x))
+  spine.closePath()
+  c.fillStyle = grey75
+  c.fill(spine)
+  c.save()
+  c.clip(spine)
+  const cuts = [0.4, 1.15, 2.05, 2.95, 4.7, 5.6, 6.5, 7.45, 8.4]
+  const lean = (i: number) => (i % 2 ? 0.34 : -0.28)
+  for (let i = 0; i < cuts.length - 1; i += 2) {
+    const [a, b] = [cuts[i], cuts[i + 1]]
+    polygon(p, grey74, [
+      [a, crownV(a) - 0.1],
+      [b, crownV(b) - 0.1],
+      [b + lean(i + 1), 1.8],
+      [a + lean(i), 1.8],
+    ])
+  }
+  c.restore()
+  // Softly sprayed edge and the side mottle over 76.
+  for (const x of range(0.55, 8.35, 140))
+    p.layer('base', () => stain(x, edge(x) + 0.01, 0.06, 0.025, '#77767a66'))
+  mottle(
+    p,
+    150,
+    () => {
+      const x = 0.6 + random() * 7.7
+      return [x, edge(x) + 0.03 + random() ** 1.6 * 0.42, 0.09 + 0.09 * random()]
+    },
+    sideMottle,
+  )
+  // Armoured cowl ring, the hinged side panels and the bulged fairings.
+  for (const x of [0.57, 0.9, 1.8]) joint(x, crownV(x), x, keelV(x))
+  polyline(
+    p,
+    range(0.9, 1.8, 12).map((x) => [x, sideV(x, 0.32)]),
+  )
+  polyline(
+    p,
+    range(0.9, 1.8, 12).map((x) => [x, sideV(x, -0.34)]),
+  )
+  for (const x of range(0.62, 0.86, 3)) rivets(x, crownV(x) + 0.05, x, keelV(x) - 0.05, 0.12, 0.006)
+  for (const sign of [1, -1]) {
+    const outline = range(0.96, 1.78, 20).map((x) => {
+      const front = x < 1.2 ? Math.sqrt(Math.max(0, 1 - ((1.2 - x) / 0.25) ** 2)) : 1
+      const rear = x > 1.55 ? (1.79 - x) / 0.24 : 1
+      return [x, sideV(x, -0.135 + sign * 0.125 * Math.min(front, rear))]
+    })
+    polyline(p, outline)
+  }
+  // MG 17 troughs over the cowl and the hinged gun deck cover.
+  const trough = range(0.92, 1.8, 16)
+  polygon(p, '#2b302c', [
+    ...trough.map((x) => [x, crownV(x) + 0.09]),
+    ...[...trough].reverse().map((x) => [x, crownV(x) + 0.135]),
+  ])
+  polyline(
+    p,
+    trough.map((x) => [x, crownV(x) + 0.138]),
+    0.0025,
+  )
+  polyline(
+    p,
+    range(1.8, 2.9, 12).map((x) => [x, sideV(x, 0.45)]),
+  )
+  joint(2.9, sideV(2.9, 0.45), 2.9, crownV(2.9))
+  // Dark recess behind the cowl for the exhaust louvres.
+  const recess = range(1.82, 2.42, 8)
+  polygon(p, '#363a37', [
+    ...recess.map((x) => [x, sideV(x, 0.36)]),
+    ...[...recess].reverse().map((x) => [x, sideV(x, 0)]),
+  ])
+  p.layer('base', () => stain(2.0, sideV(2.0, 0.2), 0.16, 0.14, '#1a1b1a80'))
+  // Fuselage frames, lap joints and the tail joint.
+  for (const x of [4.95, 6.35, 7.25])
+    polyline(p, [
+      [x, crownV(x)],
+      [x, sideV(x, 0.15)],
+      [x, keelV(x)],
+    ])
+  for (const y of [0.15, -0.2])
+    polyline(
+      p,
+      range(4.63, 7.25, 18).map((x) => [x, sideV(x, y)]),
+    )
+  for (const x of [5.3, 5.8, 6.8]) rivets(x, crownV(x) + 0.04, x, keelV(x) - 0.04, 0.05, 0.003)
+  if (s > 0) {
+    // Radio hatch, hand hold and the fuel filler with its C3 triangle.
+    const top = sideV(4.95, 0.08)
+    panel(4.95, top, 0.45, sideV(4.95, -0.3) - top, 0.03)
+    const fx = 4.1,
+      fy = sideV(fx, 0.22)
+    p.disk('#303431', fx, fy, 0.035)
+    p.disk('#606660', fx, fy, 0.026)
+    p.path(rlm.yellow, `M${fx - 0.06} ${fy + 0.055} h.12 l-.06 .1Z`)
+    text('C3', fx, fy + 0.1, 0.03, black)
+  }
+  // Markings: the Kommandeur's double chevron, the cross and the bar of
+  // the II. Gruppe, reading the same way on both sides.
+  const yc = sideV(5.75, 0.12)
+  doubleChevron(p, 4.78, yc, 0.56)
+  balkenkreuz(p, 5.75, yc, 0.8)
+  gruppeBar(p, 6.27, yc, 0.56)
+  // Exhaust, gun and oil traces.
+  deposit(p, s, [
+    [2.08, sideV(2.08, 0.17), 0.05, 0],
+    [2.32, sideV(2.32, 0.17), 0.08, 0.62],
+    [2.8, sideV(2.8, 0.15), 0.11, 0.48],
+    [3.5, sideV(3.5, 0.11), 0.14, 0.26],
+    [4.4, sideV(4.4, 0.07), 0.16, 0],
+  ])
+  gunResidue(p, s, 1.82, sideV(1.82, 0.69), 0.025, 0.5)
+  for (const x of [1.0, 1.3, 1.6]) runback(p, x, keelV(x) - 0.14, 0.6, 0.05)
+  for (let i = 0; i < 80; i++) {
+    const x = 0.6 + random() * 7.7
+    stain(x, 0.3 + random() * 1.6, 0.4 * random(), 0.006 + 0.03 * random(), '#2a1f1420')
+  }
+  return luftwaffeFinish(p)
+}
+
+const lead = (z: number) => section(wing, z)[0] - 1.55
+const trail = (z: number) => section(wing, z)[1] - 1.55
+
+export function fw190Wing(s: number, upper: boolean) {
+  // X aft of station 1.55, Y spanwise from the centreline.
+  const p = sheet(2.8, 5.3, 300, 1905 + s + (upper ? 0 : 4))
+  const { rect, joint, rivets, text, random, stain, panel } = p
+  rect(upper ? grey75 : blue76, 0, 0, 2.8, 5.3)
+  if (upper) for (const shape of splinters[s]) polygon(p, grey74, shape)
+  // Frise ailerons, split flaps, the spar line and the gun bays.
+  polyline(
+    p,
+    range(3.3, 5.0, 10).map((z) => [trail(z) - 0.3, z]),
+    0.006,
+  )
+  for (const z of [3.3, 5.0]) joint(trail(z) - 0.3, z, trail(z), z, 0.006)
+  polyline(
+    p,
+    range(0.62, 3.3, 12).map((z) => [trail(z) - 0.33, z]),
+    0.006,
+  )
+  for (const z of [0.62, 1.9, 3.3]) joint(trail(z) - 0.33, z, trail(z), z, 0.006)
+  for (const z of range(1.1, 4.9, 12)) rivets(lead(z) + 0.06, z, trail(z) - 0.36, z, 0.05, 0.003)
+  polyline(
+    p,
+    range(0.6, 5.0, 14).map((z) => [lead(z) + (trail(z) - lead(z)) * 0.3, z]),
+  )
+  balkenkreuz(p, (lead(3.8) + trail(3.8)) / 2, 3.8, 0.9)
+  if (upper) {
+    // Fillet seam and the wing-root MG 17 access cover.
+    polyline(
+      p,
+      range(0.25, 2.6, 14).map((x) => [x, 1.05]),
+    )
+    panel(lead(0.94) + 0.25, 0.8, 0.42, 0.28, 0.03)
+    text('NICHT BETRETEN', trail(1.4) - 0.17, 1.4, 0.026, black, 0.8, s < 0)
+    gunResidue(p, s, lead(0.94) + 0.02, 0.94, 0.025, 0.42)
+    if (s > 0) footTraffic(p, s, 1.35, 0.8, 0.8, 0.5)
+  } else {
+    // Main gear leg and wheel covers, closed in flight.
+    panel(lead(1.2) + 0.2, 0.55, 0.32, 1.15, 0.04)
+    p.disk('#00000010', lead(0.6) + 0.55, 0.62, 0.32)
+    for (const a of range(0, Math.PI * 2, 32))
+      rivets(
+        lead(0.6) + 0.55 + 0.33 * Math.cos(a),
+        0.62 + 0.33 * Math.sin(a),
+        lead(0.6) + 0.55 + 0.33 * Math.cos(a),
+        0.62 + 0.33 * Math.sin(a),
+        1,
+        0.003,
+      )
+    deposit(p, s, [
+      [0.33, 0.42, 0.04, 0],
+      [0.48, 0.43, 0.07, 0.62],
+      [1.0, 0.45, 0.1, 0.42],
+      [1.8, 0.48, 0.13, 0.16],
+      [2.6, 0.5, 0.15, 0],
+    ])
+    for (let i = 0; i < 4; i++) runback(p, 0.75 + random() * 0.5, 0.5 + random() * 1.1, 0.7, 0.04)
+  }
+  for (let i = 0; i < (upper ? 60 : 12); i++)
+    stain(
+      random() * 2.7,
+      0.3 + random() * 4.9,
+      random() * 0.35,
+      0.01 + random() * 0.03,
+      upper ? '#251c1220' : '#251c1214',
+    )
+  return luftwaffeFinish(p)
+}
+
+export function fw190Fin(s: number) {
+  // X aft of station 6.9, Y down from 1.55 m above the thrust line.
+  const p = sheet(2, 1.75, 420, 1901 + s)
+  const { rect, joint, random } = p
+  rect(blue76, 0, 0, 2, 1.75)
+  mottle(p, 70, () => [0.1 + random() * 1.85, 0.05 + random() * 1.4, 0.07 + 0.07 * random()], sideMottle)
+  joint(1.32, 0.06, 1.32, 1.72, 0.006)
+  for (const y of [0.83, 1.21]) joint(1.72, y, 1.88, y)
+  joint(1.72, 0.83, 1.72, 1.21)
+  hakenkreuz(p, 0.99, 0.6, 0.35, s < 0)
+  return luftwaffeFinish(p)
+}
+
+export function fw190Tail(upper: boolean) {
+  // X aft of station 7.15, Y out from the centreline.
+  const p = sheet(1.05, 1.9, 420, upper ? 7151 : 7152)
+  const { rect } = p
+  rect(upper ? grey75 : blue76, 0, 0, 1.05, 1.9)
+  if (upper)
+    polygon(p, grey74, [
+      [0, 0.35],
+      [0, 1.1],
+      [1.05, 0.7],
+      [1.05, 0],
+      [0.6, 0],
+    ])
+  polyline(
+    p,
+    range(0.05, 1.75, 10).map((z) => [0.66 - 0.02 * z, z]),
+    0.006,
+  )
+  return luftwaffeFinish(p)
+}

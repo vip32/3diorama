@@ -177,10 +177,10 @@ export function sheet(width: number, height: number, scale: number, seed = 1943)
       c.restore()
     })
   }
-  function finish() {
+  function finish(oxidation = 1) {
     layer('paintWear', () => {
       // Layer patches of oxidised paint, fastener wear and fine film grain.
-      for (let i = 0; i < width * height * 13; i++)
+      for (let i = 0; i < width * height * 13 * oxidation; i++)
         stain(
           random() * width,
           random() * height,
