@@ -111,6 +111,7 @@ export const models: Model[] = [
       'Ju 87D in the RAF Museum archives',
       'https://www.rafmuseum.org.uk/our-collection/supporting-research/archive-exhibitions/ju-87d/',
     ],
+    note: 'The unit, crew and sortie are illustrative. National markings, including the fin swastika, are shown as they were applied at the time.',
     span: 13.8,
     length: 11,
     engine: 'Junkers Jumo 211 J',

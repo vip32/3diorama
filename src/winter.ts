@@ -1,5 +1,6 @@
 import { MathUtils } from 'three'
 import { deposit, gunResidue } from './weathering'
+import { hakenkreuz } from './luftwaffe'
 import { sheet } from './paint'
 
 type Canvas = ReturnType<typeof sheet>
@@ -153,8 +154,12 @@ export function stukaBody(s: number) {
   panel(5.85, 1.63, 0.18, 0.148)
   panel(7.86, 1.58, 0.247, 0.162)
   panel(9.085, 1.784, 0.249, 0.21)
-  text('87', 9.925, 0.66, 0.093, black, 1, flip)
-  text('6137', 9.931, 0.77, 0.053, black, 0.76, flip)
+  // The fin swastika stays clear of the whitewash, centred on the fixed fin
+  // above the tailplane with the stencil near the tip, as on the Ju 87 D
+  // photographed at a captured Stalingrad airfield in 1943.
+  hakenkreuz(p, 9.89, 0.84, 0.44, flip)
+  text('87', 9.8, 0.33, 0.093, black, 1, flip)
+  text('6137', 9.806, 0.41, 0.053, black, 0.76, flip)
   joint(10.378, 0.2, 10.401, 1.885, 0.017)
   joint(10.401, 1.885, 10.92, 1.942, 0.01)
   panel(10.76, 0.736, 0.218, 0.648)
