@@ -33,6 +33,33 @@
   justify-content: center;
   padding-block: 20px;
 }
+#sourceLink {
+  position: absolute;
+  top: clamp(12px, 2.2vw, 28px);
+  right: clamp(12px, 2.2vw, 28px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 18px 0 15px;
+  color: #fffaf0;
+  text-decoration: none;
+}
+#sourceLink svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+  flex: none;
+}
+#sourceLink:hover {
+  background: #283746ed;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#sourceLink:focus-visible {
+  outline-offset: 3px;
+}
 #brand {
   display: flex;
   align-items: center;
@@ -379,6 +406,17 @@
     width: 12px;
   }
 }
+@media (max-width: 760px), (max-height: 630px), (max-aspect-ratio: 4/5) {
+  #sourceLink {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  #sourceLink span {
+    display: none;
+  }
+}
 @media (max-height: 630px) {
   #brand {
     flex-direction: row;
@@ -415,8 +453,13 @@
     justify-content: center;
     font-size: min(6.6vw, 48px);
   }
+  #sourceLink {
+    top: clamp(12px, 12svh - 32px, 48px);
+    right: calc((100% - min(94%, 200svh, 950px)) / 2);
+  }
   .collection-filters:has(#collectionSelect:valid) {
     margin: 0;
+    width: min(100% - 50px, 418px);
   }
   #modelList,
   #modelCount {
