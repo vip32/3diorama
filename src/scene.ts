@@ -5,6 +5,7 @@ import type { Model, Settings } from './models'
 import type { CameraOffset } from './variations'
 import type { BeforePass } from './dev/comparison'
 import { lens } from './lens'
+import type { Hood } from './photography'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
@@ -205,7 +206,7 @@ void main(){
     illuminated+=.11*sunlight*pow(toward,12.)*l;
     color=mix(color,mix(haze,illuminated*cloudTint,.58+.42*clarity),bank.a);
   }
-  gl_FragColor=vec4(color,1.);
+  gl_FragColor=vec4(color,panorama ? 1. : 0.);
 }`
 
 function atmosphere(
@@ -338,7 +339,7 @@ export async function makeScene(
     minFilter: T.LinearMipmapLinearFilter,
   })
   const probe = new T.CubeCamera(0.77, 13, shell)
-  let canopy: T.Mesh<T.BufferGeometry, T.Material>
+  let canopy: Hood
   let pilot: T.Object3D
   const finish = aircraftFinish()
   let setOptics: ReturnType<typeof optics>
@@ -413,8 +414,10 @@ export async function makeScene(
       try {
         renderer.setClearAlpha(0)
         sky.visible = canopy.visible = false
+        shadows.exteriorProbe.value = true
         probe.update(renderer, scene)
       } finally {
+        shadows.exteriorProbe.value = false
         sky.visible = canopy.visible = true
         renderer.setClearAlpha(alpha)
       }
@@ -438,12 +441,7 @@ export async function makeScene(
     ray.near = camera.near / ray.ray.direction.dot(camera.getWorldDirection(new T.Vector3()))
     const hit = ray
       .intersectObject(bank)
-      .find(
-        (h) =>
-          visible(h.object) &&
-          h.object.name !== 'Propeller exposure' &&
-          (h.object !== canopy || canopy.material.depthWrite),
-      )
+      .find((h) => visible(h.object) && h.object.name !== 'Propeller exposure' && h.object !== canopy)
     if (!hit) return false
     focusPoint.copy(bank.worldToLocal(hit.point))
     focussed = true
@@ -500,28 +498,14 @@ export async function makeScene(
     render(state, focusDepth, photo, inspect)
   }
   function render(state: Settings, focusDepth: number, photo: boolean, inspect: boolean) {
-    if (inspect) {
-      // Draw only the light mask on opaque aircraft surfaces. Skip the sky,
-      // glass, photographic processing and reflection caches entirely.
-      const mask = camera.layers.mask
-      const background = scene.background
-      try {
-        camera.layers.set(1)
-        scene.background = new T.Color(0x303743)
-        shadows.diagnostic.value = true
-        renderer.render(scene, camera)
-      } finally {
-        shadows.diagnostic.value = false
-        scene.background = background
-        camera.layers.mask = mask
-      }
-      return
+    if (!inspect) {
+      air.render(renderer)
+      reflections(state, !!restoreTimer)
+      volume.render(renderer, camera, state, uniforms.sunVector.value, !!restoreTimer, photo)
+      uniforms.invProj.value.copy(camera.projectionMatrixInverse)
     }
-    air.render(renderer)
-    reflections(state, !!restoreTimer)
-    volume.render(renderer, camera, state, uniforms.sunVector.value, !!restoreTimer, photo)
-    uniforms.invProj.value.copy(camera.projectionMatrixInverse)
     const lighting = [
+      model.id,
       skyKey,
       shellKey,
       skyInputs(state),
@@ -537,7 +521,25 @@ export async function makeScene(
       state.dive,
       state.blur,
     ].join()
-    develop(scene, camera, state, focusDepth, !!restoreTimer, photo, lighting)
+    if (!inspect) {
+      develop(scene, camera, canopy, state, focusDepth, !!restoreTimer, photo, lighting)
+      return
+    }
+
+    // The mask uses the same depth and contact pass as a photograph.
+    // Omit glass, the background plates, bloom and film processing.
+    const mask = camera.layers.mask
+    const background = scene.background
+    try {
+      camera.layers.set(1)
+      scene.background = new T.Color(0x303743)
+      shadows.diagnostic.value = true
+      develop(scene, camera, canopy, state, focusDepth, !!restoreTimer, false, lighting, true)
+    } finally {
+      shadows.diagnostic.value = false
+      scene.background = background
+      camera.layers.mask = mask
+    }
   }
   function invalidate() {
     if (!queued)
@@ -647,8 +649,8 @@ export async function makeScene(
     uniforms.landscape.value = tropical ? ridges : steppe ? distant : city
     uniforms.overhead.value = tropical ? forest : steppe ? fields : streetsMap
     uniforms.nearField.value = steppe ? close : null
-    canopy = aircraft.getObjectByName('Perspex hood') as T.Mesh<T.BufferGeometry, T.Material>
-    setOptics = optics(aircraft, dome.texture, shell.texture, model.prop)
+    canopy = aircraft.getObjectByName('Perspex hood') as Hood
+    setOptics = optics(aircraft, dome.texture, probe, model)
     shellKey = ''
     outline.length = 0
     aircraft.updateWorldMatrix(true, true)
@@ -695,7 +697,6 @@ export async function makeScene(
     const rear = angle === 'rearInstruments'
     const instruments = angle === 'instruments' || rear
     seatInView = rear ? bank.getObjectByName('Backseater') : instruments ? pilot : undefined
-    canopy.material.depthWrite = angle !== 'pilot' && !instruments
     controls.minDistance = instruments ? 0.1 : 2
     camera.up.set(0, 1, 0)
     if (instruments) camera.up.applyQuaternion(bank.quaternion)
@@ -836,7 +837,7 @@ export async function makeScene(
     uniforms.level.value = cloud / 100
     uniforms.veilScale.value = state.cloudScale
     uniforms.clarity.value = clarity
-    setOptics(state, solar.dir, lightLevel, warm)
+    setOptics(state, solar.dir, lightLevel, warm, uniforms.sunlight.value)
     if (
       time !== lastTime ||
       state.azimuth !== lastAzimuth ||

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { paintResponse } from './finish'
 import { solidParts } from './occlusion'
 import type { Settings } from './settings'
 
@@ -69,6 +70,7 @@ export function shadowFragment(source: string) {
     ${highCloud}
     uniform vec3 solarDirection, shadeTint;
     uniform float occlusionStrength, cloudShade;
+    uniform bool exteriorProbe;
   `
   return (
     declarations +
@@ -76,11 +78,22 @@ export function shadowFragment(source: string) {
       .replace('#include <color_fragment>', 'float sunVisibility = 1.0;')
       .replace('#include <lights_fragment_begin>', lights)
       .replace('#include <aomap_fragment>', indirect)
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+        // The film uses alpha for indirect luminance. The cube camera
+        // still needs ordinary coverage to composite against the sky.
+        if (!exteriorProbe) {
+          vec3 ambient = reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular;
+          gl_FragColor.a = dot(ambient, vec3(.2126,.7152,.0722));
+        }`,
+      )
   )
 }
 
 export function aircraftShadows(noise: T.Data3DTexture, tuningEnabled: boolean) {
   const uniforms = {
+    exteriorProbe: { value: false },
     cloudNoise: { value: noise },
     veilScale: { value: 1 },
     cloudShade: { value: 0 },
@@ -91,7 +104,7 @@ export function aircraftShadows(noise: T.Data3DTexture, tuningEnabled: boolean) 
   const diagnostic = { value: false }
   const prepare: T.Material['onBeforeCompile'] = (shader) => {
     Object.assign(shader.uniforms, uniforms)
-    shader.fragmentShader = shadowFragment(shader.fragmentShader)
+    shader.fragmentShader = paintResponse(shadowFragment(shader.fragmentShader))
     if (tuningEnabled) {
       shader.uniforms.inspectShadows = diagnostic
       shader.fragmentShader =
@@ -117,5 +130,5 @@ export function aircraftShadows(noise: T.Data3DTexture, tuningEnabled: boolean) 
     uniforms.cloudShade.value = amount * T.MathUtils.smoothstep(sun.y, 0, 0.08)
     uniforms.veilScale.value = state.cloudScale
   }
-  return { mount, update, diagnostic }
+  return { mount, update, diagnostic, exteriorProbe: uniforms.exteriorProbe }
 }

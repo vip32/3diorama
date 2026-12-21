@@ -52,6 +52,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
       shadows: 'Shadow strength',
       softness: 'Shadow softness',
       ambientOcclusion: 'Ambient occlusion',
+      contactShading: 'Contact shading',
       cloudShadows: 'Cloud shadows',
       weatherCoupling: 'Weather coupling',
       shadowTint: 'Shadow colour',
@@ -127,7 +128,7 @@ function format(key: Key, value: number) {
   if (key === 'bank' || key === 'dive' || key === 'azimuth') return value + '°'
   if (key === 'cloud') return value + '%'
   if (key === 'shadowBias') return value.toFixed(5)
-  if (key === 'cloudShadows' || key === 'shadows' || key in weatheringDefaults)
+  if (key === 'contactShading' || key === 'cloudShadows' || key === 'shadows' || key in weatheringDefaults)
     return Math.round(value * 100) + '%'
   if (key === 'visibility') return value + ' km'
   if (key === 'lens') return value + ' mm'
@@ -299,6 +300,8 @@ ${
       const row = document.createElement('label')
       const input = control(key, state[key])
       input.name = key
+      if (key === 'contactShading')
+        row.title = 'Fine shadows between nearby surfaces in the current view. Separate from baked occlusion.'
       if (key === 'weatherCoupling') row.title = 'Soften and lighten cast shadows as cloud cover increases.'
       if (key === 'cloudShadows')
         row.title = 'Shade direct sunlight through the high cloud layer. Requires clouds and nonzero density.'
@@ -344,6 +347,7 @@ ${
             'exposure',
             'aperture',
             'bloom',
+            'contactShading',
             'grain',
             'contrast',
             'saturation',

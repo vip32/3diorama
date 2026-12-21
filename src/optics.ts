@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Propeller, Settings } from './models'
+import type { Model, Propeller, Settings } from './models'
 import { spinnerSides } from './geometry'
 
 // A still exposure integrates the blade silhouettes over a short shutter
@@ -83,59 +83,99 @@ function propellerDisc(prop: Propeller) {
 
 // A thin transparent canopy needs strong sky reflections at grazing angles,
 // while remaining almost clear when photographed head-on.
-function perspex(sky: T.Texture, exterior: T.CubeTexture) {
+function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
   return new T.ShaderMaterial({
     uniforms: {
       canopy: { value: 1 },
+      behind: { value: null },
+      offset: { value: new T.Vector2() },
+      separate: { value: false },
       sky: { value: sky },
-      exterior: { value: exterior },
+      exterior: { value: probe.renderTarget.texture },
+      capturePoint: { value: probe.position },
+      wingSurface: { value: wingSurface },
       weather: { value: 1 },
-      illumination: { value: 1 },
-      warmth: { value: 0 },
+      sunlight: { value: new T.Color() },
       sunVector: { value: new T.Vector3() },
     },
     vertexShader: `
-      varying vec3 N,viewRay;varying vec2 pane;
+      varying vec3 N,viewRay,up;
+      varying vec2 pane;
+      varying float heightAboveWing;
+      uniform float wingSurface;
 
       void main(){
+        up=modelMatrix[1].xyz;
+        heightAboveWing=position.y-wingSurface;
         N=mat3(modelMatrix)*normal;pane=uv;
 
         viewRay=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
-      varying vec3 N,viewRay;varying vec2 pane;
+      varying vec3 N,viewRay,up;
+      varying vec2 pane;
+      varying float heightAboveWing;
 
-      uniform sampler2D sky; uniform samplerCube exterior;
+      uniform sampler2D sky, behind;
+      uniform samplerCube exterior;
+      uniform vec2 offset;
+      uniform bool separate;
       uniform int weather;
-      uniform float illumination,warmth,canopy;
-      uniform vec3 sunVector;
+      uniform float canopy;
+      uniform vec3 sunVector, sunlight, capturePoint;
       float hash(vec2 p){return fract(sin(dot(p,vec2(34.56,41.27)))*7325.11);}
 
       void main(){
+        // For the cropped reflection layer, test against the resolved
+        // depth of the frame, crew and fuselage in the full-size image.
+        if(separate){
+          float z=texelFetch(behind,ivec2(gl_FragCoord.xy+offset),0).r;
+          if(gl_FragCoord.z>z)discard;
+        }
         vec3 n=normalize(N);
         vec3 eye=normalize(viewRay);
         vec3 r=reflect(eye,n);
-        float grazing=pow(1.-clamp(dot(n,-eye),0.,1.),5.);
+        // Unpolarised Fresnel response of a thin acrylic sheet in air.
+        // Include internal bounces between its two parallel interfaces.
+        float cosine=clamp(dot(n,-eye),0.,1.);
+        const float ior=1.49;
+        float inside=sqrt(1.-(1.-cosine*cosine)/(ior*ior));
+        vec2 a=vec2(cosine,cosine*ior), b=vec2(inside*ior,inside);
+        vec2 f=(a-b)/(a+b);
+        vec2 reflectance=f*f/(1.+f*f);
+        float fresnel=reflectance.x+reflectance.y;
         vec2 st=vec2(.5+atan(r.z,r.x)/6.2831853,.5+asin(clamp(r.y,-1.,1.))/3.14159265);
-        vec4 aircraft=textureLod(exterior,r,.44);
+        // Intersect a downward ray with the wing plane, then look back
+        // from the cube probe to that hit. Multiply through by the slope
+        // so the direction tends continuously to r at the horizon.
+        vec3 fromProbe=cameraPosition+viewRay-capturePoint;
+        vec3 localRay=normalize(r*heightAboveWing+fromProbe*max(0.,-dot(r,up)));
+        float footprint=length(fwidth(localRay))*float(textureSize(exterior,0).x);
+        vec4 aircraft=textureLod(exterior,localRay,max(.35,log2(max(.01,footprint*.42))));
         vec3 environment=aircraft.rgb+(1.-aircraft.a)*texture2D(sky,st).rgb;
-        float mu=max(0.,dot(r,sunVector));
-        float highlight=pow(mu,9900.)*14.+pow(mu,1450.)*.83+pow(mu,116.)*.133;
-        highlight*=weather<2?smoothstep(0.,.094,sunVector.y):.025;
+        // Suppress subpixel scratches in wide views. A clean edge can
+        // still pick up a strong reflection at a grazing angle.
+        float detail=1.-smoothstep(.001,.006,length(fwidth(pane)));
         float edge=min(pane.y,1.-pane.y);
-        float dust=.198*exp(-155.*edge)+.036*hash(floor(pane*1270.));
-        float shine=.097+.851*grazing+.013*max(0.,r.y)+dust;
+        float dust=.085*exp(-155.*edge)+.016*detail*hash(floor(pane*1270.));
         float trace=abs(fract(18.*pane.y+.34*sin(22.*pane.x)+.33)-.5);
-        float scratch=(1.-smoothstep(.0,.017,trace))*smoothstep(.92,.99,hash(floor(pane*vec2(19.,59.))));
-        float seal=exp(-250.*edge)+exp(-265.*abs(pane.x-.358))+exp(-228.*abs(pane.x-.75));
-        shine+=scratch*.14+.31*seal;
-        vec3 color=environment*vec3(.84,.966,1.04)+illumination*vec3(.006,.013,.017);
-        gl_FragColor=vec4(color+vec3(1.,.91,.73)*highlight,clamp((shine+.74*highlight)*canopy,0.,.986));
+        float scratch=(1.-smoothstep(0.,.017,trace))*smoothstep(.92,.99,hash(floor(pane*vec2(19.,59.))));
+        float scatter=dust+detail*scratch*.098;
+        float reflection=min(1.,canopy*(fresnel+scatter));
+        float transmission=(1.-reflection)*exp(-.058*canopy/inside);
+        float mu=clamp(dot(r,sunVector),0.,1.);
+        float glint=pow(mu,9900.)*12.+pow(mu,1450.)*.64+pow(mu,116.)*.048;
+        vec3 sun=sunlight*glint*(weather<2 ? 1. : .015);
+        vec3 reflected=reflection*(environment*vec3(.94,.99,1.02)+sun*5.);
+        gl_FragColor=vec4(reflected,1.-transmission);
       }`,
-    // The thin glass still defines an optical surface for the depth pass.
-    depthWrite: true,
+    // Premultiplied reflection over either a clear layer or the live drag preview.
+    depthWrite: false,
     transparent: true,
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
     toneMapped: false,
   })
 }
@@ -166,19 +206,19 @@ function propellerExposure(aircraft: T.Group, prop: Propeller) {
   }
 }
 
-export function optics(aircraft: T.Group, sky: T.Texture, exterior: T.CubeTexture, prop?: Propeller) {
+export function optics(aircraft: T.Group, sky: T.Texture, probe: T.CubeCamera, model: Model) {
+  const { prop, wingSurface } = model
   const hood = aircraft.getObjectByName('Perspex hood') as T.Mesh
-  const glass = perspex(sky, exterior)
+  const glass = perspex(sky, probe, wingSurface)
   hood.material = glass
   hood.renderOrder = 2
   const expose = prop && propellerExposure(aircraft, prop)
-  return (state: Settings, sun: T.Vector3, day: number, warmth: number) => {
+  return (state: Settings, sun: T.Vector3, day: number, warmth: number, sunlight: T.Color) => {
     const { weather } = state
     const illumination = (0.08 + 0.92 * day) * (weather === 3 ? 0.74 : 1)
     expose?.(state, illumination, warmth)
     glass.uniforms.canopy.value = state.canopy
-    glass.uniforms.illumination.value = illumination
-    glass.uniforms.warmth.value = warmth
+    glass.uniforms.sunlight.value.copy(sunlight)
     glass.uniforms.sunVector.value.copy(sun)
     glass.uniforms.weather.value = weather
   }

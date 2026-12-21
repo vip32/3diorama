@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { contactPass, highlightPass, compositePane, glazingPass, type Hood } from './photography'
 import type { Settings } from './settings'
 
 export type FilmStyle = 'off' | 'mono' | 'colour'
@@ -7,7 +8,10 @@ export type FilmStyle = 'off' | 'mono' | 'colour'
 // The inverse-depth difference is proportional to the circle of confusion
 // on the sensor, so the aperture does very little at a wide field of view.
 const develop = `
-uniform sampler2D negative, depth;
+${compositePane}
+uniform sampler2D negative, depth, contactMap, highlights;
+uniform float contactAmount;
+uniform bool inspect;
 uniform float zNear, zFar, focus, apertureScale, quality;
 uniform bool monochrome, historicalColour;
 uniform float grainAmount, bloomAmount, falloff, contrast, saturation;
@@ -88,17 +92,51 @@ vec3 exposed(vec2 uv,vec3 center,float z,float seed){
   }
   return color/sum;
 }
+// Reconstruct contact shading from the half-resolution buffer. Compare
+// distances in metres so a distant wing never draws a line on the sky.
+float contactAt(float z){
+  vec2 size=vec2(textureSize(contactMap,0));
+  vec2 center=floor(st*size)+.5;
+  float shade=0., support=0.;
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+    vec2 d=center+vec2(x,y);
+    vec2 uv=d/size;
+    float dz=abs(1./rangeAt(uv)-1./z);
+    vec2 delta=d-st*size;
+    float w=(1.-smoothstep(.012,.07,dz))*max(0.,1.-.25*dot(delta,delta));
+    shade+=(1.-texture2D(contactMap,uv).r)*w;
+    support+=w;
+  }
+  return min(.85,contactAmount*shade/max(1.,support));
+}
+vec3 glow(){
+  // Scale scattering with the print, retaining a tight core and a diffuse veil.
+  float lod=max(0.,log2(.005/max(pixel.x,pixel.y)));
+  return .49*textureLod(highlights,st,lod).rgb+
+         .33*textureLod(highlights,st,lod+1.6).rgb+
+         .18*textureLod(highlights,st,lod+3.3).rgb;
+}
 void main(){
   vec2 radial=st-.5;
   float seed=noise(gl_FragCoord.xy);
-  vec3 sharp=textureLod(negative,st,0.).rgb;
-  vec3 color=exposed(st,sharp,rangeAt(st),seed);
-  // Broad internal scattering from the brightest highlights. Sample the
-  // linear HDR pyramid before the highlight shoulder compresses them.
-  float lod=clamp(log2(.025/pixel.y),2.,7.);
-  vec3 bloom=max(vec3(0.),textureLod(negative,st,lod).rgb-.48);
-  bloom+=max(vec3(0.),textureLod(negative,st,lod+1.9).rgb-.55)*.63;
-  color+=min(bloom,vec3(3.))*(.067*bloomAmount);
+  vec4 sharp=textureLod(negative,st,0.);
+  float z=rangeAt(st);
+  bool surface=z>1.001/zFar;
+  float contact=contactAmount>0. && surface ? contactAt(z) : 0.;
+  if(inspect){
+    gl_FragColor=surface ? vec4(sharp.rgb*(1.-contact),1.) : linearToOutputTexel(sharp);
+    return;
+  }
+  vec3 color=exposed(st,sharp.rgb,z,seed);
+  if(contact>0.){
+    float indirect=clamp(sharp.a/max(.001,dot(sharp.rgb,vec3(.2126,.7152,.0722))),0.,1.);
+    // Avoid printing sharp contact lines across a defocused foreground.
+    float coc=quality>0. ? apertureScale*abs(z-focus) : 0.;
+    color*=1.-contact*indirect*(1.-smoothstep(.8,4.,coc));
+  }
+  color=glazed(color,gl_FragCoord.xy);
+  vec3 bloom=bloomAmount>0. ? glow() : vec3(0.);
+  color+=bloom*(.083*bloomAmount);
   color*=1.027-.39*falloff*dot(radial,radial);
   if(monochrome || historicalColour){
     if(monochrome){
@@ -140,7 +178,15 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
     samples: 4,
   })
+  const contacts = contactPass(film.depthTexture!)
+  const glazing = glazingPass(film)
+  const highlights = highlightPass(film.texture, glazing)
   const uniforms = {
+    ...glazing.uniforms,
+    contactMap: { value: contacts.texture },
+    contactAmount: { value: 0 },
+    highlights: { value: highlights.texture },
+    inspect: { value: false },
     negative: { value: film.texture },
     depth: { value: film.depthTexture },
     zNear: { value: 0 },
@@ -172,18 +218,24 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
   layer.add(quad)
   const sampleBudget = matchMedia('(pointer:coarse)').matches ? 3200000 : 9000000
   let previous = ''
+  let hasContacts = false,
+    hasHighlights = false
   return (
     scene: T.Scene,
     camera: T.PerspectiveCamera,
+    canopy: Hood,
     state: Settings,
     distance: number,
     drag: boolean,
     photo: boolean,
     lighting: string,
+    inspect = false,
   ) => {
     const { lens: focal, aperture: fStop, film: filmStyle } = state
     uniforms.grainAmount.value = state.grain
-    uniforms.bloomAmount.value = state.bloom
+    uniforms.inspect.value = inspect
+    uniforms.contactAmount.value = drag ? 0 : state.contactShading * 0.74
+    uniforms.bloomAmount.value = inspect || drag ? 0 : state.bloom
     uniforms.falloff.value = state.vignette
     uniforms.saturation.value = state.saturation
     uniforms.contrast.value = state.contrast
@@ -214,6 +266,7 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
       w,
       h,
       lighting,
+      inspect,
       drag,
       photo,
       ...camera.matrixWorld.elements,
@@ -221,10 +274,29 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     ].join()
     if (previous !== key) {
       renderer.setRenderTarget(film)
-      renderer.render(scene, camera)
-      renderer.setRenderTarget(null)
+      // Focus and contact depth belong to the scene visible through
+      // the canopy. Keep the near reflection separate until after focus.
+      const separate = !drag && !inspect && state.canopy > 0
+      try {
+        canopy.visible = drag && !inspect && state.canopy > 0
+        renderer.render(scene, camera)
+      } finally {
+        canopy.visible = true
+      }
+      if (separate) glazing.render(renderer, camera, canopy)
+      else glazing.uniforms.paneBounds.value.set(0, 0, 0, 0)
+      hasContacts = hasHighlights = false
       previous = key
     }
+    if (!hasContacts && uniforms.contactAmount.value > 0) {
+      contacts.render(renderer, camera, w, h)
+      hasContacts = true
+    }
+    if (!hasHighlights && uniforms.bloomAmount.value > 0) {
+      highlights.render(renderer, w, h)
+      hasHighlights = true
+    }
+    renderer.setRenderTarget(null)
     renderer.render(layer, screen)
   }
 }

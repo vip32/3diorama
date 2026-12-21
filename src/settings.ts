@@ -46,6 +46,7 @@ const channel = {
   shadows: 1,
   softness: 2,
   ...shadowDefaults,
+  contactShading: 1,
   canopy: 1,
   rpm: 1800,
   ...weatheringDefaults,

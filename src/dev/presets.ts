@@ -29,6 +29,7 @@ export const ranges = {
   shadows: [0, 1, 0.01],
   softness: [0, 6, 0.1],
   ambientOcclusion: [0, 3, 0.01],
+  contactShading: [0, 2, 0.01],
   cloudShadows: [0, 1, 0.01],
   shadowBias: [-0.001, 0.001, 0.00001],
   canopy: [0, 2, 0.01],
@@ -78,7 +79,8 @@ function valid(key: keyof Settings, v: unknown) {
 
 function readSettings(id: AircraftId, input: unknown): Settings {
   if (!record(input)) throw Error('Missing settings.')
-  const value = { ...input }
+  // Older version 1 presets predate the separate contact pass.
+  const value: Record<string, unknown> = { contactShading: factory[id].contactShading, ...input }
   // Upgrade only wholly absent groups. Partially supplied groups must fail validation.
   for (const defaults of [shadowDefaults, weatheringDefaults]) {
     if (Object.keys(defaults).every((key) => !Object.hasOwn(input, key))) Object.assign(value, defaults)

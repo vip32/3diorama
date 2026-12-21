@@ -123,6 +123,26 @@ export function finishLayers() {
   return { layer, surface, attach }
 }
 
+// The enamel's outer reflection follows the panel relief but smooths
+// the finest grain. Exposed metal and dry deposits break up that layer.
+// Use the resolved physical channels so this also follows live wear edits.
+export function paintResponse(source: string) {
+  return source.replace(
+    '#include <lights_physical_fragment>',
+    `
+    #include <lights_physical_fragment>
+    #if defined(USE_CLEARCOAT) && defined(USE_BUMPMAP) && defined(USE_ROUGHNESSMAP)
+      float dull = smoothstep(.36, .65, roughnessFactor);
+      float bare = smoothstep(.12, .72, metalnessFactor);
+      material.clearcoat *= (1. - bare) * (1. - .86 * dull);
+      material.clearcoatRoughness = clamp(material.clearcoatRoughness
+        + .19 * dull + .55 * (roughnessFactor - .37), .18, 1.);
+      clearcoatNormal = normalize(mix(clearcoatNormal, normal, .72));
+    #endif
+  `,
+  )
+}
+
 // Interpolate in paint space, before lighting, so the same settings apply to
 // the aircraft, its canopy reflections, comparisons and full-resolution photos.
 const declarations = `

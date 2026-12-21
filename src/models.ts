@@ -40,6 +40,7 @@ export interface Model {
   target: P
   cockpit: P
   probe: P
+  wingSurface: number // representative upper wing height in metres for canopy reflections
   prop?: Propeller
 }
 
@@ -79,6 +80,7 @@ export const models: Model[] = [
     target: [0.12, -0.392, 0],
     cockpit: [-0.083, 0.737, 0.09],
     probe: [-0.103, 0.897, 0],
+    wingSurface: -0.05,
     prop: { x: 0.463, radius: 1.8, blades: 3, yellowTips: false },
     views: {
       formation: [-0.7, 0.224, 12.6, 7.23, 52],
@@ -119,6 +121,7 @@ export const models: Model[] = [
     target: [0.12, -0.524, 0],
     cockpit: [0.071, 0.716, 0.036],
     probe: [0.083, 0.822, 0],
+    wingSurface: -0.27,
     prop: { x: 0.482, radius: 1.82, blades: 3, yellowTips: false },
     views: {
       formation: [-0.843, 0.186, 11.38, 7.44, 52],
@@ -157,6 +160,7 @@ export const models: Model[] = [
     target: [0.06, -0.412, 0],
     cockpit: [-0.087, 0.342, 0.085],
     probe: [0, 0.565, 0],
+    wingSurface: -0.34,
     prop: { x: 0.477, radius: 1.644, blades: 4, yellowTips: true },
     views: {
       formation: [-0.596, 0.115, 10.36, 7.02, 46],
@@ -201,6 +205,7 @@ export const models: Model[] = [
     target: [0.12, -0.34, 0],
     cockpit: [-4.33, 0.79, 0.03],
     probe: [-4.29, 1.24, 0],
+    wingSurface: -0.32,
     views: {
       formation: [-0.73, 0.235, 16.25, 9.4, 51],
       cockpit: [-0.298, 0.19, 5.57, 2.98, 79],
