@@ -1,0 +1,4 @@
+interface:
+  display_name: "3Diorama Visual QA"
+  short_description: "Capture and compare 3Diorama views and check controls"
+  default_prompt: "Use $diorama-visual-qa to check the affected dioramas, review matched camera views and report visual regressions."

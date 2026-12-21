@@ -1,0 +1,4 @@
+interface:
+  display_name: "3Diorama Modeling"
+  short_description: "Research and build accurate, scale 3Diorama models"
+  default_prompt: "Use $diorama-modeling to build a historically grounded model for 3Diorama and validate its exported geometry."

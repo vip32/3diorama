@@ -1,0 +1,4 @@
+interface:
+  display_name: "3Diorama Realism"
+  short_description: "Refine materials, weathering, light and atmosphere"
+  default_prompt: "Use $diorama-realism to inspect this scene and improve the most visible mismatch in its materials, weathering or light."
