@@ -145,6 +145,8 @@ For aircraft geometry changes, run `npm run model -- <id>` locally and commit th
 
 ## Adding another aircraft
 
+Coding agents can follow the [add-model skill](.agents/skills/add-model/SKILL.md), which expands these steps into a full checklist with validation.
+
 1. Create a model factory in `src/`. Use metres and the same axis conventions. The optics expect a mesh named `Perspex hood`. The portrait camera uses the seat origin of the `Pilot` group returned by [aviator](src/pilot.ts). The interior camera targets the centre of the `Instrument panel` group created by [dashboard](src/dashboard.ts). Propeller aircraft also need a `Spinner` mesh with `spinnerSides` segments and a `Propeller` group for the solid blades. Omit the `prop` field on a jet.
 2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, optional propeller, cockpit, terrain, lighting defaults and eight standard camera presets. Place the reflection `probe` above the cockpit and set `wingSurface` to a representative upper wing height in model coordinates. A second forward-facing crew station can also supply a `rearInstruments` view with `Rear instrument panel` and `Backseater` groups. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
 3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts). Import at least one credited photo from `assets/references/` in [src/referencePhotos.ts](src/referencePhotos.ts) for the aircraft’s Photos tab.

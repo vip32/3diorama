@@ -1,0 +1,4 @@
+interface:
+  display_name: "3Diorama Add Model"
+  short_description: "Model a new subject and integrate it end to end"
+  default_prompt: "Use $add-model to research, build and integrate a new subject into a 3Diorama collection, then validate its GLB, scenes, scenery, tests and docs."
