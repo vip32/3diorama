@@ -1,11 +1,11 @@
 ---
 name: add-model
-description: Add a complete new subject to a 3Diorama collection, from variant choice to a validated GLB, scenes, photos, thumbnail, scenery, tests and docs. Use when asked to model and add an aircraft or other subject, or to bring one up to the F-4C and MiG-21 standard. Defer to diorama-modeling for geometry depth, diorama-realism for finishes and diorama-visual-qa for captures.
+description: Add a complete new subject to a 3Diorama collection, from variant choice and period markings to a validated GLB, scenes, photos, thumbnail, scenery, tests and docs. Use when asked to model and add an aircraft or other subject, or to bring one up to the F-4C and MiG-21 standard. Defer to diorama-modeling for geometry depth, diorama-realism for finishes and diorama-visual-qa for captures.
 ---
 
 # Add a model to 3Diorama
 
-Work in the 3Diorama checkout containing `src/models.ts`. A new subject must reach the quality of the F-4C (`phantom*.ts`) and the MiG-21PF (`mig21*.ts`). That includes researched geometry, its own cockpit and crew, procedural paint, three scenes, credited photos, its own backdrop, an exported GLB with occlusion, tests and documentation. Leave changes uncommitted unless asked.
+Work in the 3Diorama checkout containing `src/models.ts`. A new subject must reach the quality of the F-4C (`phantom*.ts`) and the MiG-21PF (`mig21*.ts`). That includes researched geometry, its own cockpit and crew, procedural paint with historically correct markings, three scenes, credited photos, its own backdrop, an exported GLB with occlusion, tests and documentation. Leave changes uncommitted unless asked.
 
 Mirror the closest existing subject. Use the F-4C or MiG-21 files for jets and the Spitfire, Stuka or Il-2 for propeller aircraft. Track the phases below as todos with real dependencies. The [integration checklist](references/integration.md) lists every file a new subject touches.
 
@@ -23,11 +23,22 @@ Mirror the closest existing subject. Use the F-4C or MiG-21 files for jets and t
 - Give named groups to stores a user may want to hide in a GLB.
 - For a new air arm, add a `Service` and follow it through the crew system. See the checklist. Keep existing services' output identical so other GLBs need no rebake.
 
-## 3. Integrate
+## 3. Apply historical markings
+
+Markings must be correct for the variant, air arm, unit and date. Show them as they were applied at the time, including insignia that are offensive today, such as the swastika on the fin of a WW2 German aircraft. Never omit, censor, simplify or modernise a period marking.
+
+- Base every marking on a dated photograph of the same type, air arm and period. This covers national insignia, fin and rudder markings, theatre bands, codes, numbers and stencils. Add the photo to the gallery when its licence allows. For example, the Stuka's fin follows a 1943 photograph of a captured airfield near Stalingrad.
+- Measure position, proportion and orientation in the photo against fixed landmarks such as the leading edge, rudder hinge, tailplane and fin tip. Convert the measurements to sheet metres. Where no dimension is published, estimate the size from the photo and say so in the notes.
+- Reuse the shared insignia helpers, such as `balkenkreuz` and `hakenkreuz` in `src/luftwaffe.ts`. Pass `s < 0` as the mirror flag so the starboard sheet reads correctly. Layer markings with whitewash, mottle and wear as the photos show.
+- Copy individual codes, numbers and Werknummern only from sources. Where they are unknown, call them illustrative in `note` rather than inventing them. Keep stencils where the photo places them, clear of the insignia.
+- State in the record's `note` that national markings are shown as they were applied at the time. Cover the markings in the README sentence on historical depiction.
+- Check each marking from both sides in profile and chase captures beside the photo. It must read the same way on both sides and clear hinges, panel edges and other markings.
+
+## 4. Integrate
 
 Add the settings, catalogue record, three compositions, photos, badge and control exceptions, then the tests. All of these are listed in the checklist. Set `span` and `length` from the built bounding box, which includes the pitot and every store. Align preset values to the steps in `src/dev/presets.ts`. Exposure moves in steps of 0.1.
 
-## 4. Give the subject its own scenery
+## 5. Give the subject its own scenery
 
 A landscape needs plates and renderer support. Follow the existing `jungle` or `delta` wiring in `src/scene.ts`.
 
@@ -35,7 +46,7 @@ A landscape needs plates and renderer support. Follow the existing `jungle` or `
 - Use generated or properly licensed photographs. Never paint plates procedurally. If the harness has no image generator, delegate to an agent that has one. The existing plates came from Codex's built-in generator. Otherwise ask the user. Record the final prompts in `assets/art-direction.md`.
 - Add the terrain value to the `Model.terrain` union, import and load the plates, select the uniforms and aim the panorama with a heading offset. Add the files to the artwork list in `tools/production.test.ts`.
 
-## 5. Validate
+## 6. Validate
 
 ```sh
 npm run model -- <id>
@@ -69,6 +80,7 @@ npm run build
 Update every README and skill reference listed in the checklist. Report:
 
 - the sources used
+- the marking sources and any estimated sizes
 - the bounding box against the published dimensions
 - the checked views and image paths
 - test and build results

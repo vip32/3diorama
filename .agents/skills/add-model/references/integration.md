@@ -8,7 +8,7 @@ Paths are relative to the repo root. Where an entry says "copy", use the F-4C (`
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/<id>.ts`            | Airframe factory returning the root `Group`. Build sections with `section`, `grid` and `workshop` from `src/geometry.ts`. Call the details and stores builders.                                                                                                                               |
 | `src/<id>Details.ts`     | Glazing with a `Perspex hood` mesh, `canopyFrames`, the cockpit with `crewStation`, grips and `instruments`, and named store groups. Export the cockpit builder standalone for the test.                                                                                                      |
-| `src/<id>Paint.ts`       | Skin sheets with `sheet(w, h, pxPerM, seed)` in metres, plus insignia, numbers, stencils and soot. Natural metal must refill `p.metal` with a high blue channel.                                                                                                                              |
+| `src/<id>Paint.ts`       | Skin sheets with `sheet(w, h, pxPerM, seed)` in metres, plus insignia, numbers, stencils and soot. Paint markings as applied at the time, from period photos (see SKILL.md §3). Natural metal must refill `p.metal` with a high blue channel.                                                 |
 | `src/settings.ts`        | `factory.<id>`, spread from a weather preset such as `channel`. `AircraftId` derives from these keys. Values must sit on the steps in `src/dev/presets.ts`.                                                                                                                                   |
 | `src/models.ts`          | Import the factory and add the record. See the field list below. Add a key to `collections` for a new collection.                                                                                                                                                                             |
 | `src/variations.ts`      | Three named compositions in `scenes.<id>`, usually profile, chase and underside or nose. Each needs every condition key, and the names appear in the README presets table. Adjust `randomScene` for any unusual range, such as the Stuka's 58° dive or the Spitfire's lack of a dive control. |
@@ -22,7 +22,7 @@ Paths are relative to the repo root. Where an entry says "copy", use the F-4C (`
 - Identity:
   - `id`, `collection`, `name`, `maker`, `service`, `setting`, `era` and `badge`
   - `article`, a short caption that must match the modelled pose and stores
-  - optional `note` for illustrative liberties
+  - optional `note` for illustrative liberties, which also states that national markings appear as they were applied at the time
   - `reference: [label, url]` and optional `morePhotos`
 - Dimensions: `span` and `length` taken from the built bounding box, including the pitot and every store. Run `scripts/outline.mjs <id>` after the first build.
 - Build:
@@ -88,7 +88,8 @@ Before and after captures of an existing model with the same service family must
   - GLB named groups
   - cockpit sources and the aircrew count
   - reference photograph list and count
-  - a `### Reconstruction notes` subsection covering sources, measured span and length, and interpretive details
+  - a `### Reconstruction notes` subsection covering sources, measured span and length, the photos behind the markings and interpretive details
+  - the sentence on period national markings as a historical depiction
   - artwork credits in "Weather and artwork"
 - `assets/art-direction.md`: backdrop prompts, plus the collection card source in "Collection".
 - `.agents/skills/diorama-visual-qa/SKILL.md`: the list of current model IDs.
