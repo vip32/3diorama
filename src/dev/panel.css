@@ -179,6 +179,16 @@ main:has(#tuning-panel .shadow-view input:checked) > #shade {
     padding: 2px 3px;
     color: #dbe5ed;
   }
+  & .gpu-times {
+    padding: 4px 3px 12px;
+    font:
+      11px/1.6 Plex,
+      monospace;
+    white-space: pre-line;
+    columns: 2;
+    column-gap: 6px;
+    color: var(--faint);
+  }
   & .shadow-view {
     color: var(--gold);
     border-bottom: var(--line);

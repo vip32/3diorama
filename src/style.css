@@ -1650,3 +1650,33 @@ body:not(.photo) #marker {
     border-top: var(--hair);
   }
 }
+#refining {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  font:
+    11px Plex,
+    monospace;
+  color: #e7edf5;
+  background: #101927ba;
+  padding: 5px 10px;
+  border-radius: 12px;
+}
+.hud-hidden #refining,
+body:has(#loading:not([hidden])) #refining {
+  display: none;
+}
+#save[aria-busy='true'] {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #photo .row select {
+    max-width: 62%;
+  }
+  .photo #refining {
+    bottom: auto;
+    top: 66px;
+  }
+}

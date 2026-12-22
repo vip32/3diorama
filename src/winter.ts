@@ -125,6 +125,7 @@ export function stukaBody(s: number) {
   rect(green, 0, 0, 11, 2.85)
   path(dark, 'M0 0 H3.7 L1 2.85 H0Z M4.1 0 H6.2 L7.7 2.85 H5.4Z M9 0 H11 L10.5 2.5 L7.2 2.5Z')
   whitewash(p, 11, 2.85, s > 0 ? 56 : 3)
+  p.profile.bruises(0.8, 1.48, 1.9, 0.8, 23)
   // Canvas y=2 is the thrust line.
   path(blue, 'M0 2.22 L2.37 2.34 L4.79 2.54 L8.14 2.283 L11 2.047 V2.85 H0Z')
   path(amber, 'M1.49 2.3 L2.458 2.37 L2.327 2.85 H1.49Z')
@@ -132,6 +133,10 @@ export function stukaBody(s: number) {
   path(dark, 'M9.6 .02 H10.94 L11 .132 L9.381 .795Z')
   path(white, 'M9.62 .018 H10.72 L9.41 .63Z')
   path('#666d61', 'M3.3 1.458 L5.924 1.427 L5.977 1.488 H3.4Z')
+  p.profile.panels(
+    Array.from({ length: 17 }, (_, i) => 3.07 + i * 0.451),
+    [1.18, 1.561, 1.71, 1.918, 2.071, 2.226, 2.392, 2.78],
+  )
   for (let x = 3.07; x < 10.43; x += 0.451) {
     joint(x, x < 9.5 ? 1.18 : 0.204, x, 2.78)
     rivets(x + 0.014, 1.047, x + 0.014, 2.72, 0.04, 0.0034)
@@ -214,6 +219,10 @@ export function stukaWing(s: number, upper: boolean) {
   }
   rect(amber, 0, 6.385, 4, 0.615)
   cross(p, 1.493, 4.803, upper ? 1.225 : 1.291)
+  p.profile.panels(
+    [0.125, 0.804, 1.29, 1.82, 2.252, 2.62, 3.9],
+    Array.from({ length: 20 }, (_, i) => 0.674 + i * 0.327),
+  )
   for (let z = 0.674; z < 6.87; z += 0.327) {
     rivets(0.125, z, 3.9, z, 0.037, 0.0039)
     p.layer('base', () => stain(1.94, z, 1.596, 0.033, '#22231c29'))

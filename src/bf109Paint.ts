@@ -218,14 +218,22 @@ export function bf109Body(s: number) {
     trough.map((x) => [x, crownV(x) + 0.103]),
     0.0025,
   )
+  // Sample the cowl and aft lap joints on their respective developed girths.
+  const frames = [4.4, 4.85, 5.3, 5.75, 6.2, 6.65, 7.1, 7.55, 8, 8.45]
+  const laps = [0.45, 0.12, -0.2]
+  const cowlBays = [0.2, sideV(1.5, 0.27), sideV(1.5, -0.11), 1.74]
+  p.profile.panels([0.5, 2, 2.86], cowlBays)
+  p.profile.panels([2.86, 4.4], cowlBays, 0.55)
+  p.profile.panels(frames, [0.08, ...laps.map((y) => sideV(5.75, y)), 1.57])
+  p.profile.bruises(0.6, 0.55, 2.1, 0.91, 18)
   // Fuselage frames and lap joints, the radio hatch and the fuel filler.
-  for (const x of [4.4, 4.85, 5.3, 5.75, 6.2, 6.65, 7.1, 7.55, 8.0, 8.45])
+  for (const x of frames)
     polyline(p, [
       [x, crownV(x)],
       [x, sideV(x, 0.2)],
       [x, keelV(x)],
     ])
-  for (const y of [0.45, 0.12, -0.2]) {
+  for (const y of laps) {
     const run = range(4.3, y > 0.4 ? 8.4 : 7.6 + y, 20)
     polyline(
       p,
@@ -281,27 +289,48 @@ export function bf109Wing(s: number, upper: boolean) {
       [0, 5],
     ])
   // Automatic slats, Frise ailerons and the split landing flaps.
+  const slat = (z: number) => lead(z) + 0.17
+  const aileron = (z: number) => trail(z) - 0.28
+  const flap = (z: number) => trail(z) - 0.3
+  const aileronRibs = range(2.85, 4.5, 10)
   polyline(
     p,
-    range(2.2, 4.45, 10).map((z) => [lead(z) + 0.17, z]),
+    range(2.2, 4.45, 10).map((z) => [slat(z), z]),
   )
-  for (const z of [2.2, 4.45]) joint(lead(z), z, lead(z) + 0.17, z)
+  for (const z of [2.2, 4.45]) joint(lead(z), z, slat(z), z)
   polyline(
     p,
-    range(2.85, 4.5, 10).map((z) => [trail(z) - 0.28, z]),
+    aileronRibs.map((z) => [aileron(z), z]),
     0.006,
   )
-  for (const z of [2.85, 4.5]) joint(trail(z) - 0.28, z, trail(z), z, 0.006)
+  for (const z of [2.85, 4.5]) joint(aileron(z), z, trail(z), z, 0.006)
   polyline(
     p,
-    range(0.42, 2.82, 10).map((z) => [trail(z) - 0.3, z]),
+    range(0.42, 2.82, 10).map((z) => [flap(z), z]),
     0.006,
   )
-  for (const z of [0.42, 1.6, 2.82]) joint(trail(z) - 0.3, z, trail(z), z, 0.006)
-  for (const z of range(0.75, 4.35, 10)) rivets(lead(z) + 0.05, z, trail(z) - 0.32, z, 0.05, 0.003)
+  for (const z of [0.42, 1.6, 2.82]) joint(flap(z), z, trail(z), z, 0.006)
+  const ribs = range(0.75, 4.35, 10)
+  const spar = (z: number) => lead(z) + 0.38 * (trail(z) - lead(z))
+  // The removable slat takes its own knocks and does not bow with the wing.
+  const outer = [2.2, ...ribs.filter((z) => z > 2.2), 4.45]
+  p.profile.ribs(
+    lead,
+    spar,
+    ribs.filter((z) => z < 2.2),
+    0.58,
+  )
+  p.profile.ribs(lead, slat, outer, 0.32)
+  p.profile.ribs(slat, spar, outer, 0.58)
+  p.profile.ribs(spar, (z) => trail(z) - 0.32, ribs, 0.9)
+  // Report No. 110 distinguishes the metal flap from the fabric aileron.
+  for (const bays of [range(0.42, 1.6, 4), range(1.6, 2.82, 4)]) p.profile.ribs(flap, trail, bays, 0.54)
+  p.profile.ribs((z) => aileron(z) + 0.025, trail, aileronRibs, 0.52, true)
+  p.profile.knocks(lead, ribs[0], ribs.at(-1)!, 15)
+  for (const z of ribs) rivets(lead(z) + 0.05, z, trail(z) - 0.32, z, 0.05, 0.003)
   polyline(
     p,
-    range(0.4, 4.6, 12).map((z) => [lead(z) + (trail(z) - lead(z)) * 0.38, z]),
+    range(0.4, 4.6, 12).map((z) => [spar(z), z]),
   )
   balkenkreuz(p, (lead(3.45) + trail(3.45)) / 2, 3.45, 0.92)
   if (upper) {
@@ -340,6 +369,14 @@ export function bf109Fin(s: number) {
   rect('#00000010', 1.62, 0.95, 0.18, 0.1)
   joint(1.62, 0.95, 1.8, 0.95)
   joint(1.62, 0.95, 1.62, 1.05)
+  // End the fabric at the trim tab. Rib spacing and tension are estimates.
+  p.profile.ribs(
+    () => 1.28,
+    (y) => (y >= 0.95 && y <= 1.05 ? 1.62 : Math.min(1.81, 1.37 + 0.72 * y)),
+    [...range(0.13, 0.95, 6), 1.05, 1.15],
+    0.56,
+    true,
+  )
   hakenkreuz(p, 0.97, 0.53, 0.3, s < 0)
   return luftwaffeFinish(p)
 }
@@ -357,10 +394,19 @@ export function bf109Tail(upper: boolean) {
       [1.2, 0],
       [0.7, 0],
     ])
+  const hinge = (z: number) => 0.75 - 0.02 * z
+  const ribs = range(0.05, 1.25, 8)
   polyline(
     p,
-    range(0.05, 1.25, 8).map((z) => [0.75 - 0.02 * z, z]),
+    ribs.map((z) => [hinge(z), z]),
     0.006,
+  )
+  p.profile.ribs(
+    (z) => hinge(z) + 0.025,
+    (z) => 1.08 - 0.06 * z,
+    ribs,
+    0.52,
+    true,
   )
   joint(0.92, 0.55, 1.08, 0.55)
   return luftwaffeFinish(p)

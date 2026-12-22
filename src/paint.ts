@@ -1,3 +1,4 @@
+import { skin } from './skin'
 import { finishLayers } from './finish'
 import { wingFront } from './wing'
 import { deposit, footTraffic, gunResidue, runback } from './weathering'
@@ -51,6 +52,7 @@ export function sheet(width: number, height: number, scale: number, seed = 1943)
   const mask = document.createElement('canvas')
   mask.width = Math.round(width * scale * 0.67)
   mask.height = Math.round(height * scale * 0.67)
+  const profile = skin(width, height, mask.width, mask.height, seed)
   const metal = surface(mask)
   metal.scale(mask.width / width, mask.height / height)
   metal.fillStyle = '#825d0d'
@@ -94,6 +96,7 @@ export function sheet(width: number, height: number, scale: number, seed = 1943)
     for (let i = 0; i <= n; i++) {
       const px = x + ((u - x) * i) / n,
         py = y + ((v - y) * i) / n
+      profile.fastener(px, py, r)
       metal.fillStyle = '#428e37'
       metal.beginPath()
       metal.arc(px, py, r * 1.32, 0, 2 * Math.PI)
@@ -127,6 +130,7 @@ export function sheet(width: number, height: number, scale: number, seed = 1943)
   }
   function panel(x: number, y: number, w: number, h: number, r = 0.02) {
     c.beginPath()
+    profile.cover(x, y, w, h)
     c.roundRect(x, y, w, h, r)
     metal.beginPath()
     metal.roundRect(x, y, w, h, r)
@@ -234,6 +238,7 @@ export function sheet(width: number, height: number, scale: number, seed = 1943)
     map.colorSpace = T.SRGBColorSpace
     map.flipY = false
     map.anisotropy = 8
+    profile.attach(physical)
     attach(map, physical)
     return new T.MeshPhysicalMaterial({
       clearcoat: 0.18,
@@ -250,6 +255,7 @@ export function sheet(width: number, height: number, scale: number, seed = 1943)
   }
   return {
     c,
+    profile,
     metal,
     layer,
     wear,
@@ -406,7 +412,11 @@ export function fuselagePaint(side: number) {
     c.restore()
   }
   c.restore()
-  for (const x of [0.67, 2.69, 3.55, 4.11, 4.64, 5.04, 5.46, 5.9, 6.31, 6.72, 7.13, 7.54, 7.95, 8.33, 8.62]) {
+  const frames = [0.67, 2.69, 3.55, 4.11, 4.64, 5.04, 5.46, 5.9, 6.31, 6.72, 7.13, 7.54, 7.95, 8.33, 8.62]
+  p.profile.panels(frames.slice(0, 5), [0.74, 1.34, 1.724, 2.4])
+  p.profile.panels(frames.slice(4), [0.74, 1.18, 1.3, 1.416, 1.666, 1.77, 1.91, 1.99, 2.4])
+  p.profile.bruises(0.8, 1.13, 1.81, 0.71, 17)
+  for (const x of frames) {
     joint(x, x < 8.2 ? 0.74 : 1.04, x, 2.4, x === 2.69 || x === 0.67 ? 0.007 : 0.003)
     if (x > 4.8) rivets(x + 0.012, 0.8, x + 0.012, 2.15)
     p.layer('base', () => stain(x, 1.5, 0.04, 0.65, '#20171038'))
@@ -557,6 +567,12 @@ export function wingPaint(side: number, upper: boolean) {
     }
     runback(p, 1.714, 1.606, 0.71, 0.099)
   }
+  p.profile.panels(
+    [0.36, 1.077, 1.758, 2.15, 2.613, 2.94],
+    Array.from({ length: 19 }, (_, i) => 0.6 + i * 0.264),
+    0.74,
+  )
+  p.profile.knocks((z) => wingFront(z) - 1.8, 0.7, 5.45, 22)
   // Spar lines and removable covers, with a second row of fine flush rivets.
   for (let z = 0.6; z < 5.53; z += 0.264) {
     rivets(wingFront(z) - 1.75, z, 3.94, z, 0.028, 0.0035)
@@ -641,7 +657,14 @@ export function wingPaint(side: number, upper: boolean) {
 }
 
 export function stabilizerPaint(upper = true) {
-  const { rect, path, joint, rivets, stain, layer, finish } = sheet(2, 2, 420)
+  const { rect, path, joint, rivets, stain, layer, finish, profile } = sheet(2, 2, 420)
+  profile.ribs(
+    () => 1.087,
+    () => 1.78,
+    Array.from({ length: 14 }, (_, i) => 0.112 * i),
+    0.8,
+    true,
+  )
   rect(upper ? green : belly, 0, 0, 2, 2)
   if (upper) path(grey, 'M.3 0 Q1.09 .52 .52 1.19 T1.99 1.24 V0Z')
   joint(1.087, 0, 1.087, 1.521, 0.008)

@@ -16,6 +16,12 @@ const {
   options: {
     baseline: { type: 'string' },
     mobile: { type: 'boolean' },
+    trace: { type: 'boolean' },
+    agx: { type: 'boolean' },
+    resolution: { type: 'string', default: '1920' },
+    relief: { type: 'string' },
+    raking: { type: 'boolean' },
+    'cancel-on-back': { type: 'boolean' },
     ratio: { type: 'string', default: '16:9' },
     zoom: { type: 'string', default: '0' },
   },
@@ -26,7 +32,11 @@ const zoom = Number(values.zoom)
 assert(Number.isInteger(zoom) && Math.abs(zoom) <= 30, 'Use an integer zoom step count from -30 to 30')
 assert(['16:9', '3:2', '1:1', '4:5'].includes(values.ratio), 'Unknown crop')
 const [w, h] = values.ratio.split(':').map(Number)
-const size = [w, h].map((n) => Math.round((1920 * n) / Math.max(w, h)))
+assert(['1920', '2560', '3840'].includes(values.resolution), 'Expected 1920, 2560 or 3840')
+const size = [w, h].map((n) => Math.round((Number(values.resolution) * n) / Math.max(w, h)))
+const relief = values.relief === undefined ? undefined : Number(values.relief)
+if (relief !== undefined)
+  assert(values.relief.trim() && relief >= 0 && relief <= 200 && relief % 5 === 0, 'Use 0–200 in steps of 5')
 const viewport = values.mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
 const file = pathToFileURL('dist/index.html')
 assert(existsSync(file), 'Run npm run build from the 3Diorama root first')
@@ -86,7 +96,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ offline: true, viewport, deviceScaleFactor: 1, acceptDownloads: true })
   const errors = []
-  page.setDefaultTimeout(120000)
+  page.setDefaultTimeout(values.trace ? 360000 : 120000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
@@ -105,14 +115,41 @@ try {
   await page.keyboard.press('p')
   await page.locator('#photo').waitFor({ state: 'visible' })
   await page.getByRole('button', { name: values.ratio, exact: true }).click()
-  await page.selectOption('#quality', '1920')
+  if (values.trace) {
+    assert(
+      await page.locator('#renderChoice').isVisible(),
+      'Path tracing requires hardware acceleration and floating-point colour buffers',
+    )
+    await page.selectOption('#renderMode', 'path')
+  }
+  // Selecting Path traced resets the resolution to HD.
+  await page.selectOption('#quality', values.resolution)
+  if (values.agx) await page.selectOption('#tone', 'AgX')
   const available = await page
     .locator('#preset option:enabled')
     .evaluateAll((options) => options.map((o) => o.value))
   for (const name of views)
     assert(available.includes(name) && /^\w+$/.test(name), 'Available views: ' + available.join(', '))
   await mkdir(out, { recursive: true })
-  console.log('Chromium', browser.version(), viewport, 'photo size', size)
+  const gpu = await page
+    .locator('#viewer canvas')
+    .first()
+    .evaluate((canvas) => {
+      const gl = canvas.getContext('webgl2')
+      const info = gl?.getExtension('WEBGL_debug_renderer_info')
+      return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unreported'
+    })
+  console.log('Chromium', browser.version(), viewport, 'photo size', size, gpu)
+  async function settled() {
+    // Wait through the orbit debounce and the last progressive pair. Use
+    // animation frames to allow queued resize and view changes to submit.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
+    await page.waitForFunction(
+      () => !document.querySelector('canvas[data-interactive]') && document.body.dataset.refining !== 'true',
+    )
+  }
   for (const name of views) {
     const key = [
       id,
@@ -122,13 +159,42 @@ try {
       values.mobile ? 'mobile' : 'desktop',
     ].join('-')
     const save = (suffix, data) => writeFile(join(out, key + suffix), data, { flag: 'wx' })
+    const start = performance.now()
     await page.selectOption('#preset', name)
+    if (values.raking || relief !== undefined) {
+      await page.evaluate(
+        ({ raking, relief }) => {
+          function slider(id, value) {
+            const input = document.getElementById(id)
+            input.value = String(value)
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+          }
+          if (raking) {
+            document.querySelector('.weather button').click()
+            slider('time', 18.75)
+            slider('azimuth', 110)
+            slider('bank', 4)
+            if (!document.getElementById('dive').parentElement.hidden) slider('dive', 0)
+            slider('lens', 110)
+          }
+          if (relief !== undefined) slider('panelRelief', relief / 100)
+        },
+        { raking: values.raking, relief },
+      )
+      await page.selectOption('#filmStyle', 'off')
+    }
     for (let i = 0; i < Math.abs(zoom); i++) await page.keyboard.press(zoom > 0 ? '=' : '-')
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    )
+    await settled()
+    const ready = performance.now()
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()])
     const data = await readFile(await download.path())
+    console.log(
+      name,
+      'settle',
+      Math.round(ready - start) + ' ms',
+      'export',
+      Math.round(performance.now() - ready) + ' ms',
+    )
     const image = await pixels(data)
     await save('.png', data)
     if (values.baseline) await compare(key + '.png', image)
@@ -136,11 +202,26 @@ try {
     assert(await page.locator('body').evaluate((body) => body.classList.contains('hud-hidden')))
     await page.keyboard.press('Tab')
     await page.locator('#photo').waitFor({ state: 'visible' })
+    await settled()
     await save('-ui.png', await page.screenshot())
     console.log('Saved', join(out, key + '.png'))
   }
+  let staleDownload = false
+  if (values['cancel-on-back']) {
+    page.on('download', () => {
+      staleDownload = true
+    })
+    await page.locator('#save').click()
+    await page.locator('#save[aria-busy="true"]').waitFor()
+  }
   await page.keyboard.press('Backspace')
   await page.locator('#collection').waitFor({ state: 'visible' })
+  if (values['cancel-on-back']) {
+    await page.locator('#save[aria-busy]').waitFor({ state: 'detached' })
+    assert.equal(await page.locator('#toast').textContent(), 'Photo cancelled')
+    assert.equal(staleDownload, false, 'Unexpected download after leaving the aircraft')
+    assert(await page.locator('#save').isEnabled())
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

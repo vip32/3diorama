@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { paneBounds } from '../src/photography'
 import { lens } from '../src/lens'
+import { exposureSample } from '../src/settle'
 import { factory } from '../src/settings'
 import { parsePreset, preset, validateProject } from '../src/dev/presets'
 
@@ -86,13 +87,19 @@ test('the lens reuses a settled exposure and its effects until scene or projecti
   scene.add(hood)
   const draws: string[] = []
   let destination: T.WebGLRenderTarget | null = null
+  const exposures: [boolean, number][] = []
   const renderer = {
+    autoClear: true,
     extensions: { has: () => true },
     getDrawingBufferSize: (v: T.Vector2) => v.set(811, 503),
     setRenderTarget: (target: T.WebGLRenderTarget | null) => (destination = target),
     getClearAlpha: () => 1,
     setClearAlpha: () => {},
     render: (obj: T.Object3D) => {
+      if (destination?.width === 811 && obj instanceof T.Scene && obj !== scene) {
+        const shader = (obj.children[0] as T.Mesh<T.PlaneGeometry, T.ShaderMaterial>).material
+        exposures.push([renderer.autoClear, shader.uniforms.weight.value])
+      }
       if (obj === scene) draws.push(hood.visible ? 'preview' : 'opaque')
       else if (obj === hood) draws.push('glass')
       else draws.push(destination ? destination.width + 'x' + destination.height : 'print')
@@ -120,5 +127,33 @@ test('the lens reuses a settled exposure and its effects until scene or projecti
   camera.setViewOffset(811, 503, 15, 0, 811, 503)
   assert.deepEqual(draw(), settled)
   assert.deepEqual(draw(false, true), ['opaque', '406x252', 'print'])
+  assert.deepEqual(draw(), settled)
+
+  // A new sample zero clears stale radiance after an interrupted exposure.
+  const expose = (index: number) => {
+    develop(scene, camera, hood, state, 5, false, true, 'lighting', false, {
+      ...exposureSample(index, 4),
+      residual: 0.5,
+    })
+    assert.equal(renderer.autoClear, true)
+    assert.equal(destination, null)
+    return draws.splice(0)
+  }
+  const sample = ['opaque', 'glass', '811x503', '811x503']
+  const presented = [...sample, '203x126', 'print']
+  assert.deepEqual(expose(0), sample)
+  assert.deepEqual(expose(1), presented)
+  assert.deepEqual(expose(0), sample)
+  assert.deepEqual(expose(1), presented)
+  assert.deepEqual(expose(2), sample)
+  assert.deepEqual(expose(3), presented)
+  assert.deepEqual(exposures, [
+    [true, 1],
+    [false, 0.5],
+    [true, 1],
+    [false, 0.5],
+    [false, 1 / 3],
+    [false, 0.25],
+  ])
   assert.deepEqual(draw(), settled)
 })

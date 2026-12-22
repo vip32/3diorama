@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { validateBytes } from 'gltf-validator'
+import { transferStride } from '../../../../src/occlusion.ts'
 import { models } from '../../../../src/models.ts'
 
 const ids = process.argv.slice(2)
@@ -42,14 +43,18 @@ for (const model of selected) {
       const start = end + 8 + (view.byteOffset ?? 0) + (color.byteOffset ?? 0)
       for (let j = 0; j < color.count; j++, offset++) {
         const pos = start + j * (view.byteStride ?? 3)
-        if (bytes[pos] !== ao[offset] || bytes[pos + 1] !== ao[offset] || bytes[pos + 2] !== ao[offset])
+        if (
+          bytes[pos] !== ao[offset * transferStride] ||
+          bytes[pos + 1] !== ao[offset * transferStride] ||
+          bytes[pos + 2] !== ao[offset * transferStride]
+        )
           throw Error(model.id + ' mismatched occlusion at vertex ' + offset + ', node ' + index)
       }
     }
     for (const child of node.children ?? []) visit(child)
   }
   for (const node of gltf.scenes[gltf.scene ?? 0].nodes) visit(node)
-  assert.equal(offset, ao.length, model.id + ' bake length')
+  assert.equal(offset * transferStride, ao.length, model.id + ' bake length')
   const anchors = []
   if (model.views.cockpit) anchors.push('Perspex hood')
   if (model.views.pilot) anchors.push('Pilot')

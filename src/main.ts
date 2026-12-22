@@ -160,7 +160,6 @@ function identify() {
   const rear = el<HTMLOptionElement>('rearInstruments')
   rear.disabled = rear.hidden = !model.views.rearInstruments
   el('dive').parentElement!.hidden = !model.adjustableDive
-  el('blur').parentElement!.hidden = el('shutter').parentElement!.hidden = !model.prop
 }
 function changeModel(next: Model) {
   if (!viewer || model === next) return
@@ -236,6 +235,14 @@ async function loadSelection() {
 }
 const quality = el<HTMLSelectElement>('quality')
 const defaultQuality = quality.value
+const renderMode = el<HTMLSelectElement>('renderMode')
+const tone = el<HTMLSelectElement>('tone')
+let photoJob: AbortController | undefined
+tone.onchange = () => viewer?.setAgX(tone.value === 'AgX')
+renderMode.onchange = () => {
+  if (renderMode.value === 'path') quality.value = '1920'
+  syncResolution()
+}
 const filmControl = el('historical')
 const filmMenu = el<HTMLSelectElement>('filmStyle')
 const filmSuffix: Record<FilmStyle, string> = { off: '', mono: '-Historical', colour: '-Historical-Colour' }
@@ -257,7 +264,17 @@ function selectFilm(style: FilmStyle) {
 filmMenu.onchange = () => selectFilm(filmMenu.value as FilmStyle)
 const guides = el<HTMLInputElement>('guides')
 const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.weather button'))
-type Key = 'time' | 'azimuth' | 'cloud' | 'visibility' | 'bank' | 'dive' | 'lens' | 'exposure' | 'aperture'
+type Key =
+  | 'panelRelief'
+  | 'time'
+  | 'azimuth'
+  | 'cloud'
+  | 'visibility'
+  | 'bank'
+  | 'dive'
+  | 'lens'
+  | 'exposure'
+  | 'aperture'
 // The lens and crop belong to the composition, outside both reset groups.
 type PhotoKey = 'exposure' | 'aperture'
 type EnvironmentKey = Exclude<Key, PhotoKey | 'lens'> | 'weather' | 'blur' | 'shutter'
@@ -314,6 +331,7 @@ slider('cloud', 'Cloud level', 'cloudy', 0, 100, 1, (v) => v + '%')
 slider('visibility', 'Visibility', 'eye', 1, 50, 1, (v) => v + ' km')
 slider('bank', 'Bank angle', 'plane', -60, 60, 1, (v) => v + '°')
 slider('dive', 'Dive angle', 'plane', 0, 80, 1, (v) => v + '°')
+slider('panelRelief', 'Panel relief', 'layers', 0, 2, 0.05, (v) => Math.round(100 * v) + '%')
 slider('lens', 'Focal length', 'focus', 24, 120, 1, (v) => v + ' mm')
 slider('exposure', 'Exposure', 'sun-medium', -2, 2, 0.1, (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' EV')
 slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixed(1))
@@ -512,6 +530,9 @@ function resetPhotoSettings() {
   clearFocus()
   guides.checked = guides.defaultChecked
   el('grid').hidden = !guides.checked
+  renderMode.value = 'standard'
+  tone.value = 'ACES'
+  viewer?.setAgX(false)
   quality.value = defaultQuality
   syncResolution()
   update()
@@ -595,16 +616,38 @@ document.onfullscreenchange = () => {
 }
 const save = el<HTMLButtonElement>('save')
 save.onclick = async () => {
+  if (photoJob) {
+    photoJob.abort()
+    return
+  }
   if (!viewer || isBusy() || save.disabled) return
+  const pathTraced = renderMode.value === 'path'
+  const start = performance.now()
+  const controller = (photoJob = new AbortController())
   const label = save.innerHTML
   try {
-    save.disabled = true
+    quality.disabled = renderMode.disabled = true
     save.setAttribute('aria-busy', 'true')
-    save.textContent = 'Rendering photo…'
+    save.textContent = pathTraced ? 'Cancel · Preparing rays…' : 'Cancel · Rendering…'
     await afterPaint()
     if (!isPhoto) return
     const filename = model.file + filmSuffix[state.film]
-    const image = await viewer.capture(Number(quality.value), () => (save.textContent = 'Encoding PNG…'))
+    const image = await viewer.capture(
+      Number(quality.value),
+      () => {
+        save.textContent = 'Encoding PNG…'
+        save.disabled = true
+      },
+      {
+        pathTraced,
+        signal: controller.signal,
+        onProgress(done, total) {
+          const seconds = Math.round((performance.now() - start) / 1000)
+          save.textContent = 'Cancel · ' + done + ' / ' + total + ' · ' + seconds + 's'
+        },
+      },
+    )
+    controller.signal.throwIfAborted()
     const link = document.createElement('a')
     link.href = URL.createObjectURL(image)
     link.download = filename + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png'
@@ -613,15 +656,28 @@ save.onclick = async () => {
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 60000)
     message('Photo ready · PNG')
-  } catch {
-    message('Could not save this photo. Try a smaller size.')
+  } catch (error) {
+    if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError'))
+      message('Photo cancelled')
+    else {
+      console.error(error)
+      message(
+        pathTraced ? 'Path tracing failed. Try Standard.' : 'Could not save this photo. Try a smaller size.',
+      )
+    }
   } finally {
-    save.disabled = false
+    photoJob = undefined
+    quality.disabled = renderMode.disabled = save.disabled = false
     save.removeAttribute('aria-busy')
     save.innerHTML = label
   }
 }
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && photoJob) {
+    e.preventDefault()
+    photoJob.abort()
+    return
+  }
   if (e.ctrlKey || e.altKey || e.metaKey) return
   if (e.key === '?' && !e.isComposing && !e.defaultPrevented && e.target !== el('modelSearch')) {
     e.preventDefault()
@@ -742,6 +798,9 @@ let started = false
 function navigate() {
   if (hints.open) hints.close()
   const next = selectedModel()
+  // The collection hides the viewer without invalidating its WebGL scene.
+  // Cancel here as well as on camera edits, including during PNG encoding.
+  if (next !== model) photoJob?.abort()
   if (!next) {
     if (dialog.open) dialog.close()
     stage.hidden = true
@@ -791,11 +850,19 @@ function startViewer() {
         if (!loading.classList.contains('failed'))
           loading.textContent = 'Loading scenery · ' + done + '/' + total
       },
+      refining(done, total) {
+        const visible = done < total
+        body.dataset.refining = String(visible)
+        const label = el('refining')
+        label.hidden = !visible
+        if (visible) label.textContent = 'Refining · ' + Math.round((100 * done) / total) + '%'
+      },
       beforeBuild: () => building(model),
     },
   )
     .then(async (scene) => {
       viewer = scene
+      el('renderChoice').hidden = !viewer.canTrace
       layout()
       await rendering()
       ready()
@@ -816,6 +883,7 @@ function startViewer() {
               update(drag)
             },
             loadDefaults,
+            calibration: scene.calibration!,
             setBefore: scene.setBefore!,
             setShadowView: scene.setShadowView!,
           })

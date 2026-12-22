@@ -17,6 +17,7 @@ Use the Git checkout containing this skill. Keep the scene static, deterministic
 
 - Locate the finish in `src/paint.ts` (Spitfire and shared tools), `winter.ts` (Stuka), `vvs.ts` (Il-2) or `phantomPaint.ts` (F-4). Follow cockpit fittings, textiles and glazing to their own builders. Match the size and frequency of visible fibres, fasteners, chips and folds to a measured feature.
 - `sheet(width, height, scale, seed)` uses metres and seeded variation. Its colour map is sRGB. Physical channels are red for relief, green for roughness and blue for exposed metal. Preserve linear data and the existing UV orientation. The GLB exporter converts relief to normals. Check tangent generation when changing indexed geometry or UVs.
+- Use `sheet().profile` for uneven panels. Share painted frame, spar and hinge coordinates with the relief. The separate linear texture in `src/skin.ts` holds two slopes, their second moment and a polish offset. Keep the profile seed independent of the paint. Check Environment → Panel relief at 0%, 100% and 200% with the visual QA helper's `--raking` option. At zero, seams and insignia stay visible. Overall weathering at zero should suppress all relief settings equally.
 - Inspect glossy and grazing light. Distinguish worn matte paint, bright chips, oxidised metal, dusty glass and wet oil through local changes in surface response. Preserve legible stencils, dials and fine highlights. Keep permanent shadows out of the paint.
 - Clone geometry before changing per-instance UVs. See `workshop().fairing` in `src/geometry.ts` for sampling a raised fitting from the surrounding sheet.
 
@@ -34,6 +35,8 @@ Trace each deposit from an outlet, leak, contact point or access path. Sketch wh
 Use `src/daylight.ts`, `scene.ts`, `clouds.ts` and `shadows.ts` together. Match the backdrop's horizon, sun direction, colour temperature, contrast falloff and cloud scale. Inspect contact shading inside joints and the cockpit. Keep ambient occlusion distinct from cast shadows. Check that the upper cloud layer attenuates the sun consistently and clouds below the subject do not shade it. Compare clear, fair, overcast and storm with weather coupling on and off.
 
 Review `src/optics.ts` and `lens.ts` at full export resolution. Check foreground occlusion, glass edges and depth of field before adding grain. Confirm the result in neutral, monochrome and colour film.
+
+Let the progressive exposure finish before judging the highlights. Compare matched Standard and Path traced exports on an accelerated WebGL 2 device. Use the latter to inspect light from outside the frame. Allow for the different lighting models, simplified lacquer, secondary mesh normals and raster glass and propeller passes. Check for seams at tile boundaries in a 4K crop. Preserve the existing fill, rim and project locks until the revised look has been reviewed.
 
 ## Verify the change
 

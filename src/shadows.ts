@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { reflectionRay, reflectionLight, type ScreenReflections } from './reflections'
+import { cloudTransmittance, type cloudShadow } from './cloudShadow'
+import { skinMap, skinResponse } from './skin'
 import { paintResponse } from './finish'
 import { solidParts } from './occlusion'
 import type { Settings } from './settings'
@@ -49,11 +52,25 @@ const lights = T.ShaderChunk.lights_fragment_begin.replace(
    if (cloudShade > 0.0) {
      vec3 point = cameraPosition + geometryPosition * mat3(viewMatrix);
      float density = highCloud(point, solarDirection);
-     sunVisibility *= 1.0 - cloudShade * (.12 + .82 * smoothstep(.29,.76,density));
+     float veil = 1.0 - .52 * smoothstep(.48,.84,density);
+     sunVisibility *= mix(1., veil * cloudSun(point), cloudShade);
    }
    directLight.color *= sunVisibility;`,
 )
 
+// Directions were integrated in the assembled airframe frame. Rotate once
+// per vertex, including for the canopy probe and the comparison camera.
+const transferVertex = `
+attribute vec3 blockedSky, bounceDirection, bounceColour;
+uniform mat3 flightRotation;
+varying vec3 vBlocked, vSource, vReturn;
+`
+const transfer = `
+mat3 airToView = mat3(viewMatrix)*flightRotation;
+vBlocked = airToView*((blockedSky*255.-128.)/127.);
+vSource = airToView*((bounceDirection*255.-128.)/127.);
+vReturn = bounceColour*bounceColour;
+`
 const indirect = `
 #include <aomap_fragment>
 // Vertex colours hold baked hemisphere visibility, not pigment. Keep direct
@@ -63,20 +80,63 @@ float facingSun = smoothstep(-.08,.32,dot(geometryNormal,directionalLights[0].di
 vec3 bounce = mix(shadeTint, vec3(1.), sunVisibility * facingSun);
 reflectedLight.indirectDiffuse *= bounce * cavity;
 reflectedLight.indirectSpecular *= mix(vec3(1.), bounce * cavity, .78);
+#ifdef USE_ENVMAP
+  // Redirect the diffuse sky lobe away from blocked directions. Occlude
+  // the sky reflection most when the reflected ray points into the body.
+  float blocked = saturate(dot(reflect(-geometryViewDir,geometryNormal),vBlocked));
+  reflectedLight.indirectSpecular *= 1.-min(.82,1.35*blocked*occlusionStrength*(1.-localCoverage));
+  vec3 incoming = getIBLIrradiance(normalize(vSource+geometryNormal*.001));
+  // First angular moment of the receiving surfaces, projected against the
+  // current solar direction. Avoid lighting sealed cavities through the skin.
+  float cosine = max(0.,dot(vSource,directionalLights[0].direction));
+  incoming += directionalLights[0].color * cosine * smoothstep(.38,.96,vColor.r) * (1.-.4*cloudShade);
+  vec3 returned = vReturn * incoming * RECIPROCAL_PI;
+  // A metal returns the neighbouring panel through reflection. Only
+  // supply the part that the screen-space ray could not already see.
+  reflectedLight.indirectDiffuse += bouncedLight * returned * material.diffuseContribution * cavity;
+  reflectedLight.indirectSpecular += bouncedLight * returned * material.specularColorBlended
+    * min(1.,blocked*3.) * (1.-localCoverage);
+#endif
 `
 
 export function shadowFragment(source: string) {
   const declarations = `
     ${highCloud}
+    ${cloudTransmittance}
+    ${reflectionRay}
     uniform vec3 solarDirection, shadeTint;
     uniform float occlusionStrength, cloudShade;
     uniform bool exteriorProbe;
+    varying vec3 vBlocked, vSource, vReturn;
+    uniform float bouncedLight;
+    #ifdef PANEL_SKIN
+      uniform sampler2D panelMap;
+      uniform float panelStrength;
+    #endif
   `
   return (
     declarations +
     source
-      .replace('#include <color_fragment>', 'float sunVisibility = 1.0;')
+      .replace('#include <color_fragment>', 'float sunVisibility = 1.0, localCoverage = 0.;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + skinResponse)
+      .replace(
+        '#include <lights_fragment_maps>',
+        T.ShaderChunk.lights_fragment_maps
+          .replace('radiance += iblRadiance;', reflectionLight)
+          .replace(
+            'getIBLIrradiance( geometryNormal )',
+            'getIBLIrradiance(normalize(geometryNormal - min(occlusionStrength,1.)*vBlocked))',
+          ),
+      )
       .replace('#include <lights_fragment_begin>', lights)
+      .replace(
+        '#include <fog_fragment>',
+        `
+        #ifdef USE_FOG
+          gl_FragColor.rgb = mix(fogColor,gl_FragColor.rgb,exp(-fogDensity * length(vViewPosition)));
+        #endif
+      `,
+      )
       .replace('#include <aomap_fragment>', indirect)
       .replace(
         '#include <opaque_fragment>',
@@ -91,8 +151,15 @@ export function shadowFragment(source: string) {
   )
 }
 
-export function aircraftShadows(noise: T.Data3DTexture, tuningEnabled: boolean) {
+export function aircraftShadows(
+  noise: T.Data3DTexture,
+  tuningEnabled: boolean,
+  deck: ReturnType<typeof cloudShadow>['shadow'],
+  reflection?: ScreenReflections,
+) {
   const uniforms = {
+    ...deck,
+    ...reflection?.uniforms,
     exteriorProbe: { value: false },
     cloudNoise: { value: noise },
     veilScale: { value: 1 },
@@ -100,9 +167,17 @@ export function aircraftShadows(noise: T.Data3DTexture, tuningEnabled: boolean) 
     solarDirection: { value: new T.Vector3() },
     shadeTint: { value: new T.Color() },
     occlusionStrength: { value: 1 },
+    flightRotation: { value: new T.Matrix3() },
+    bouncedLight: { value: 1 },
+    panelStrength: { value: 1 },
   }
   const diagnostic = { value: false }
-  const prepare: T.Material['onBeforeCompile'] = (shader) => {
+  const prepare = function (this: T.MeshStandardMaterial, shader: T.WebGLProgramParametersWithUniforms) {
+    shader.vertexShader =
+      transferVertex +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + transfer)
+    const panel = this.bumpMap && skinMap(this.bumpMap)
+    if (panel) shader.uniforms.panelMap = { value: panel }
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = paintResponse(shadowFragment(shader.fragmentShader))
     if (tuningEnabled) {
@@ -120,10 +195,19 @@ export function aircraftShadows(noise: T.Data3DTexture, tuningEnabled: boolean) 
     for (const mesh of solidParts(aircraft)) {
       if (!(mesh.material instanceof T.MeshStandardMaterial)) continue
       if (tuningEnabled) mesh.layers.enable(1)
+      if (mesh.material.bumpMap && skinMap(mesh.material.bumpMap))
+        mesh.material.defines = {
+          ...mesh.material.defines,
+          PANEL_SKIN: 1,
+          ...(reflection ? { AIRFRAME_SSR: 1 } : {}),
+        }
       mesh.material.onBeforeCompile = prepare
     }
   }
-  function update(state: Settings, sun: T.Vector3, amount: number) {
+  function update(state: Settings, sun: T.Vector3, amount: number, rotation: T.Quaternion) {
+    uniforms.flightRotation.value.setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(rotation))
+    uniforms.bouncedLight.value = state.bouncedLight
+    uniforms.panelStrength.value = Math.min(2.5, state.panelRelief * state.weathering)
     uniforms.occlusionStrength.value = state.ambientOcclusion
     uniforms.shadeTint.value.set(state.shadowTint)
     uniforms.solarDirection.value.copy(sun)

@@ -124,7 +124,8 @@ function scribe(p: Sheet, points: number[][], t = 0.003) {
     p.metal.stroke()
   }
 }
-const outlineBox = (p: Sheet, x: number, y: number, w: number, h: number) =>
+const outlineBox = (p: Sheet, x: number, y: number, w: number, h: number) => {
+  p.profile.cover(x, y, w, h)
   scribe(p, [
     [x, y],
     [x + w, y],
@@ -132,6 +133,7 @@ const outlineBox = (p: Sheet, x: number, y: number, w: number, h: number) =>
     [x, y + h],
     [x, y],
   ])
+}
 // Quick-release cowl fasteners along a panel edge.
 function dzus(p: Sheet, points: number[][], pitch = 0.09) {
   for (let i = 1; i < points.length; i++) {
@@ -141,6 +143,7 @@ function dzus(p: Sheet, points: number[][], pitch = 0.09) {
     for (let k = 0; k < n; k++) {
       const px = x + ((u - x) * k) / n,
         py = y + ((v - y) * k) / n
+      p.profile.fastener(px, py, 0.007)
       p.disk('#1c1e20a0', px, py, 0.007)
       p.disk('#e2e0d660', px - 0.0015, py - 0.0015, 0.0035)
       p.line('#14161890', px - 0.004, py, px + 0.004, py, 0.0012)
@@ -158,19 +161,48 @@ export function p51Body(s: number) {
   const flip = s < 0
   const at = (x: number, y: number): [number, number] => [x, sideV(x, y)]
   bare(p, 9.4, 2.1)
-  skins(
-    p,
-    [0.66, 0.96, 1.75, 2.75, 3.31, 4.6, 5.8, 6.5, 7.2, 7.9, 8.55, 9.4],
-    [0, 0.55, 0.95, 1.3, 1.65, 2.1],
-  )
+  // Change the alloy finish at the Dzus rows and aft lap joints. A
+  // stringer can restrain the sheet without a change of alloy across it.
+  const cowlTop = (x: number) => 0.31 + (x - 0.96) * 0.043
+  const laps = [0.32, -0.22]
+  const [upper, lower] = laps.map((y) => sideV(6.5, y))
+  const frames = [5.8, 6.5, 7.2, 7.9, 8.55]
+  skins(p, [0.66, 0.96, 1.75, 2.75], [0, sideV(1.75, cowlTop(1.75)), sideV(1.75, -0.28), 2.1])
+  skins(p, [2.75, 3.31, 5.8], [0, upper, sideV(4.6, -0.3), 2.1])
+  skins(p, [...frames, 9.4], [0, upper, lower, 2.1])
+  p.profile.panels([3.31, 4.6, ...frames], range(upper, lower, 3), 0.74)
+  // Broad, uneven polishing on the exposed alloy, strongest around the
+  // removable cowling and below the sill. The enamel goes on over it.
+  p.layer('paintWear', () => {
+    const ctx = p.metal
+    for (let i = 0; i < 420; i++) {
+      const x = 0.98 + random() * (i < 155 ? 3.8 : 7.6)
+      const y = sideV(x, random() * 0.95 - 0.49)
+      const radius = 0.022 + 0.093 * random() ** 2
+      const shade = random() < 0.52 ? '#8264bb' : '#823bd8'
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate((random() - 0.5) * 0.62)
+      ctx.scale(radius * (1.3 + random() * 2.7), radius)
+      const rub = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      rub.addColorStop(0, shade + 'bf')
+      rub.addColorStop(1, shade + '00')
+      ctx.fillStyle = rub
+      ctx.fillRect(-1, -1, 2, 2)
+      ctx.restore()
+    }
+  })
+  p.profile.bruises(1.02, 0.52, 1.93, 1.07, 29)
+  p.profile.bruises(3.35, 0.67, 1.68, 0.74, 13)
+  p.profile.bruises(4.76, 0.36, 3.8, 1.18, 49)
   // Cowl panels with their fastener rows, the firewall and the frames.
   for (const x of [0.96, 1.75, 2.75])
     trace(p, [
       [x, crownV(x)],
       [x, keelV(x)],
     ])
-  for (const y of [0.31, -0.28]) {
-    const line = range(0.96, 2.75, 12).map((x) => at(x, y + (y > 0 ? (x - 0.96) * 0.043 : 0)))
+  for (const row of [cowlTop, () => -0.28]) {
+    const line = range(0.96, 2.75, 12).map((x) => at(x, row(x)))
     trace(p, line, 0.009)
     dzus(p, line)
   }
@@ -180,12 +212,12 @@ export function p51Body(s: number) {
       range(sideV(x, 0.3), keelV(x) - 0.05, 8).map((v) => [x + 0.02, v]),
       0.1,
     )
-  for (const x of [3.31, 5.8, 6.5, 7.2, 7.9, 8.55])
+  for (const x of [3.31, ...frames])
     trace(p, [
       [x, x > 3.4 && x < 5.8 ? sideV(x, 0.3) : crownV(x)],
       [x, keelV(x)],
     ])
-  for (const y of [0.32, -0.22])
+  for (const y of laps)
     trace(
       p,
       range(5.8, 9.22, 12).map((x) => at(x, y)),
@@ -219,7 +251,7 @@ export function p51Body(s: number) {
       0.96,
       3.42,
       (x) => crownV(x) - 0.06,
-      (x) => sideV(x, 0.31 + (x - 0.96) * 0.043),
+      (x) => sideV(x, cowlTop(x)),
     ),
     flat,
   )
@@ -313,6 +345,13 @@ export function p51Wing(s: number, upper: boolean) {
     )
   // Flaps and ailerons with their hinge lines.
   const hinge = (z: number) => trail(z) - 0.26 * chord(z)
+  // Keep the filled leading section smooth. Relief on the removable
+  // ammunition doors and hinged metalwork is much more pronounced.
+  p.profile.ribs(lead, hinge, range(0.55, 5.3, 15), 0.19)
+  p.profile.ribs(hinge, trail, range(0.55, 3, 9), 0.94)
+  p.profile.ribs(hinge, trail, range(3.05, 5.3, 10), 0.69)
+  p.profile.knocks(lead, 0.55, 5.3, 17)
+  p.profile.knocks(hinge, 0.58, 2.9, 6)
   scribe(
     p,
     range(0.55, 3.0, 12).map((z) => [hinge(z), z]),
@@ -327,6 +366,7 @@ export function p51Wing(s: number, upper: boolean) {
       [trail(z), z],
     ])
   if (upper) {
+    p.profile.bruises(0.78, 0.51, 0.86, 0.55, s > 0 ? 14 : 4)
     // Gun and ammunition bays, the fuel filler and the walkway.
     outlineBox(p, lead(2.4) + 0.4, 1.9, 0.75, 1.0)
     outlineBox(p, lead(3.2) + 0.45, 2.95, 0.65, 0.7)
@@ -365,6 +405,13 @@ export function p51Fin(s: number) {
   bare(p, 2.7, 1.95)
   skins(p, [0, 0.9, 1.45, 2.0], [0, 0.6, 1.1, 1.95])
   coat(p, dope, box(2.0, 0, 0.7, 1.95), fabric)
+  p.profile.ribs(
+    () => 2.02,
+    () => 2.7,
+    range(0.08, 1.88, 14),
+    1,
+    true,
+  )
   for (const y of range(0.08, 1.88, 14)) {
     p.line('#d6d8d650', 2.02, y, 2.7, y, 0.022)
     p.metal.fillStyle = '#8a7a8a'
@@ -390,6 +437,13 @@ export function p51Tail(upper: boolean) {
   bare(p, 1.4, 2.05)
   skins(p, [0, 0.45, 0.92], [0, 0.7, 1.4, 2.05])
   coat(p, dope, box(0.92, 0, 0.48, 2.05), fabric)
+  p.profile.ribs(
+    () => 0.94,
+    () => 1.4,
+    range(0.1, 1.9, 16),
+    1,
+    true,
+  )
   for (const z of range(0.1, 1.9, 16)) p.line('#d6d8d650', 0.94, z, 1.4, z, 0.02)
   trace(p, [
     [0.92, 0],

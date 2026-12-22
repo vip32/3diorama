@@ -4,6 +4,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { Box3, Vector3, Mesh, CanvasTexture, BufferGeometry } from 'three'
 import { validateBytes } from 'gltf-validator'
 import { writeFile, mkdir } from 'node:fs/promises'
+import { skinMap, slopeScale } from '../src/skin'
 import { models } from '../src/models'
 import { bakeOcclusion } from './occlusion'
 import { applyOcclusion } from '../src/occlusion'
@@ -34,9 +35,13 @@ Object.assign(globalThis, {
 })
 // Convert the height channel to a tangent-space normal map for portable
 // glTF viewers. Texture V increases down the source canvas (flipY is false).
-function surfaceNormals(mask: HTMLCanvasElement) {
+function surfaceNormals(bump: CanvasTexture) {
+  const mask = bump.image as HTMLCanvasElement
+  const slopes = skinMap(bump)?.image.data
   const { width: w, height: h } = mask
-  const src = mask.getContext('2d')!.getImageData(0, 0, w, h).data
+  const physical = mask.getContext('2d')!
+  const packed = physical.getImageData(0, 0, w, h)
+  const src = packed.data
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -45,14 +50,21 @@ function surfaceNormals(mask: HTMLCanvasElement) {
   const dst = image.data
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i += 4) {
-      const dx = (src[x === 0 ? i : i - 4] - src[x === w - 1 ? i : i + 4]) / 615
-      const dy = (src[y === 0 ? i : i - 4 * w] - src[y === h - 1 ? i : i + 4 * w]) / 615
-      const scale = 127.5 / Math.sqrt(1 + dx * dx + dy * dy)
+      const dx =
+        (slopes ? (slopes[i] - 128) / slopeScale : 0) +
+        (src[x === 0 ? i : i - 4] - src[x === w - 1 ? i : i + 4]) / 615
+      const dy =
+        (slopes ? (slopes[i + 1] - 128) / slopeScale : 0) +
+        (src[y === 0 ? i : i - 4 * w] - src[y === h - 1 ? i : i + 4 * w]) / 615
+      if (slopes) src[i + 1] += slopes[i + 3] - 128
+      // Give shallow slopes two more bits of precision through compression.
+      const scale = 127.5 / Math.sqrt(0.0625 + dx * dx + dy * dy)
       dst[i] = 127.5 + scale * dx
       dst[i + 1] = 127.5 + scale * dy
-      dst[i + 2] = 127.5 + scale
+      dst[i + 2] = 127.5 + scale * 0.25
       dst[i + 3] = 255
     }
+  if (slopes) physical.putImageData(packed, 0, 0)
   ctx.putImageData(image, 0, 0)
   const texture = new CanvasTexture(canvas)
   texture.flipY = false
@@ -84,7 +96,7 @@ for (const model of targets) {
   console.log('Building', model.name)
   const aircraft = model.build()
   const ao = bakeOcclusion(aircraft)
-  applyOcclusion(aircraft, ao)
+  applyOcclusion(aircraft, ao, false)
   await writeFile('assets/' + model.occlusion, ao)
   aircraft.traverse((mesh) => {
     if (!(mesh instanceof Mesh)) return
@@ -93,7 +105,8 @@ for (const model of targets) {
       material.map.userData.mimeType = 'image/jpeg'
       if (material.roughnessMap) material.roughnessMap.userData.mimeType = 'image/jpeg'
       if (material.bumpMap) {
-        material.normalMap = surfaceNormals(material.bumpMap.image)
+        material.normalMap = surfaceNormals(material.bumpMap)
+        material.normalScale.setScalar(0.25)
         material.bumpMap = null
         material.bumpScale = 1
       }

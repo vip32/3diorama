@@ -98,8 +98,22 @@ The P-51D flies over the North German plain on the Weser in October 1944. The ge
 
 Square orthophoto. Camera points vertically DOWN at 90 degrees, perfectly flat plan view, zero tilt. Reference only for palette, sunlight and film grain. Lower Saxony October 1944 from 1500 metres, 2 km wide. Hundreds of little fields in varied groups of parallel strips, dark brown furrows, pale stubble, olive winter wheat and pasture. Sparse hedges, small dark pine stands and gold tree crowns seen directly from above as dots, shadows to right. Two tiny clusters of red tile roof rectangles 8 pixels wide connected by a short straight tree-lined lane well inside frame. Only fields along all four edges, seamless repeating texture. Detailed natural colour aerial survey photography. No visible walls, trunks, perspective, horizon, sky, clouds, water, smoke, craters, aircraft, vehicles, people, modern structures, text, borders, map markings, illustration or CGI.
 
+## Matching the aircraft to the plates
+
+The [plate analysis](../tools/plates.ts) samples the centre 76% of each oblique image below the horizon. It excludes clipped colours and uses the brighter and darker tails of low-chroma areas to estimate the two illuminants. The correction stays partial because vegetation, snow or water can bias the estimate. Flat-patch detail sets the scale of the additional grain on the aircraft. The original viewing direction stays aligned with each landscape at the aircraft’s factory sun rotation. Rotating the sun turns the single-panorama scenes by the same angle.
+
+The [flight assumptions](../src/plateFlight.ts) follow the oblique image briefs where possible. Kursk uses 130 m between the low and high plates, and the Phantom uses an estimated 550 m above the valley. Speeds are approximate formation speeds. With a fixed aircraft and a tracking camera, transverse ground blur scales with speed and shutter duration and falls with slant distance. Near clouds use their actual sampled distances. Inspect a downward view and a level view at both ends of the shutter range.
+
 ## Collection
 
 The opening landscape in `collection/valley.webp` is an original AI-generated illustration of a mountain valley at sunrise. The custom SVG in `collection/mark.svg` echoes its peaks and winding river on a miniature base. Both belong to the collection as a whole.
 
 The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`. The MiG-21PF and P-51D cards come from 1920-pixel Formation exports.
+
+## Service wear
+
+Use low, moving glints to judge panel relief. The Leiston and Glen III photographs in the Mustang gallery guided the balance between uneven reflections on the fuselage and a smoother filled wing. The depth, individual dents and irregularity of each bay are artistic estimates. Use the existing seam, spar, hinge and fastener coordinates, keeping the Il-2's wooden aft fuselage clear of aluminium buckling. Ribbed fabric should have a soft draw between supports. Check with film off and the same camera at 0%, 100% and 200% panel relief.
+
+For a repeatable Mustang check, choose Profile at 110 mm, zoom in three steps, set Clear at 18:45, bank 4°, dive 0° and exposure −0.6 EV. Turn the sun from +110° to +145°. Watch the reflection move over the cowl, the metal below the sill and the rivet rows behind C5. Sheet colour and polish change at the lap joints. The narrower bays between stiffeners should bend the highlight without adding coloured stripes through the codes.
+
+The Bf 109 and Fw 190 use shallow fabric sag on ailerons, elevators and rudders. The metal flaps retain irregular highlights. The material distinction follows the [Bf 109 F technical evaluation, p. 3](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/bf-109f-evaluation.pdf#page=3) and [Malcolm Lowe’s Fw 190 construction description, p. 25](https://prussia.online/Data/Book/fo/focke-wulf-fw-190-2003/Lowe%20M.%20Focke-Wulf%20Fw%20190%20%282003%29%2C%20OCR.pdf#page=25). Rib spacing, tension and individual pressure marks are illustrative.

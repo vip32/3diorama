@@ -1,4 +1,5 @@
 import { openTuning } from '../tuning'
+import type { calibration } from './calibration'
 import './panel.css'
 import { createElement, RotateCcw } from 'lucide'
 import type { Model } from '../models'
@@ -8,6 +9,7 @@ import { comparison, type BeforePass } from './comparison'
 
 type Key = keyof Settings
 type Bridge = {
+  calibration: ReturnType<typeof calibration>
   state: Settings
   view: HTMLElement
   dimensions(): void
@@ -44,6 +46,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
       fillTint: 'Fill tint',
       rim: 'Rim light',
       reflections: 'Reflections',
+      bouncedLight: 'Bounced light',
     },
   ],
   [
@@ -66,7 +69,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
       bank: 'Bank angle',
       dive: 'Dive angle',
       canopy: 'Canopy shine',
-      blur: 'Propeller blur',
+      blur: 'Motion blur',
       shutter: 'Shutter',
       rpm: 'Propeller speed',
     },
@@ -78,6 +81,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
       exhaustSoot: 'Exhaust soot',
       gunResidue: 'Gun residue',
       paintWear: 'Paint wear',
+      panelRelief: 'Panel relief',
       walkwayWear: 'Walkway wear',
       grime: 'Oil & grime',
     },
@@ -128,7 +132,14 @@ function format(key: Key, value: number) {
   if (key === 'bank' || key === 'dive' || key === 'azimuth') return value + '°'
   if (key === 'cloud') return value + '%'
   if (key === 'shadowBias') return value.toFixed(5)
-  if (key === 'contactShading' || key === 'cloudShadows' || key === 'shadows' || key in weatheringDefaults)
+  if (
+    key === 'contactShading' ||
+    key === 'cloudShadows' ||
+    key === 'shadows' ||
+    key === 'panelRelief' ||
+    key === 'bouncedLight' ||
+    key in weatheringDefaults
+  )
     return Math.round(value * 100) + '%'
   if (key === 'visibility') return value + ' km'
   if (key === 'lens') return value + ' mm'
@@ -239,7 +250,7 @@ ${
     if (panel.hidden) return
     const locked = bridge.locked()
     const changed = (Object.keys(state) as Key[]).some((k) => state[k] !== aircraft.defaults[k])
-    reset.disabled = saving || (!changed && !inspect.checked)
+    reset.disabled = saving || (!changed && !inspect.checked && !reference.checked)
     reset.title = locked ? 'Reset tuning to saved project defaults' : 'Reset tuning to factory defaults'
     if (import.meta.env.DEV) {
       find('.unlock').hidden = find('.factory').hidden = !locked
@@ -310,6 +321,8 @@ ${
         row.title = 'Reduce surface speckling with a small negative offset. Large offsets can detach shadows.'
       if (key === 'shadowResolution')
         row.title = 'Higher resolutions show smaller details and use more graphics memory.'
+      if (key === 'panelRelief')
+        row.title = 'Oil-canning, dents, fastener dimples and fabric sag. Seams stay visible at zero.'
       if (key === 'weathering')
         row.title =
           'Scale all weathering effects. At 0% the effects are hidden and their individual levels stay editable.'
@@ -321,7 +334,7 @@ ${
       fields.push(() => {
         row.hidden =
           (key === 'dive' && !aircraft.adjustableDive) ||
-          (!aircraft.prop && (key === 'blur' || key === 'shutter' || key === 'rpm')) ||
+          (!aircraft.prop && key === 'rpm') ||
           (key === 'gunResidue' && (aircraft.id === 'f4' || aircraft.id === 'mig21'))
         input.disabled = inactive(key, state) || (key === 'shadowTint' && inspect.checked)
         if (input instanceof HTMLInputElement && input.type === 'checkbox')
@@ -361,6 +374,27 @@ ${
       }
     }
   }
+  const diagnostics = document.createElement('details')
+  diagnostics.innerHTML =
+    '<summary>Calibration</summary><label>Grey & chrome<input type="checkbox" name="referenceBalls"></label>'
+  diagnostics.append(bridge.calibration.output)
+  find('.modules').append(diagnostics)
+  const reference = diagnostics.querySelector('input')!
+  function references(enable: boolean) {
+    reference.checked = enable
+    bridge.calibration.show(enable)
+  }
+  reference.onchange = () => {
+    references(reference.checked)
+    compare.show('after')
+    sync()
+  }
+  diagnostics.ontoggle = () => {
+    if (diagnostics.open) {
+      diagnostics.scrollIntoView({ block: 'nearest' })
+      bridge.dimensions()
+    }
+  }
   function toggle(open: boolean) {
     launch.hidden = open
     launch.setAttribute('aria-expanded', String(open))
@@ -372,6 +406,7 @@ ${
       compare.ensure()
     } else {
       shadowView(false)
+      references(false)
       compare.show('after')
     }
   }
@@ -415,6 +450,7 @@ ${
   })
   reset.onclick = () => {
     shadowView(false)
+    references(false)
     apply(aircraft.defaults)
   }
   const fileInput = find<HTMLInputElement>('input[type=file]')

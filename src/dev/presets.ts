@@ -38,6 +38,8 @@ export const ranges = {
   gunResidue: [0, 2, 0.01],
   paintWear: [0, 2, 0.01],
   walkwayWear: [0, 2, 0.01],
+  panelRelief: [0, 2, 0.01],
+  bouncedLight: [0, 2, 0.01],
   grime: [0, 2, 0.01],
   bloom: [0, 4, 0.01],
   vignette: [0, 2, 0.01],
@@ -80,7 +82,12 @@ function valid(key: keyof Settings, v: unknown) {
 function readSettings(id: AircraftId, input: unknown): Settings {
   if (!record(input)) throw Error('Missing settings.')
   // Older version 1 presets predate the separate contact pass.
-  const value: Record<string, unknown> = { contactShading: factory[id].contactShading, ...input }
+  const value: Record<string, unknown> = {
+    contactShading: factory[id].contactShading,
+    panelRelief: 1,
+    bouncedLight: 1,
+    ...input,
+  }
   // Upgrade only wholly absent groups. Partially supplied groups must fail validation.
   for (const defaults of [shadowDefaults, weatheringDefaults]) {
     if (Object.keys(defaults).every((key) => !Object.hasOwn(input, key))) Object.assign(value, defaults)

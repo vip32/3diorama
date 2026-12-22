@@ -87,6 +87,7 @@
         <div id="marker" hidden></div>
       </div>
       <div id="shade"></div>
+      <div id="refining" hidden></div>
       <div id="loading" role="status" aria-atomic="true" data-startup>Loading diorama…</div>
       <header>
         <a
@@ -177,12 +178,12 @@
         </div>
         <div class="sliders" id="settings"></div>
         <div class="row shutter">
-          <label for="blur"><i data-lucide="fan"></i>Propeller blur</label>
+          <label for="blur"><i data-lucide="fan"></i>Motion blur</label>
           <input id="blur" type="checkbox" role="switch" checked />
         </div>
         <div class="row speed">
           <label for="shutter"><i data-lucide="aperture"></i>Shutter</label>
-          <select id="shutter" title="Simulated exposure time for the propeller">
+          <select id="shutter" title="Exposure time for the passing ground, clouds and propeller">
             <option value="100">1/100 s</option>
             <option value="125">1/125 s</option>
             <option value="200">1/200 s</option>
@@ -268,6 +269,20 @@
             <option value="1920">HD</option>
             <option value="2560">QHD</option>
             <option value="3840" selected>4K</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="tone"><i data-lucide="sun-medium"></i>Tone</label>
+          <select id="tone" aria-label="Tone mapping">
+            <option>ACES</option>
+            <option>AgX</option>
+          </select>
+        </div>
+        <div class="row" id="renderChoice" hidden>
+          <label for="renderMode"><i data-lucide="layers"></i>Render</label>
+          <select id="renderMode" title="Path tracing can take several minutes">
+            <option value="standard">Standard</option>
+            <option value="path">Path traced</option>
           </select>
         </div>
         <button id="save" class="pill white"><i data-lucide="download"></i>Save photo</button>

@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 const licenses = [
   'three',
+  'three-mesh-bvh',
   'lucide',
   '@fontsource-variable/inter',
   '@fontsource-variable/source-serif-4',

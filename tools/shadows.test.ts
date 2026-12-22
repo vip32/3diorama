@@ -71,6 +71,11 @@ test('the installed Three.js shaders apply cloud attenuation once and use vertex
     assert.match(source, /sunVisibility = .*getShadow\( directionalShadowMap/)
     assert.match(source, /highCloud\(point, solarDirection\)/)
     assert.match(source, /reflectedLight.indirectDiffuse \*= bounce \* cavity/)
+    assert.match(source, /returned \* material\.diffuseContribution \* cavity/)
+    assert.match(
+      source,
+      /returned \* material\.specularColorBlended\s*\* min\(1\.,blocked\*3\.\) \* \(1\.-localCoverage\)/,
+    )
     assert(!source.includes('#include <color_fragment>'))
   }
 })

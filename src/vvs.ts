@@ -130,6 +130,16 @@ export function armouredShell(s: number) {
   })
   line('#151912', 11.064, 1.298, 11.177, 1.757, 0.014)
   line('#151912', 11.064, 1.298, 11.306, 1.298, 0.009)
+  // Keep the wooden rear shell clear of metal ripples.
+  p.profile.panels([0.66, 1.124, 2.299, 2.815, 3.507], [1.568, 2.023, 2.459, 2.674, 3.3], 0.65)
+  p.profile.ribs(
+    () => 10.389,
+    () => 11.4,
+    Array.from({ length: 8 }, (_, i) => 0.45 + i * 0.174),
+    1,
+    true,
+  )
+  p.profile.bruises(0.74, 1.7, 1.83, 0.8, 14)
   // Removable cowl doors, engine rail fasteners and armour bolts.
   for (const x of [0.66, 1.124, 2.299, 2.815, 3.507, 3.944, 4.675, 5.199, 5.742, 6.284]) {
     joint(x, 1.568, x, 3.3, 0.005)
@@ -198,7 +208,18 @@ export function stormWing(side: number, top: boolean, leadingEdge: (z: number) =
         : 'M0 .04 Q1.62 -.3 2.453 1.073 T4.4 1.93 V3.042 Q1.865 3.67 0 2.278Z M0 3.43 Q2.852 4.05 2.09 5.473 Q1.769 6.807 3.148 7.822 L1.93 7.641 C1.698 6.606 1.425 5.26 0 4.36Z',
     )
   } else star(p, 2.025, 5.31, 0.854, -Math.PI / 2)
-  for (const z of [0.61, 1.102, 1.429, 2.052, 2.135, 2.521, 2.937, 3.225]) {
+  const ribs = [0.61, 1.102, 1.429, 2.052, 2.135, 2.521, 2.937, 3.225]
+  p.profile.panels([0.165, 0.997, 1.36, 2.327, 3.148, 4.198], ribs)
+  p.profile.knocks((z) => leadingEdge(z) - 2.02, 0.65, 3.2, 12)
+  const edge = (z: number) => 3.366 - (z - 3.896) * 0.174
+  p.profile.ribs(
+    (z) => edge(z) - 0.312,
+    edge,
+    Array.from({ length: 16 }, (_, i) => 3.896 + i * 0.186),
+    1,
+    true,
+  )
+  for (const z of ribs) {
     joint(0.165, z, 4.198, z)
     rivets(0.293, z + 0.02, 4.058, z + 0.02, 0.05, 0.004)
     p.layer('base', () => stain(2.18, z, 1.63, 0.023, '#20170747'))

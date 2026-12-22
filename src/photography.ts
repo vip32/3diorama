@@ -12,6 +12,7 @@ export function contactPass(depth: T.DepthTexture) {
     magFilter: T.NearestFilter,
   })
   const uniforms = T.UniformsUtils.clone(GTAOShader.uniforms)
+  const rotation = { value: 0 }
   uniforms.tNoise.value = generateMagicSquareNoise()
   uniforms.tDepth.value = depth
   // Limit the search to nearby fittings. The baked hemisphere already
@@ -23,14 +24,25 @@ export function contactPass(depth: T.DepthTexture) {
   const quad = new FullScreenQuad(
     new T.ShaderMaterial({
       ...GTAOShader,
-      uniforms,
+      uniforms: { ...uniforms, rotation },
+      fragmentShader:
+        'uniform float rotation;\n' +
+        GTAOShader.fragmentShader.replace('float angle = float(i)', 'float angle = rotation + float(i)'),
       defines: { ...GTAOShader.defines, NORMAL_VECTOR_TYPE: 0 },
       depthTest: false,
       depthWrite: false,
     }),
   )
-  function render(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, w: number, h: number) {
-    target.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
+  function render(
+    renderer: T.WebGLRenderer,
+    camera: T.PerspectiveCamera,
+    w: number,
+    h: number,
+    angle = 0,
+    full = false,
+  ) {
+    rotation.value = angle
+    target.setSize(full ? w : Math.ceil(w / 2), full ? h : Math.ceil(h / 2))
     uniforms.resolution.value.set(target.width, target.height)
     uniforms.cameraProjectionMatrix.value.copy(camera.projectionMatrix)
     uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse)
@@ -130,11 +142,12 @@ export function highlightPass(negative: T.Texture, glazing: ReturnType<typeof gl
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   })
+  const source = { value: negative }
   const quad = new FullScreenQuad(
     new T.ShaderMaterial({
       uniforms: {
         ...glazing.uniforms,
-        source: { value: negative },
+        source,
         knee: { value: negative.type === T.HalfFloatType ? 0.82 : 0.65 },
       },
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
@@ -160,7 +173,8 @@ export function highlightPass(negative: T.Texture, glazing: ReturnType<typeof gl
       depthWrite: false,
     }),
   )
-  function render(renderer: T.WebGLRenderer, w: number, h: number) {
+  function render(renderer: T.WebGLRenderer, w: number, h: number, image = negative) {
+    source.value = image
     target.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     renderer.setRenderTarget(target)
     quad.render(renderer)

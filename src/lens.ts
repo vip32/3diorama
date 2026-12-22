@@ -1,7 +1,17 @@
 import * as T from 'three'
+import { direct, type Measure } from './dev/calibration'
 import { contactPass, highlightPass, compositePane, glazingPass, type Hood } from './photography'
+import type { ExposureSample } from './settle'
+import { plateLooks } from './plateLooks'
+import type { ScreenReflections } from './reflections'
 import type { Settings } from './settings'
 
+export type TraceSample = (
+  scene: T.Scene,
+  camera: T.PerspectiveCamera,
+  film: T.WebGLRenderTarget,
+  index: number,
+) => void
 export type FilmStyle = 'off' | 'mono' | 'colour'
 
 // One exposure and one optical transfer curve for sky, glass and airframe.
@@ -11,10 +21,12 @@ const develop = `
 ${compositePane}
 uniform sampler2D negative, depth, contactMap, highlights;
 uniform float contactAmount;
-uniform bool inspect;
+uniform bool inspect, resolved;
+uniform float weight, diffraction;
 uniform float zNear, zFar, focus, apertureScale, quality;
 uniform bool monochrome, historicalColour;
 uniform float grainAmount, bloomAmount, falloff, contrast, saturation;
+uniform vec2 plateGrain;
 uniform vec3 printTint;
 uniform vec2 pixel;
 varying vec2 st;
@@ -109,6 +121,22 @@ float contactAt(float z){
   }
   return min(.85,contactAmount*shade/max(1.,support));
 }
+// A stopped-down eight-blade aperture throws four pairs of rays. Only
+// compact, overexposed highlights survive the threshold on the bloom mip.
+vec3 spikes(){
+  vec3 rays=vec3(0.);
+  vec2 dir=vec2(1.,0.);
+  for(int axis=0;axis<4;axis++){
+    for(int i=1;i<=3;i++){
+      float r=float(i*i);
+      vec2 stepUV=dir*pixel*max(4.,.0018/min(pixel.x,pixel.y))*r;
+      rays+=max(vec3(0.),textureLod(highlights,st+stepUV,0.).rgb-2.)/r;
+      rays+=max(vec3(0.),textureLod(highlights,st-stepUV,0.).rgb-2.)/r;
+    }
+    dir=.707107*vec2(dir.x-dir.y,dir.x+dir.y);
+  }
+  return .011*diffraction*rays;
+}
 vec3 glow(){
   // Scale scattering with the print, retaining a tight core and a diffuse veil.
   float lod=max(0.,log2(.005/max(pixel.x,pixel.y)));
@@ -135,6 +163,21 @@ void main(){
     color*=1.-contact*indirect*(1.-smoothstep(.8,4.,coc));
   }
   color=glazed(color,gl_FragCoord.xy);
+  if(weight>0.){
+    gl_FragColor=vec4(color,weight);
+    return;
+  }
+  if(resolved){
+    // Lateral colour increases gently towards the corners of the lens.
+    vec2 shift=radial*dot(radial,radial)*.0011;
+    color.r=textureLod(negative,st+shift,0.).r;
+    color.b=textureLod(negative,st-shift,0.).b;
+    if(bloomAmount>0.){
+      // A wide, weak veil redistributes light from a backlit sky.
+      color=mix(color,textureLod(highlights,st,7.).rgb,.009*bloomAmount);
+      if(diffraction>0.)color+=spikes()*bloomAmount;
+    }
+  }
   vec3 bloom=bloomAmount>0. ? glow() : vec3(0.);
   color+=bloom*(.083*bloomAmount);
   color*=1.027-.39*falloff*dot(radial,radial);
@@ -152,6 +195,10 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   vec3 film=gl_FragColor.rgb;
+  // Reproduce the oblique plate's measured high-frequency texture on
+  // rendered surfaces before adding shared stock grain. Keep the pattern
+  // fixed on the print, never on a moving facet or an aperture sample.
+  if(surface)film+=grain(gl_FragCoord.xy*plateGrain.y+91.)*plateGrain.x*grainAmount;
   float l=dot(film, vec3(.2126,.7152,.0722));
   float fine=seed+noise(gl_FragCoord.yx+79.)-1.;
   vec2 paper=radial*min(pixel.x,pixel.y)/pixel;
@@ -169,7 +216,12 @@ void main(){
   gl_FragColor=vec4(((film-.5)*contrast+.5)*printTint,1.);
 }`
 
-export function lens(renderer: T.WebGLRenderer, software: boolean) {
+export function lens(
+  renderer: T.WebGLRenderer,
+  software: boolean,
+  terrain?: () => keyof typeof plateLooks,
+  reflection?: ScreenReflections,
+) {
   const half = renderer.extensions.has('EXT_color_buffer_float')
   const film = new T.WebGLRenderTarget(1, 1, {
     type: half ? T.HalfFloatType : T.UnsignedByteType,
@@ -178,6 +230,9 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
     samples: 4,
   })
+  // Hardware blending on RGBA16F implements mean(n) = mix(mean(n-1),
+  // frame, 1/n). No second full-size history texture or readback required.
+  const mean = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false })
   const contacts = contactPass(film.depthTexture!)
   const glazing = glazingPass(film)
   const highlights = highlightPass(film.texture, glazing)
@@ -187,6 +242,9 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     contactAmount: { value: 0 },
     highlights: { value: highlights.texture },
     inspect: { value: false },
+    resolved: { value: false },
+    weight: { value: 0 },
+    diffraction: { value: 0 },
     negative: { value: film.texture },
     depth: { value: film.depthTexture },
     zNear: { value: 0 },
@@ -195,6 +253,7 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     apertureScale: { value: 0 },
     quality: { value: 0 },
     grainAmount: { value: 1 },
+    plateGrain: { value: new T.Vector2() },
     bloomAmount: { value: 1 },
     falloff: { value: 1 },
     saturation: { value: 1 },
@@ -213,6 +272,18 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     vertexShader: `varying vec2 st; void main(){st=uv; gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: develop,
   })
+  const integrate = new T.ShaderMaterial({
+    uniforms,
+    vertexShader: material.vertexShader,
+    fragmentShader: material.fragmentShader,
+    toneMapped: false,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    blending: T.CustomBlending,
+    blendSrc: T.SrcAlphaFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+  })
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material)
   quad.frustumCulled = false
   layer.add(quad)
@@ -230,11 +301,18 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     photo: boolean,
     lighting: string,
     inspect = false,
+    sample?: ExposureSample & { residual: number },
+    trace?: TraceSample,
+    measure: Measure = direct,
   ) => {
     const { lens: focal, aperture: fStop, film: filmStyle } = state
+    uniforms.resolved.value = false
+    uniforms.weight.value = 0
+    uniforms.diffraction.value = T.MathUtils.smoothstep(fStop, 5.6, 16)
+    uniforms.negative.value = film.texture
     uniforms.grainAmount.value = state.grain
     uniforms.inspect.value = inspect
-    uniforms.contactAmount.value = drag ? 0 : state.contactShading * 0.74
+    uniforms.contactAmount.value = drag || trace ? 0 : state.contactShading * 0.74
     uniforms.bloomAmount.value = inspect || drag ? 0 : state.bloom
     uniforms.falloff.value = state.vignette
     uniforms.saturation.value = state.saturation
@@ -242,7 +320,7 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     uniforms.printTint.value.set(state.printTint).convertLinearToSRGB()
     const { x: w, y: h } = renderer.getDrawingBufferSize(new T.Vector2())
     // Bound the multisample allocation for very large square prints.
-    const samples = w * h > sampleBudget || (software && drag) ? 0 : 4
+    const samples = w * h > sampleBudget || (software && drag) || trace || (sample && !software) ? 0 : 4
     if (film.samples !== samples) {
       film.dispose()
       film.samples = samples
@@ -252,11 +330,22 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
     uniforms.zFar.value = camera.far
     const f = focal / 1000
     const sensorWidth = Math.max(0.036, (0.0225 * w) / h)
+    if (terrain) {
+      const look = plateLooks[terrain()]
+      const degreesPerPixel = T.MathUtils.radToDeg(sensorWidth / (w * f))
+      uniforms.plateGrain.value.set(3.2 * look.noise, Math.min(1, look.pxPerDegree * degreesPerPixel))
+    }
     const plane = Math.max(distance, f + 0.12)
     uniforms.focus.value = 1 / plane
     uniforms.apertureScale.value = (((((f * f) / (2 * fStop)) * plane) / (plane - f)) * w) / sensorWidth
     uniforms.quality.value =
       !state.depthOfField || drag ? 0 : photo ? (software ? 14 : 24) : software ? 8 : 16
+    if (sample) {
+      // Only fill the gaps between aperture samples. Defocused geometry
+      // already occludes the sky and adjacent panels in each exposure.
+      uniforms.apertureScale.value *= sample.residual
+      if (!software) uniforms.quality.value = Math.min(uniforms.quality.value, photo ? 8 : 5)
+    }
     uniforms.monochrome.value = filmStyle === 'mono'
     uniforms.historicalColour.value = filmStyle === 'colour'
     uniforms.pixel.value.set(1 / w, 1 / h)
@@ -272,31 +361,65 @@ export function lens(renderer: T.WebGLRenderer, software: boolean) {
       ...camera.matrixWorld.elements,
       ...camera.projectionMatrix.elements,
     ].join()
-    if (previous !== key) {
+    if (sample || previous !== key) {
       renderer.setRenderTarget(film)
       // Focus and contact depth belong to the scene visible through
       // the canopy. Keep the near reflection separate until after focus.
       const separate = !drag && !inspect && state.canopy > 0
       try {
         canopy.visible = drag && !inspect && state.canopy > 0
-        renderer.render(scene, camera)
+        if (trace && sample) trace(scene, camera, film, sample.index)
+        else {
+          const local = sample && !drag && !inspect && state.reflections > 0 ? reflection : undefined
+          if (local && sample) local.begin(sample.index, camera)
+          measure('Geometry', () => renderer.render(scene, camera))
+          if (local && sample?.index === 0) measure('Reflected image', () => local.capture(film, camera))
+        }
       } finally {
+        reflection?.end()
         canopy.visible = true
       }
-      if (separate) glazing.render(renderer, camera, canopy)
+      if (separate) measure('Glass', () => glazing.render(renderer, camera, canopy))
       else glazing.uniforms.paneBounds.value.set(0, 0, 0, 0)
       hasContacts = hasHighlights = false
-      previous = key
+      previous = sample ? '' : key
     }
     if (!hasContacts && uniforms.contactAmount.value > 0) {
-      contacts.render(renderer, camera, w, h)
+      measure('Contact', () =>
+        contacts.render(renderer, camera, w, h, sample?.contact, !!sample && photo && !software),
+      )
       hasContacts = true
     }
+    if (sample) {
+      mean.setSize(w, h)
+      uniforms.weight.value = 1 / (sample.index + 1)
+      const clear = renderer.autoClear
+      try {
+        renderer.autoClear = sample.index === 0
+        renderer.setRenderTarget(mean)
+        quad.material = integrate
+        measure('Integrate', () => renderer.render(layer, screen))
+      } finally {
+        renderer.autoClear = clear
+        quad.material = material
+        renderer.setRenderTarget(null)
+      }
+      // Resizing the drawing buffer clears the viewer. During a long
+      // export, show the first pair and regular updates as it converges.
+      const done = sample.index + 1
+      if (done !== 2 && !sample.last && done % (photo ? 8 : 2)) return
+      uniforms.negative.value = mean.texture
+      uniforms.resolved.value = true
+      uniforms.weight.value = 0
+      uniforms.quality.value = 0
+      uniforms.contactAmount.value = 0
+      glazing.uniforms.paneBounds.value.set(0, 0, 0, 0)
+    }
     if (!hasHighlights && uniforms.bloomAmount.value > 0) {
-      highlights.render(renderer, w, h)
+      measure('Bloom', () => highlights.render(renderer, w, h, uniforms.negative.value))
       hasHighlights = true
     }
     renderer.setRenderTarget(null)
-    renderer.render(layer, screen)
+    measure('Develop', () => renderer.render(layer, screen))
   }
 }

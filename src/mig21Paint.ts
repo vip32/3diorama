@@ -22,6 +22,7 @@ export function bare(p: Sheet, w: number, h: number) {
   p.metal.fillRect(0, 0, w, h)
 }
 export function skins(p: Sheet, xs: number[], ys: number[]) {
+  p.profile.panels(xs, ys)
   const tones = ['#c7c8c31c', '#9b9f9f24', '#c9c2ae1a', '#a2a9b221', '#00000000']
   const polish = ['#7d46d860', '#8a68ac58', '#8452c040', '#8a5cb070']
   for (let i = 0; i < xs.length - 1; i++)
@@ -54,6 +55,7 @@ export function studs(p: Sheet, x: number, y: number, u: number, v: number, pitc
   for (let i = 0; i <= n; i++) {
     const px = x + ((u - x) * i) / n,
       py = y + ((v - y) * i) / n
+    p.profile.fastener(px, py, r)
     p.metal.fillStyle = '#7458c4'
     p.metal.beginPath()
     p.metal.arc(px, py, r * 1.3, 0, Math.PI * 2)
@@ -76,6 +78,7 @@ export function seam(p: Sheet, x: number, y: number, u: number, v: number, t = 0
 // A flush access panel in bare metal, with its fastener ring.
 export function hatch(p: Sheet, x: number, y: number, w: number, h: number) {
   p.c.beginPath()
+  p.profile.cover(x, y, w, h)
   p.c.roundRect(x, y, w, h, 0.015)
   p.c.lineWidth = 0.004
   p.c.strokeStyle = '#1a1c1e90'
@@ -152,6 +155,7 @@ export function migBody(s: number) {
     frames(p, xs, 0, 3)
     for (const y of ys.slice(1, -1)) seam(p, xs[0], y, xs.at(-1)!, y, 0.005)
   }
+  p.profile.bruises(2, 0.46, 9.89, 2.1, 83)
   // Main production break ahead of the afterburner and the heat-tinted tail.
   seam(p, 10.05, 0, 10.05, 3, 0.012)
   studs(p, 10.08, 0, 10.08, 3, 0.03, 0.005)
@@ -228,6 +232,7 @@ export function migWing(s: number, upper: boolean) {
   bare(p, 5.3, 3.6)
   const zs = [0.55, 0.95, 1.4, 1.93, 2.4, 2.9, 3.6]
   skins(p, [0, 1.2, 2.2, 3.1, 3.9, 4.71, 5.3], zs)
+  p.profile.knocks((z) => 1.5396 * z - 0.77, 0.6, 3.43, 14)
   // Spars run parallel to the trailing edge; ribs follow the airflow.
   for (const x of [2.2, 3.1, 3.9]) joint(x, 0.6, x, 3.4 - (3.9 - x) * 0.6, 0.005)
   for (const z of zs.slice(1, -1)) {

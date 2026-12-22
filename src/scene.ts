@@ -1,11 +1,17 @@
+import { screenReflections } from './reflections'
 import { tuningEnabled } from './tuning'
+import { calibration as createCalibration, direct } from './dev/calibration'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Model, Settings } from './models'
 import type { CameraOffset } from './variations'
 import type { BeforePass } from './dev/comparison'
-import { lens } from './lens'
+import { lens, type TraceSample } from './lens'
+import { exposureSample, sampleCamera, sampleSun, type ExposureSample } from './settle'
 import type { Hood } from './photography'
+import { plateLooks } from './plateLooks'
+import { flights, velocity } from './plateFlight'
+import { cloudTransmittance } from './cloudShadow'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
@@ -33,15 +39,17 @@ import weather from '../assets/weather.png'
 
 const maps = import.meta.glob<string>('../assets/*.bin', { eager: true, query: '?inline', import: 'default' })
 const { degToRad } = T.MathUtils
-// Heading offsets that place each panorama's centre in its opening views.
-const PLATE_TURN = { jungle: 0.455, delta: 0.455, barbarossa: 0.455, kanal: 0.455, weser: 0.455 }
 // This backdrop samples distant sky plates by view direction. The low and high
 // elevations fade out instead of sampling an adjacent row of the weather atlas.
 const skyShader = `
 uniform sampler2D clouds, atlas, nadir, volumeLayer, landscape, overhead, nearField;
 uniform bool winter, steppe, tropical;
 ${skyDirection}
-uniform float level, clarity, warmth, hazeStrength, plateTurn;
+uniform float level, clarity, warmth, hazeStrength, plateRotation;
+uniform vec3 travel, hazeColor, plateSun, plateShade;
+uniform vec2 softFocus;
+uniform float heightAGL, extinction, plateMid, plateWhite, groundShadow;
+${cloudTransmittance}
 uniform vec3 skyTint, cloudTint;
 ${highCloud}
 uniform int weather;
@@ -53,7 +61,10 @@ uniform mat4 invProj;
 // them with the computed radiance, haze and cloud transmittance.
 vec3 expandPlate(vec3 c){
   vec3 c2=clamp(c*c,0.,1.16);
-  return .73*c2+.86*c2*c2*c2*c2;
+  // Keep the relative exposure of the commissioned plates. Align the
+  // shoulder gently, preserving bright snow and low-key woodland.
+  float shoulder=clamp(.65/plateWhite,.85,1.15);
+  return .73*c2+.86*shoulder*c2*c2*c2*c2;
 }
 // Overlap both pairs of margins to keep a consistent terrain scale in
 // steep views without a discontinuity at the edge of the aerial plate.
@@ -67,7 +78,13 @@ vec3 tiledAerial(vec2 position){
   return mix(other,row,w.y);
 }
 void main(){
-  vec3 dir=skyDirection();
+  vec3 rayDir=skyDirection();
+  // Track the aircraft through the exposure. Camera translation gives
+  // the ground a parallax shift proportional to inverse slant distance.
+  vec3 dir=normalize(rayDir+travel*max(0.,-rayDir.y)/heightAGL);
+  if(!panorama)dir=normalize(dir+vec3(softFocus,0.)*mat3(viewMatrix));
+  float ca=cos(plateRotation),sa=sin(plateRotation);
+  dir.xz=mat2(ca,-sa,sa,ca)*dir.xz;
   // Overlap the two edges of the horizon plate and blend into a separate
   // nadir projection as the camera looks down. No polar texture pinching.
   float heading=atan(-dir.x,-dir.z)+.66;
@@ -141,7 +158,7 @@ void main(){
     // Keep the distant ridges level through an orbit. Crossfade the two
     // tree-lined margins, then project the independent vertical aerial below.
     float turn=heading+.07;
-    float x=fract(plateTurn+(turn*6.+.16*sin(3.*turn))/6.2831853)*.89;
+    float x=fract(.455+(turn*6.+.16*sin(3.*turn))/6.2831853)*.89;
     vec2 uv=vec2(x,clamp(.952+1.85*elevation,.002,.998));
     vec3 valley=mix(textureLod(landscape,uv+vec2(.89,0.),0.).rgb,
                     textureLod(landscape,uv,0.).rgb,smoothstep(.0,.11,x));
@@ -151,6 +168,8 @@ void main(){
     if(weather==3)terrain*=vec3(.47,.54,.67);
     color=mix(terrain,color,smoothstep(.001,.043,elevation));
   }
+  dir=rayDir;
+  elevation=asin(clamp(dir.y,-1.,1.));
   vec3 clearSky=skylight(dir);
   float toward=max(dot(dir,sunVector),0.);
   float sunAltitude=sunVector.y;
@@ -159,9 +178,20 @@ void main(){
   float horizon=exp(-abs(elevation)*5.5);
   float lum=dot(color,vec3(.299,.587,.114));
   float warm=warmth*(.46+.54*toward);
-  vec3 highlight=mix(vec3(.961,.989,1.034),vec3(1.76,.858,.411),warm);
+  // Adapt clipped, display-referred plates using measured neutral patches.
+  // Limit the correction since some low-chroma candidates are still foliage.
+  vec3 source=mix(plateShade,plateSun,smoothstep(plateMid*.72,plateWhite,lum));
+  vec3 direct=sunlight/max(.15,dot(sunlight,vec3(.299,.587,.114)));
+  vec3 highlight=mix(vec3(1.),direct,.65)*(1.+.12*warm);
   vec3 shade=mix(vec3(.91,.967,1.056),vec3(.672,.746,.933),warm);
-  vec3 plate=expandPlate(color)*mix(shade,highlight,smoothstep(.35,.91,lum));
+  vec3 plate=expandPlate(color)*mix(shade,highlight,smoothstep(.35,.91,lum))/mix(vec3(1.),source,.55);
+  // Over short slant paths the very same cumulus can shade the
+  // photographed ground. Fade before the local bank ends.
+  if(groundShadow>0. && dir.y<-.01){
+    float distanceAGL=heightAGL/(-dir.y);
+    float projected=1.-smoothstep(530.,810.,distanceAGL);
+    if(projected>0.)plate*=mix(1.,cloudSun(dir*distanceAGL+travel),.38*groundShadow*projected);
+  }
   plate+=vec3(.25,.06,.012)*horizon*warm*lum;
   float sundown=smoothstep(-.14,.095,sunAltitude);
   plate*=mix(vec3(.049,.079,.186),vec3(1.),sundown);
@@ -183,9 +213,11 @@ void main(){
     veil*=smoothstep(.005,.111,dir.y)*(weather==0?.087:.31);
     sky=mix(sky,vec3(.814,.884,.942)*highlight*(.08+sundown),veil);
   }
-  vec3 haze=mix(vec3(.213,.284,.409),mix(vec3(.56,.685,.813),vec3(.855,.496,.284),warm),float(weather!=3));
-  haze*=mix(vec3(.086,.155,.295),vec3(1.),sundown);
-  float optical=exp(-.16*hazeStrength*(1.-clarity)/max(.08,abs(dir.y)+.079));
+  vec3 haze=hazeColor;
+  // Distant plates already carry clear-day atmospheric perspective.
+  // Only add the excess path over the reference 50 km visibility.
+  float optical=exp(-max(0.,extinction-hazeStrength*.003912/50.)*
+                    min(12000.,heightAGL/max(.08,abs(dir.y)+.079)));
   if(weather==0) {
     // At shallow depression angles the path to the coast is many times
     // longer than the aircraft's height above sea level.
@@ -208,14 +240,8 @@ void main(){
       bank+=texture2D(volumeLayer,st+stepUV*vec2(x,y)*(panorama?.73:.84))*k;
     }
   }
-  if(bank.a>.004){
-    vec3 local=clamp(bank.rgb/bank.a,0.,1.);
-    float l=dot(local,vec3(.299,.587,.114));
-    vec3 illuminated=expandPlate(local)*mix(shade,highlight,smoothstep(.42,.93,l));
-    illuminated*=mix(vec3(.045,.091,.18),vec3(1.),sundown);
-    illuminated+=.11*sunlight*pow(toward,12.)*l;
-    color=mix(color,mix(haze,illuminated*cloudTint,.58+.42*clarity),bank.a);
-  }
+  // Volumetric clouds already hold premultiplied, linear radiance.
+  color=color*(1.-bank.a)+bank.rgb*cloudTint;
   gl_FragColor=vec4(color,panorama ? 1. : 0.);
 }`
 
@@ -223,27 +249,32 @@ function atmosphere(
   texture: T.Texture,
   atlas: T.Texture,
   ground: T.Texture,
-  volume: T.Texture,
-  radiance: T.Texture,
-  field: T.Data3DTexture,
+  volume: ReturnType<typeof cloudVolume>,
 ) {
   const mat = new T.ShaderMaterial({
     uniforms: {
+      ...volume.shared,
       clouds: { value: texture },
       panorama: { value: false },
-      volumeLayer: { value: volume },
+      volumeLayer: { value: volume.map },
       atlas: { value: atlas },
       nadir: { value: ground },
       winter: { value: false },
       steppe: { value: false },
       tropical: { value: false },
-      plateTurn: { value: 0.455 },
+      plateRotation: { value: 0 },
+      softFocus: { value: new T.Vector2() },
+      heightAGL: { value: 1 },
+      plateSun: { value: new T.Vector3() },
+      plateShade: { value: new T.Vector3() },
+      plateMid: { value: 0.4 },
+      plateWhite: { value: 0.7 },
+      groundShadow: { value: 0 },
       landscape: { value: null as T.Texture | null },
       overhead: { value: null as T.Texture | null },
       nearField: { value: null as T.Texture | null },
       invProj: { value: new T.Matrix4() },
-      sunVector: { value: new T.Vector3() },
-      cloudNoise: { value: field },
+      cloudNoise: { value: volume.noise },
       veilScale: { value: 1 },
       warmth: { value: 0 },
       weather: { value: 1 },
@@ -252,8 +283,6 @@ function atmosphere(
       hazeStrength: { value: 1 },
       skyTint: { value: new T.Color() },
       cloudTint: { value: new T.Color() },
-      radiance: { value: radiance },
-      sunlight: { value: new T.Color() },
     },
     vertexShader: viewRay,
     fragmentShader: skyShader,
@@ -272,7 +301,11 @@ export async function makeScene(
   state: Settings,
   model: Model,
   onOrbit: () => void,
-  progress: { scenery(done: number, total: number): void; beforeBuild(): Promise<void> },
+  progress: {
+    scenery(done: number, total: number): void
+    beforeBuild(): Promise<void>
+    refining?(done: number, total: number): void
+  },
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -354,11 +387,13 @@ export async function makeScene(
     kanal: [coast, hedges],
     weser: [lowerSaxony, farmland],
   }
-  const volume = cloudVolume(software)
-  const shadows = aircraftShadows(volume.noise, tuningEnabled)
   const air = daylight()
-  const develop = lens(renderer, software)
-  const sky = atmosphere(clouds, atlas, ground, volume.map, air.map, volume.noise)
+  const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map)
+  const reflected = screenReflections(renderer, software)
+  const shadows = aircraftShadows(volume.noise, tuningEnabled, volume.shadow, reflected)
+  const calibration = tuningEnabled ? createCalibration(renderer, scene, invalidate) : undefined
+  const develop = lens(renderer, software, () => model.terrain, reflected)
+  const sky = atmosphere(clouds, atlas, ground, volume)
   const uniforms = sky.material.uniforms
   const bank = new T.Group()
   scene.add(sky, bank)
@@ -395,6 +430,7 @@ export async function makeScene(
     return [
       state.cloudDensity,
       state.cloudScale,
+      state.cloudShadows,
       state.haze,
       state.cloudTint,
       state.skyTint,
@@ -417,6 +453,8 @@ export async function makeScene(
       state.cloudShadows,
       state.weatherCoupling,
       state.rpm,
+      state.panelRelief,
+      state.bouncedLight,
       ...weatheringLevels(state),
     ].join()
   }
@@ -514,7 +552,7 @@ export async function makeScene(
   }
   let before: BeforePass | undefined
   let shadowView = false
-  function draw(photo = false) {
+  function draw(photo = false, sample?: ExposureSample, trace?: TraceSample) {
     camera.updateMatrixWorld()
     const at = focussed ? bank.localToWorld(focusPoint.clone()) : controls.target.clone()
     const focusDepth = -at.applyMatrix4(camera.matrixWorldInverse).z
@@ -539,16 +577,30 @@ export async function makeScene(
         inspect,
       )
     }
-    render(state, focusDepth, photo, inspect)
+    render(state, focusDepth, photo, inspect, sample, trace)
   }
-  function render(state: Settings, focusDepth: number, photo: boolean, inspect: boolean) {
+  function render(
+    state: Settings,
+    focusDepth: number,
+    photo: boolean,
+    inspect: boolean,
+    sample?: ExposureSample,
+    trace?: TraceSample,
+  ) {
+    volume.prepare(renderer, state, uniforms.sunVector.value)
+    const measure = calibration?.output.offsetWidth ? calibration.measure : direct
+    volume.sample(sample?.index ?? 0, sample?.count ?? 1, sample?.shutter ?? 0, sample?.cloud ?? 0)
     if (!inspect) {
-      air.render(renderer)
-      reflections(state, !!restoreTimer)
-      volume.render(renderer, camera, state, uniforms.sunVector.value, !!restoreTimer, photo)
-      uniforms.invProj.value.copy(camera.projectionMatrixInverse)
+      measure('Sky', () => air.render(renderer))
+      measure('Reflections', () => reflections(state, !!restoreTimer))
     }
+    calibration?.place(
+      camera,
+      focusDepth,
+      !inspect && !photo && !document.body.classList.contains('hud-hidden'),
+    )
     const lighting = [
+      calibration?.references.visible,
       model.id,
       skyKey,
       shellKey,
@@ -566,7 +618,57 @@ export async function makeScene(
       state.blur,
     ].join()
     if (!inspect) {
-      develop(scene, camera, canopy, state, focusDepth, !!restoreTimer, photo, lighting)
+      const { eye: view, residual } = sample
+        ? sampleCamera(
+            camera,
+            sample,
+            canvas.width,
+            canvas.height,
+            focusDepth,
+            state.lens,
+            state.depthOfField ? state.aperture : Infinity,
+            software,
+          )
+        : { eye: camera, residual: 1 }
+      measure('Clouds', () =>
+        volume.render(renderer, view, state, uniforms.sunVector.value, !!restoreTimer, photo),
+      )
+      // Spread an enlarged backdrop over a fraction of a source pixel in
+      // angular space. Reuse the aperture sample rather than blur the subject.
+      const sourcePitch = degToRad(1 / plateLooks[model.terrain].pxPerDegree)
+      const sensorPitch = 2 / (view.projectionMatrix.elements[5] * canvas.height)
+      uniforms.softFocus.value.set(0, 0)
+      if (photo && sample && state.depthOfField)
+        uniforms.softFocus.value
+          .copy(sample.plate)
+          .multiplyScalar(0.32 * Math.max(0, sourcePitch - sensorPitch))
+      uniforms.invProj.value.copy(view.projectionMatrixInverse)
+      // The lighting panorama and hood probe are independent of a single
+      // exposure. Only the taking camera sees a sampled sun and tighter map.
+      const restore = sample && sampleSun(sun, sample, view, outline, bank.quaternion)
+      if (restore) renderer.shadowMap.needsUpdate = true
+      try {
+        develop(
+          scene,
+          view,
+          canopy,
+          state,
+          focusDepth,
+          !!restoreTimer,
+          photo,
+          lighting,
+          false,
+          sample && { ...sample, residual },
+          trace,
+          measure,
+        )
+      } finally {
+        if (calibration) calibration.references.visible = false
+        if (restore) {
+          restore()
+          renderer.shadowMap.needsUpdate = true
+        }
+      }
       return
     }
 
@@ -585,19 +687,63 @@ export async function makeScene(
       camera.layers.mask = mask
     }
   }
+  const progressive = type === T.HalfFloatType
+  const canTrace = progressive && !software
+  const mobile = matchMedia('(pointer:coarse)').matches
+  let revision = 0
+  let refining: Promise<void> | undefined
+  let exporting: AbortController | undefined
+  async function refine(ticket: number) {
+    const count = software ? 2 : mobile ? 8 : 32
+    progress.refining?.(0, count)
+    for (let i = 0; i < count; i++) {
+      // Bound the command queue so orbiting can interrupt even a slow GPU.
+      await gpuReady()
+      if (ticket !== revision || gl.isContextLost()) return
+      draw(false, exposureSample(i, count))
+      progress.refining?.(i + 1, count)
+    }
+  }
+  function stopRefining() {
+    revision++
+    if (refining) {
+      refining = undefined
+      progress.refining?.(0, 0)
+    }
+  }
   function invalidate() {
+    stopRefining()
+    exporting?.abort()
     if (!queued)
       queued = requestAnimationFrame(() => {
         queued = 0
+        canvas.toggleAttribute('data-interactive', !!restoreTimer)
         draw()
+        // The comparison tool stores one matching reference frame. Keep
+        // both sides on that identical quality tier while it is visible.
+        if (!progressive || restoreTimer || before || shadowView || exporting) return
+        const ticket = revision
+        refining = refine(ticket).finally(() => {
+          if (revision === ticket) refining = undefined
+        })
       })
   }
-  // A submitted frame can still take time to finish on the GPU. Only wait
-  // for scene changes, never on the orbit or slider update path.
   async function frameReady() {
-    // invalidate() has already queued draw() ahead of this callback.
     await new Promise(requestAnimationFrame)
-    if (!('fenceSync' in gl)) return
+    await gpuReady()
+  }
+  async function settled() {
+    do {
+      while (queued || restoreTimer || exporting) await new Promise(requestAnimationFrame)
+      await refining
+      await gpuReady()
+    } while (queued || restoreTimer || refining || exporting)
+  }
+  async function gpuReady() {
+    if (!('fenceSync' in gl)) {
+      await new Promise(requestAnimationFrame)
+      return
+    }
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     if (!fence) return
     gl.flush()
@@ -691,7 +837,12 @@ export async function makeScene(
     uniforms.winter.value = model.terrain === 'river'
     uniforms.steppe.value = steppe
     uniforms.tropical.value = !!panorama
-    uniforms.plateTurn.value = panorama ? PLATE_TURN[panorama] : 0.455
+    const look = plateLooks[model.terrain]
+    uniforms.heightAGL.value = flights[model.terrain].height
+    uniforms.plateSun.value.fromArray(look.sun)
+    uniforms.plateShade.value.fromArray(look.shade)
+    uniforms.plateMid.value = look.mid
+    uniforms.plateWhite.value = look.shoulder
     uniforms.landscape.value = panorama ? plates[panorama][0] : steppe ? distant : city
     uniforms.overhead.value = panorama ? plates[panorama][1] : steppe ? fields : streetsMap
     uniforms.nearField.value = steppe ? close : null
@@ -836,7 +987,12 @@ export async function makeScene(
   }
   function appearance(state: Settings) {
     const { time, weather, cloud, visibility, exposure } = state
-    const solar = air.set(time, visibility, weather, degToRad(state.azimuth))
+    const flight = flights[model.terrain]
+    const solar = air.set(time, visibility, weather, degToRad(state.azimuth), flight.height / 1000)
+    volume.velocity.copy(velocity(flight.speed, state.dive))
+    uniforms.plateRotation.value = uniforms.tropical.value
+      ? degToRad(state.azimuth - model.defaults.azimuth)
+      : 0
     const altitude = solar.dir.y
     const lightLevel = T.MathUtils.smoothstep(altitude, -0.15, 0.14)
     const warm = (1 - T.MathUtils.smoothstep(altitude, 0.05, 0.69)) * (weather >= 2 ? 0.29 : 1)
@@ -854,7 +1010,7 @@ export async function makeScene(
     // taps. A fixed world offset leaves stripes on surfaces at grazing angles.
     const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / response.size
     sun.shadow.normalBias = texel * (0.9 + response.radius)
-    shadows.update(state, solar.dir, response.cloud)
+    shadows.update(state, solar.dir, response.cloud, bank.quaternion)
     finish.update(state)
     sun.color.copy(solar.color).multiply(tint.set(state.sunTint))
     sun.intensity = [5.65, 5.37, 1.14, 0.87][weather] * state.sunlight * solar.power * (0.45 + 0.55 * clarity)
@@ -869,10 +1025,13 @@ export async function makeScene(
     rim.color.set(0xfff7e8).lerp(new T.Color(0xffce8d), warm)
     scene.environmentIntensity = state.reflections * [1.03, 0.97, 0.94, 1.12][weather]
     renderer.toneMappingExposure = 1.04 * 2 ** exposure
-    scene.fog = new T.FogExp2(
-      new T.Color(weather === 3 ? 0x87919b : 0xc2cdde).multiplyScalar(0.1 + 0.9 * lightLevel),
-      state.haze * (0.003 + 0.026 * (1 - clarity) ** 2),
-    )
+    uniforms.extinction.value = solar.extinction * state.haze
+    uniforms.hazeColor.value.copy(solar.haze)
+    scene.fog = new T.FogExp2(solar.haze, uniforms.extinction.value)
+    uniforms.groundShadow.value = response.cloud
+    volume.ground
+      .copy(solar.haze)
+      .multiplyScalar((0.19 + 0.23 * plateLooks[model.terrain].mid) * (weather >= 2 ? 1.27 : 1))
     uniforms.sunVector.value.copy(solar.dir)
     uniforms.hazeStrength.value = state.haze
     uniforms.skyTint.value.set(state.skyTint)
@@ -899,18 +1058,70 @@ export async function makeScene(
       lastDive = state.dive
     }
   }
-  async function capture(longEdge: number, onEncode: () => void) {
+  async function capture(
+    longEdge: number,
+    onEncode: () => void,
+    options: {
+      onProgress?: (done: number, total: number) => void
+      signal?: AbortSignal
+      pathTraced?: boolean
+    } = {},
+  ) {
+    if (exporting) throw Error('A photograph is already being rendered')
+    if (options.pathTraced && !canTrace) throw Error('Path tracing is unavailable')
+    options.signal?.throwIfAborted()
+    const controller = new AbortController()
+    const { signal } = controller
+    const cancel = () => controller.abort()
+    options.signal?.addEventListener('abort', cancel, { once: true })
+    exporting = controller
+    stopRefining()
+    cancelAnimationFrame(queued)
+    queued = 0
     clearTimeout(restoreTimer)
     restoreTimer = 0
     const scale = longEdge / Math.max(width, height)
+    let tracer: { render: TraceSample; dispose(): void } | undefined
     try {
+      if (options.pathTraced) {
+        volume.prepare(renderer, state, uniforms.sunVector.value)
+        const { pathTracer } = await import('./pathtrace')
+        signal.throwIfAborted()
+        tracer = await pathTracer(
+          renderer,
+          bank,
+          sun,
+          dome.texture,
+          state,
+          signal,
+          volume.shadow,
+          volume.noise,
+        )
+      }
       renderer.setDrawingBufferSize(Math.round(width * scale), Math.round(height * scale), 1)
-      draw(true)
+      const large = longEdge > 2560 || mobile
+      const count = !progressive ? 1 : software ? 4 : tracer ? (large ? 48 : 96) : large ? 64 : 128
+      const start = performance.now()
+      const cap = tracer ? 240000 : 60000
+      for (let i = 0; i < count; i++) {
+        signal.throwIfAborted()
+        if (gl.isContextLost()) throw Error('WebGL context lost')
+        // End on a complete pair. Keep the original aperture and cloud
+        // sampling budget even for the final, early presentation.
+        const last = i + 1 === count || (i % 2 === 1 && performance.now() - start > cap)
+        draw(true, count > 1 ? exposureSample(i, count, last) : undefined, tracer?.render)
+        options.onProgress?.(i + 1, last ? i + 1 : count)
+        if (last) break
+        await gpuReady()
+      }
       onEncode()
       return new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(Error('Failed to encode PNG'))), 'image/png'),
       )
     } finally {
+      options.signal?.removeEventListener('abort', cancel)
+      exporting = undefined
+      tracer?.dispose()
       renderer.setDrawingBufferSize(width, height, pixelRatio)
       invalidate()
     }
@@ -928,6 +1139,13 @@ export async function makeScene(
     select,
     zoom,
     frameReady,
+    settled,
+    canTrace,
+    calibration,
+    setAgX(enabled: boolean) {
+      renderer.toneMapping = enabled ? T.AgXToneMapping : T.ACESFilmicToneMapping
+      invalidate()
+    },
     resize,
     reset,
     update,
@@ -946,7 +1164,7 @@ export async function makeScene(
           setBefore(pass?: BeforePass) {
             if (before === pass) return
             before = pass
-            if (pass) invalidate()
+            invalidate()
           },
         }
       : {}),

@@ -226,6 +226,16 @@ export function fw190Body(s: number) {
     ...[...recess].reverse().map((x) => [x, sideV(x, 0)]),
   ])
   p.layer('base', () => stain(2.0, sideV(2.0, 0.2), 0.16, 0.14, '#1a1b1a80'))
+  // The armoured ring stays stiff. The hinged panels behind it can buckle.
+  const cowl = [0.04, sideV(1.35, 0.32), sideV(1.35, -0.34), 2.12]
+  p.profile.panels([0.57, 0.9], cowl, 0.2)
+  p.profile.panels([0.9, 1.8], cowl)
+  p.profile.panels([1.8, 2.9], [0.04, sideV(2.4, 0.45), sideV(2.4, 0), 1.46, 2.12])
+  const laps = [0.15, -0.2]
+  const aft = [0.2, ...laps.map((y) => sideV(5.75, y)), 1.8]
+  p.profile.panels([2.9, 4.95], aft, 0.55)
+  p.profile.panels([4.95, 5.3, 5.8, 6.35, 6.8, 7.25], aft)
+  p.profile.bruises(0.96, 0.44, 1.8, 1.17, 21)
   // Fuselage frames, lap joints and the tail joint.
   for (const x of [4.95, 6.35, 7.25])
     polyline(p, [
@@ -233,7 +243,7 @@ export function fw190Body(s: number) {
       [x, sideV(x, 0.15)],
       [x, keelV(x)],
     ])
-  for (const y of [0.15, -0.2])
+  for (const y of laps)
     polyline(
       p,
       range(4.63, 7.25, 18).map((x) => [x, sideV(x, y)]),
@@ -283,22 +293,33 @@ export function fw190Wing(s: number, upper: boolean) {
   rect(upper ? grey75 : blue76, 0, 0, 2.8, 5.3)
   if (upper) for (const shape of splinters[s]) polygon(p, grey74, shape)
   // Frise ailerons, split flaps, the spar line and the gun bays.
+  const aileron = (z: number) => trail(z) - 0.3
+  const flap = (z: number) => trail(z) - 0.33
+  const aileronRibs = range(3.3, 5, 10)
   polyline(
     p,
-    range(3.3, 5.0, 10).map((z) => [trail(z) - 0.3, z]),
+    aileronRibs.map((z) => [aileron(z), z]),
     0.006,
   )
-  for (const z of [3.3, 5.0]) joint(trail(z) - 0.3, z, trail(z), z, 0.006)
+  for (const z of [3.3, 5.0]) joint(aileron(z), z, trail(z), z, 0.006)
   polyline(
     p,
-    range(0.62, 3.3, 12).map((z) => [trail(z) - 0.33, z]),
+    range(0.62, 3.3, 12).map((z) => [flap(z), z]),
     0.006,
   )
-  for (const z of [0.62, 1.9, 3.3]) joint(trail(z) - 0.33, z, trail(z), z, 0.006)
-  for (const z of range(1.1, 4.9, 12)) rivets(lead(z) + 0.06, z, trail(z) - 0.36, z, 0.05, 0.003)
+  for (const z of [0.62, 1.9, 3.3]) joint(flap(z), z, trail(z), z, 0.006)
+  const ribs = range(1.1, 4.9, 12)
+  const spar = (z: number) => lead(z) + 0.3 * (trail(z) - lead(z))
+  p.profile.ribs(lead, spar, ribs, 0.58)
+  p.profile.ribs(spar, (z) => trail(z) - 0.36, ribs, 0.9)
+  // The metal flap stops at the aileron. Leave the leading strip rigid.
+  for (const bays of [range(0.62, 1.9, 4), range(1.9, 3.3, 4)]) p.profile.ribs(flap, trail, bays, 0.54)
+  p.profile.ribs((z) => aileron(z) + 0.03, trail, aileronRibs, 0.52, true)
+  p.profile.knocks(lead, ribs[0], ribs.at(-1)!, 15)
+  for (const z of ribs) rivets(lead(z) + 0.06, z, trail(z) - 0.36, z, 0.05, 0.003)
   polyline(
     p,
-    range(0.6, 5.0, 14).map((z) => [lead(z) + (trail(z) - lead(z)) * 0.3, z]),
+    range(0.6, 5.0, 14).map((z) => [spar(z), z]),
   )
   balkenkreuz(p, (lead(3.8) + trail(3.8)) / 2, 3.8, 0.9)
   if (upper) {
@@ -353,6 +374,14 @@ export function fw190Fin(s: number) {
   joint(1.32, 0.06, 1.32, 1.72, 0.006)
   for (const y of [0.83, 1.21]) joint(1.72, y, 1.88, y)
   joint(1.72, 0.83, 1.72, 1.21)
+  // Keep the trim tab flat and draw the fabric in between the ribs.
+  p.profile.ribs(
+    () => 1.36,
+    (y) => (y >= 0.83 && y <= 1.21 ? 1.72 : Math.min(1.85, 1.59 + y * 0.5, 3.24 - y)),
+    [...range(0.1, 0.83, 4), 1.02, 1.21, 1.41, 1.6],
+    0.5,
+    true,
+  )
   hakenkreuz(p, 0.99, 0.6, 0.35, s < 0)
   return luftwaffeFinish(p)
 }
@@ -370,10 +399,19 @@ export function fw190Tail(upper: boolean) {
       [1.05, 0],
       [0.6, 0],
     ])
+  const hinge = (z: number) => 0.66 - 0.02 * z
+  const ribs = range(0.05, 1.75, 10)
   polyline(
     p,
-    range(0.05, 1.75, 10).map((z) => [0.66 - 0.02 * z, z]),
+    ribs.map((z) => [hinge(z), z]),
     0.006,
+  )
+  p.profile.ribs(
+    (z) => hinge(z) + 0.03,
+    (z) => Math.min(0.96, 1.66 - 0.5 * z),
+    ribs,
+    0.52,
+    true,
   )
   return luftwaffeFinish(p)
 }

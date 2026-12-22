@@ -138,6 +138,15 @@ export function paintResponse(source: string) {
       material.clearcoatRoughness = clamp(material.clearcoatRoughness
         + .19 * dull + .55 * (roughnessFactor - .37), .18, 1.);
       clearcoatNormal = normalize(mix(clearcoatNormal, normal, .72));
+      #ifdef PANEL_SKIN
+        // Fine orange peel belongs to the enamel. Let it vanish as soon
+        // as a pixel covers several grains, while the panel stays legible.
+        vec2 speck = vBumpMapUv * vec2(textureSize(bumpMap,0)) * 1.7;
+        float closeUp = 1.-smoothstep(.42,1.35,length(fwidth(speck)));
+        vec3 peel = sin(vec3(speck, speck.x+speck.y)*vec3(3.21,4.52,2.38));
+        clearcoatNormal = normalize(clearcoatNormal + closeUp * panelStrength * .012 *
+          (normalize(uSkin+vec3(1e-14))*peel.x+normalize(vSkin+vec3(1e-14))*peel.y)*peel.z);
+      #endif
     #endif
   `,
   )
