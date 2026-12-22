@@ -10,6 +10,7 @@ import { lens, type TraceSample } from './lens'
 import { exposureSample, sampleCamera, sampleSun, type ExposureSample } from './settle'
 import type { Hood } from './photography'
 import { plateLooks } from './plateLooks'
+import { terrainDetail } from './terrain'
 import { flights, velocity } from './plateFlight'
 import { cloudTransmittance } from './cloudShadow'
 import { daylight, scatter } from './daylight'
@@ -71,10 +72,11 @@ vec3 expandPlate(vec3 c){
 vec3 tiledAerial(vec2 position){
   vec2 p=fract(position)*.94;
   vec2 w=smoothstep(vec2(0.),vec2(.06),p);
-  vec3 row=mix(textureLod(overhead,p+vec2(.94,0.),0.).rgb,
-               textureLod(overhead,p,0.).rgb,w.x);
-  vec3 other=mix(textureLod(overhead,p+.94,0.).rgb,
-                 textureLod(overhead,p+vec2(0.,.94),0.).rgb,w.x);
+  vec2 dx=.94*dFdx(position),dy=.94*dFdy(position);
+  vec3 row=mix(textureGrad(overhead,p+vec2(.94,0.),dx,dy).rgb,
+               textureGrad(overhead,p,dx,dy).rgb,w.x);
+  vec3 other=mix(textureGrad(overhead,p+.94,dx,dy).rgb,
+                 textureGrad(overhead,p+vec2(0.,.94),dx,dy).rgb,w.x);
   return mix(other,row,w.y);
 }
 void main(){
@@ -89,6 +91,10 @@ void main(){
   // nadir projection as the camera looks down. No polar texture pinching.
   float heading=atan(-dir.x,-dir.z)+.66;
   float elevation=asin(clamp(dir.y,-1.,1.));
+  // Use the unwrapped ray footprint across sector and azimuth seams.
+  float pitch=max(length(dFdx(dir)),length(dFdy(dir)));
+  float groundMip=log2(max(1.,pitch*float(textureSize(landscape,0).x)
+    *(steppe?1.14:winter?.99:.85)));
   // Vary magnification with azimuth to soften repeated cloud patterns.
   float u=fract(.568-(heading*4.+.55*sin(heading*3.)+.15*sin(heading*7.))/6.2831853);
   float h=(weather==1?.392:.483)-elevation*1.325;
@@ -98,9 +104,11 @@ void main(){
   float band=weather==0?0.:float(weather-1);
   float blend=smoothstep(.02,.16,u);
   vec2 texcoord=vec2(u*.858,1.-(band+v)/3.);
-  vec3 color=mix(textureLod(atlas,texcoord+vec2(.858,0.),0.).rgb,textureLod(atlas,texcoord,0.).rgb,blend);
+  float atlasMip=log2(max(1.,pitch*.55*float(textureSize(atlas,0).x)));
+  vec3 color=mix(textureLod(atlas,texcoord+vec2(.858,0.),atlasMip).rgb,textureLod(atlas,texcoord,atlasMip).rgb,blend);
   vec2 uv=vec2(u*.858,1.-v);
-  vec3 cloudColor=mix(textureLod(clouds,uv+vec2(.858,0.),0.).rgb,textureLod(clouds,uv,0.).rgb,blend);
+  float cloudMip=log2(max(1.,pitch*.55*float(textureSize(clouds,0).x)));
+  vec3 cloudColor=mix(textureLod(clouds,uv+vec2(.858,0.),cloudMip).rgb,textureLod(clouds,uv,cloudMip).rgb,blend);
   if(weather==1)color=mix(color,cloudColor,.62+.38*smoothstep(.04,.44,level));
   if(weather==0)color=mix(color,cloudColor,.87*smoothstep(.57,1.,level));
   // Zenith and nadir are separate from the horizon. A soft shoulder prevents
@@ -125,8 +133,8 @@ void main(){
     float pos=fract(.493-(turn*7.+.24*sin(turn*3.))/6.2831853);
     float t=.127-elevation*1.32;
     vec2 xy=vec2(pos*.89,clamp(1.-t,.002,.998));
-    vec3 river=mix(textureLod(landscape,xy+vec2(.89,0.),0.).rgb,
-                   textureLod(landscape,xy,0.).rgb,smoothstep(.0,.1235,pos));
+    vec3 river=mix(textureLod(landscape,xy+vec2(.89,0.),groundMip).rgb,
+                   textureLod(landscape,xy,groundMip).rgb,smoothstep(.0,.1235,pos));
     vec3 down=texture2D(overhead,.5+lookDown*.777).rgb;
     vec3 cityscape=mix(river,down,smoothstep(.469,.659,-elevation));
     cityscape=mix(cityscape,vec3(.594,.653,.721),smoothstep(.046,.124,elevation));
@@ -143,8 +151,8 @@ void main(){
     vec2 farUV=vec2(x,.978+1.91*elevation);
     vec2 nearUV=vec2(x,.897+1.74*elevation);
     float edge=smoothstep(.0,.1,x);
-    vec3 wide=textureLod(landscape,farUV+vec2(sector<1.?0.:.9,0.),0.).rgb;
-    vec3 close=textureLod(nearField,nearUV+vec2(sector<1.?.9:0.,0.),0.).rgb;
+    vec3 wide=textureLod(landscape,farUV+vec2(sector<1.?0.:.9,0.),groundMip).rgb;
+    vec3 close=textureLod(nearField,nearUV+vec2(sector<1.?.9:0.,0.),groundMip).rgb;
     vec3 battle=mix(wide,close,sector<1.?1.-edge:edge);
     vec3 down=tiledAerial(.532+lookDown*1.71);
     battle=mix(battle,down,smoothstep(.435,.51,depth));
@@ -160,8 +168,8 @@ void main(){
     float turn=heading+.07;
     float x=fract(.455+(turn*6.+.16*sin(3.*turn))/6.2831853)*.89;
     vec2 uv=vec2(x,clamp(.952+1.85*elevation,.002,.998));
-    vec3 valley=mix(textureLod(landscape,uv+vec2(.89,0.),0.).rgb,
-                    textureLod(landscape,uv,0.).rgb,smoothstep(.0,.11,x));
+    vec3 valley=mix(textureLod(landscape,uv+vec2(.89,0.),groundMip).rgb,
+                    textureLod(landscape,uv,groundMip).rgb,smoothstep(.0,.11,x));
     vec3 jungle=tiledAerial(.53+lookDown*2.15);
     vec3 terrain=mix(valley,jungle,smoothstep(.445,.514,-elevation));
     if(weather==2)terrain*=vec3(.82,.88,.94);
@@ -392,7 +400,16 @@ export async function makeScene(
   const reflected = screenReflections(renderer, software)
   const shadows = aircraftShadows(volume.noise, tuningEnabled, volume.shadow, reflected)
   const calibration = tuningEnabled ? createCalibration(renderer, scene, invalidate) : undefined
-  const develop = lens(renderer, software, () => model.terrain, reflected)
+  const develop = lens(
+    renderer,
+    software,
+    () => model.terrain,
+    reflected,
+    () => ({
+      id: model.id,
+      root: bank.children[0],
+    }),
+  )
   const sky = atmosphere(clouds, atlas, ground, volume)
   const uniforms = sky.material.uniforms
   const bank = new T.Group()
@@ -454,6 +471,7 @@ export async function makeScene(
       state.weatherCoupling,
       state.rpm,
       state.panelRelief,
+      state.wetness,
       state.bouncedLight,
       ...weatheringLevels(state),
     ].join()
@@ -635,7 +653,7 @@ export async function makeScene(
       )
       // Spread an enlarged backdrop over a fraction of a source pixel in
       // angular space. Reuse the aperture sample rather than blur the subject.
-      const sourcePitch = degToRad(1 / plateLooks[model.terrain].pxPerDegree)
+      const sourcePitch = degToRad(1 / (plateScale * plateLooks[model.terrain].pxPerDegree))
       const sensorPitch = 2 / (view.projectionMatrix.elements[5] * canvas.height)
       uniforms.softFocus.value.set(0, 0)
       if (photo && sample && state.depthOfField)
@@ -690,6 +708,12 @@ export async function makeScene(
   const progressive = type === T.HalfFloatType
   const canTrace = progressive && !software
   const mobile = matchMedia('(pointer:coarse)').matches
+  const terrain = terrainDetail(
+    renderer,
+    new Float32Array(embeddedBytes(maps['../assets/terrain.bin']).buffer),
+    !software && !mobile,
+  )
+  let plateScale = 1
   let revision = 0
   let refining: Promise<void> | undefined
   let exporting: AbortController | undefined
@@ -843,9 +867,17 @@ export async function makeScene(
     uniforms.plateShade.value.fromArray(look.shade)
     uniforms.plateMid.value = look.mid
     uniforms.plateWhite.value = look.shoulder
-    uniforms.landscape.value = panorama ? plates[panorama][0] : steppe ? distant : city
-    uniforms.overhead.value = panorama ? plates[panorama][1] : steppe ? fields : streetsMap
-    uniforms.nearField.value = steppe ? close : null
+    terrain.reset()
+    const englishChannel = model.terrain === 'channel'
+    const [oblique, vertical] = panorama ? plates[panorama] : steppe ? [distant, fields] : [city, streetsMap]
+    uniforms.clouds.value = englishChannel ? terrain.resolve(clouds) : clouds
+    uniforms.atlas.value = englishChannel ? terrain.resolve(atlas, 3) : atlas
+    uniforms.nadir.value = englishChannel ? terrain.resolve(ground, 2) : ground
+    uniforms.landscape.value = englishChannel ? null : terrain.resolve(oblique)
+    uniforms.overhead.value = englishChannel ? null : terrain.resolve(vertical)
+    uniforms.nearField.value = steppe ? terrain.resolve(close) : null
+    const active = englishChannel ? uniforms.clouds.value : uniforms.landscape.value
+    plateScale = active?.isRenderTargetTexture ? 2 : 1
     canopy = aircraft.getObjectByName('Perspex hood') as Hood
     setOptics = optics(aircraft, dome.texture, probe, model)
     shellKey = ''
@@ -1010,7 +1042,7 @@ export async function makeScene(
     // taps. A fixed world offset leaves stripes on surfaces at grazing angles.
     const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / response.size
     sun.shadow.normalBias = texel * (0.9 + response.radius)
-    shadows.update(state, solar.dir, response.cloud, bank.quaternion)
+    shadows.update(state, solar.dir, response.cloud, bank.quaternion, flight.speed)
     finish.update(state)
     sun.color.copy(solar.color).multiply(tint.set(state.sunTint))
     sun.intensity = [5.65, 5.37, 1.14, 0.87][weather] * state.sunlight * solar.power * (0.45 + 0.55 * clarity)

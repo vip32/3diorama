@@ -1439,6 +1439,37 @@ body:not(.photo) #marker {
   }
 }
 
+/* Pair the shorter settings on laptop screens so the shutter and the
+   wet-weather controls are accessible together. */
+@media (min-height: 1051px) and (max-height: 1150px) {
+  #environment .sliders {
+    gap: 14px;
+  }
+}
+@media (min-width: 761px) and (max-height: 1050px) {
+  #environment .sliders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+    row-gap: clamp(6px, 5vh - 30px, 18px);
+  }
+  #settings label:has(:is(#panelRelief, #shimmer, #wetness)),
+  #settings:has(label[hidden] #dive) label:has(#bank) {
+    grid-column: 1 / -1;
+  }
+  #settings label:has(:is(#time, #azimuth, #visibility, #cloud, #bank, #dive)) span {
+    gap: 3px;
+    font-size: 12px;
+  }
+  #settings label:has(:is(#time, #azimuth, #visibility, #cloud, #bank, #dive)) svg {
+    display: none;
+  }
+  #settings input {
+    min-width: 0;
+  }
+  #settings output {
+    font-size: 11px;
+  }
+}
 /* Scene choices stay available in the diorama and photo modes. */
 #sceneChoices {
   display: flex;

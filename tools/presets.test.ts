@@ -18,6 +18,17 @@ test('all factory presets round trip, including the fixed Spitfire pitch', () =>
   validateProject(factory)
 })
 
+test('legacy presets gain surface water and exhaust shimmer while explicit zeros survive', () => {
+  const saved = preset('f4', { ...factory.f4, weather: 3, shimmer: 0, wetness: 0 })
+  const { shimmer, wetness, ...settings } = saved.settings
+  const upgraded = { ...settings, shimmer: 1, wetness: 1 }
+  assert.deepEqual(parsePreset({ ...saved, settings }).settings, upgraded)
+  assert.deepEqual(validateProject({ f4: settings }).f4, upgraded)
+  assert.deepEqual(parsePreset(saved), saved)
+  assert.throws(() => validateProject({ f4: { ...settings, wetness: -1 } }))
+  assert.throws(() => validateProject({ f4: { ...settings, shimmer: 2.01 } }))
+})
+
 test('weathering sliders round trip independently, including with overall strength at zero', () => {
   const tuned = {
     weathering: 0,

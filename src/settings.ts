@@ -51,6 +51,8 @@ const channel = {
   rpm: 1800,
   ...weatheringDefaults,
   panelRelief: 1,
+  shimmer: 1,
+  wetness: 1,
   bouncedLight: 1,
   film: 'off' as FilmStyle,
   bloom: 1,

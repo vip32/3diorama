@@ -39,6 +39,8 @@ export const ranges = {
   paintWear: [0, 2, 0.01],
   walkwayWear: [0, 2, 0.01],
   panelRelief: [0, 2, 0.01],
+  shimmer: [0, 2, 0.01],
+  wetness: [0, 2, 0.01],
   bouncedLight: [0, 2, 0.01],
   grime: [0, 2, 0.01],
   bloom: [0, 4, 0.01],
@@ -85,6 +87,8 @@ function readSettings(id: AircraftId, input: unknown): Settings {
   const value: Record<string, unknown> = {
     contactShading: factory[id].contactShading,
     panelRelief: 1,
+    shimmer: factory[id].shimmer,
+    wetness: factory[id].wetness,
     bouncedLight: 1,
     ...input,
   }

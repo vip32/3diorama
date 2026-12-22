@@ -2,6 +2,8 @@ import { modelsInCollection, mountCollection } from './collection'
 import { tuningEnabled } from './tuning'
 import {
   createIcons,
+  Droplets,
+  Wind,
   Layers,
   ArrowRight,
   LayoutGrid,
@@ -52,6 +54,8 @@ import { collections, models, type Settings, type Model } from './models'
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 const icons = {
+  Droplets,
+  Wind,
   Layers,
   ArrowRight,
   LayoutGrid,
@@ -265,6 +269,8 @@ filmMenu.onchange = () => selectFilm(filmMenu.value as FilmStyle)
 const guides = el<HTMLInputElement>('guides')
 const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.weather button'))
 type Key =
+  | 'shimmer'
+  | 'wetness'
   | 'panelRelief'
   | 'time'
   | 'azimuth'
@@ -331,7 +337,10 @@ slider('cloud', 'Cloud level', 'cloudy', 0, 100, 1, (v) => v + '%')
 slider('visibility', 'Visibility', 'eye', 1, 50, 1, (v) => v + ' km')
 slider('bank', 'Bank angle', 'plane', -60, 60, 1, (v) => v + '°')
 slider('dive', 'Dive angle', 'plane', 0, 80, 1, (v) => v + '°')
-slider('panelRelief', 'Panel relief', 'layers', 0, 2, 0.05, (v) => Math.round(100 * v) + '%')
+const percent = (v: number) => Math.round(100 * v) + '%'
+slider('panelRelief', 'Panel relief', 'layers', 0, 2, 0.05, percent)
+slider('shimmer', 'Exhaust shimmer', 'wind', 0, 2, 0.05, percent)
+slider('wetness', 'Surface water', 'droplets', 0, 2, 0.05, percent)
 slider('lens', 'Focal length', 'focus', 24, 120, 1, (v) => v + ' mm')
 slider('exposure', 'Exposure', 'sun-medium', -2, 2, 0.1, (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' EV')
 slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixed(1))
@@ -447,6 +456,7 @@ function update(drag = false, reason?: 'scene' | 'keepView') {
   blurInput.checked = state.blur
   shutter.value = String(state.shutter)
   shutter.disabled = !state.blur
+  el('wetness').parentElement!.hidden = state.weather < 2
   sliders.forEach((sync) => sync())
   weatherButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.weather)))
   viewer?.update(drag, reason !== 'keepView')

@@ -3,6 +3,7 @@ import { reflectionRay, reflectionLight, type ScreenReflections } from './reflec
 import { cloudTransmittance, type cloudShadow } from './cloudShadow'
 import { skinMap, skinResponse } from './skin'
 import { paintResponse } from './finish'
+import { beadTravel, canopyRail, panelWater, surfaceWater } from './wet'
 import { solidParts } from './occlusion'
 import type { Settings } from './settings'
 
@@ -112,6 +113,8 @@ export function shadowFragment(source: string) {
     #ifdef PANEL_SKIN
       uniform sampler2D panelMap;
       uniform float panelStrength;
+      uniform mat3 flightRotation;
+      ${panelWater}
     #endif
   `
   return (
@@ -170,6 +173,9 @@ export function aircraftShadows(
     flightRotation: { value: new T.Matrix3() },
     bouncedLight: { value: 1 },
     panelStrength: { value: 1 },
+    wetFilm: { value: 0 },
+    travel: { value: 0 },
+    rainRail: { value: null as Float32Array | null },
   }
   const diagnostic = { value: false }
   const prepare = function (this: T.MeshStandardMaterial, shader: T.WebGLProgramParametersWithUniforms) {
@@ -192,6 +198,7 @@ export function aircraftShadows(
     }
   }
   function mount(aircraft: T.Group) {
+    uniforms.rainRail.value = canopyRail(aircraft)
     for (const mesh of solidParts(aircraft)) {
       if (!(mesh.material instanceof T.MeshStandardMaterial)) continue
       if (tuningEnabled) mesh.layers.enable(1)
@@ -204,10 +211,12 @@ export function aircraftShadows(
       mesh.material.onBeforeCompile = prepare
     }
   }
-  function update(state: Settings, sun: T.Vector3, amount: number, rotation: T.Quaternion) {
+  function update(state: Settings, sun: T.Vector3, amount: number, rotation: T.Quaternion, speed: number) {
     uniforms.flightRotation.value.setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(rotation))
     uniforms.bouncedLight.value = state.bouncedLight
     uniforms.panelStrength.value = Math.min(2.5, state.panelRelief * state.weathering)
+    uniforms.wetFilm.value = surfaceWater(state)
+    uniforms.travel.value = beadTravel(speed, state)
     uniforms.occlusionStrength.value = state.ambientOcclusion
     uniforms.shadeTint.value.set(state.shadowTint)
     uniforms.solarDirection.value.copy(sun)

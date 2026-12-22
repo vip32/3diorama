@@ -70,6 +70,10 @@ Most dioramas open in the afternoon. The Bf 109 starts in mid-morning. Select Cl
 
 **Motion blur** tracks the aircraft through a simulated exposure. After you stop orbiting, the near clouds and ground move across the frame a little as the samples build up. Look down over Kursk and compare 1/100 s with 1/1250 s. The aircraft stays sharp and the horizon hardly moves. The shutter also sets the sweep of the propeller blades on the six WW2 aircraft, assuming 1,800 rpm. Turn motion blur off to see the solid blades. Exposure in EV and depth of field are independent.
 
+**Exhaust shimmer** controls the distortion behind the engines from 0% to 200%. Try **Chase** on the Phantom or MiG-21 in Clear weather. Watch a road or river bend behind the jet as you change the slider. Let the view settle after moving the camera. The piston engines produce much shorter trails beside the cowling.
+
+**Surface water** appears in Overcast and Storm. Try Storm on the Mustang. In **Formation**, zoom in on the wing root below the C5 marking. Watch the beads catch the light and look for thin trails running aft across the wing and fuselage. Choose **Pilot** to inspect the canopy. With Motion blur on, compare 1/100 s and 1/2000 s to see how far the larger drops slide during an exposure. Set Surface water to 0% to keep the same sky with dry surfaces. Clear and Fair are always dry.
+
 ## Take a photograph
 
 Press **P** or select the camera icon at the top right to enter **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Instruments**, **Pilot**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
@@ -149,6 +153,7 @@ npm run dev
 
 - `npm run build` type-checks the code and bundles the viewer into one HTML file.
 - `node --import tsx tools/plates.ts` measures the terrain panoramas and rewrites [the plate profiles](src/plateLooks.ts).
+- `node --import tsx tools/terrain.ts` fits the [terrain reconstruction filters](tools/terrainFilters.ts) to the bundled landscapes and writes [the weights](assets/terrain.bin). The viewer uses the saved weights offline. The tests reserve the Weser and Volga images for validation.
 - `npm run clouds` regenerates the seamless 128³ density texture in `assets/billows.bin` from four scales of cellular noise.
 - `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb), [the Spitfire](models/Spitfire-Mk-IX.glb), [the Phantom II](models/F-4C-Phantom-II.glb), [the MiG-21PF](models/MiG-21PF-Fishbed-D.glb), [the Bf 109 F-2](models/Bf-109-F-2.glb), [the Fw 190 A-1](models/Fw-190-A-1.glb) and [the P-51D](models/P-51D-15-NA.glb). Rebuild one with `npm run model -- <id>` using `il2`, `stuka`, `spitfire`, `f4`, `mig21`, `bf109`, `fw190` or `p51`. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
 - `npm test` checks the cockpit fittings, instrument maps, pilot poses and materials, scene variations, preset validation, the local project writer and the contents of the production build.
@@ -210,11 +215,17 @@ The [lens](src/lens.ts) averages the exposures in linear light. Bloom preserves 
 
 The historical B&W filter converts the light to monochrome before tone mapping, then applies a print contrast curve and warm highlights. Historical colour uses overlapping dye responses, different contrast curves for each channel and a little warm glow around bright areas. Both add gentle edge falloff and stationary grain weighted toward midtones. The looks are artistic interpretations of period prints.
 
+### Terrain, exhaust and rain
+
+On desktop hardware the viewer [reconstructs the active landscape](src/terrain.ts) at twice the source width and height when you select an aircraft. A typical 1774 × 887 panorama becomes 3548 × 1774, and its 1254 × 1254 overhead tile becomes 2508 × 2508. The filter uses the direction of local edges to keep roads, field boundaries and tree lines distinct. A pyramid of smaller versions reduces flicker in distant views. Switching scenes releases the previous high-resolution textures. Software rendering, coarse-pointer devices and textures exceeding the GPU size limit use the original resolution.
+
+The [exhaust pass](src/exhaust.ts) bends light through a fixed turbulent wake behind each nozzle or bank of exhaust stacks. A depth check keeps objects in front of the wake sharp. The [water film](src/wet.ts) deepens paint colour and narrows highlights. Beads and tapered streaks change the surface normals and roughness across panel seams and markings. At a distance, individual drops fade into the wet finish. Water on the canopy refracts the view through the glass. While dragging, the viewer skips the exhaust and glass refraction. Both Standard and Path traced photographs include these effects. The GLBs keep the dry finish.
+
 ### Limits of the simulation
 
-The terrain panoramas keep their original resolution. At long focal lengths in 4K photographs, defocus and camera motion soften enlarged pixels but cannot recover ground detail. Flight heights, speeds and the [depth of individual dents](assets/art-direction.md#service-wear) are estimates. The factory lighting presets retain their fill and rim lights.
+The extra terrain samples are estimates from the existing images. They cannot resolve objects missing from the source. Flight heights, speeds, exhaust spread, water coverage and the [depth of individual dents](assets/art-direction.md#service-wear) are artistic estimates. The wake and rain are frozen for each still. The factory lighting presets retain their fill and rim lights.
 
-Exposure remains an independent EV adjustment. The camera saves a developed PNG. Calibrated film speeds, linear OpenEXR output, exhaust shimmer, rain on the canopy and volumetric light shafts are possible follow-ups.
+Exposure remains an independent EV adjustment. The camera saves a developed PNG. Calibrated film speeds, linear OpenEXR output and volumetric light shafts are possible follow-ups.
 
 ## Reference photographs
 

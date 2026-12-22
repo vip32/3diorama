@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { weatheringDefaults } from './settings'
+import { wetPaint } from './wet'
 
 type Levels = typeof weatheringDefaults
 const local = ['exhaustSoot', 'gunResidue', 'walkwayWear', 'grime'] as const
@@ -130,6 +131,7 @@ export function paintResponse(source: string) {
   return source.replace(
     '#include <lights_physical_fragment>',
     `
+    ${wetPaint}
     #include <lights_physical_fragment>
     #if defined(USE_CLEARCOAT) && defined(USE_BUMPMAP) && defined(USE_ROUGHNESSMAP)
       float dull = smoothstep(.36, .65, roughnessFactor);
@@ -139,6 +141,11 @@ export function paintResponse(source: string) {
         + .19 * dull + .55 * (roughnessFactor - .37), .18, 1.);
       clearcoatNormal = normalize(mix(clearcoatNormal, normal, .72));
       #ifdef PANEL_SKIN
+        // Water forms an outer dielectric even where lacquer has worn away.
+        material.clearcoat=mix(material.clearcoat,.62,water);
+        material.clearcoatRoughness=mix(material.clearcoatRoughness,min(1.,.12+geometryRoughness),water);
+        material.clearcoat=mix(material.clearcoat,1.,beading);
+        material.clearcoatRoughness=mix(material.clearcoatRoughness,min(1.,dropRoughness+geometryRoughness),beading);
         // Fine orange peel belongs to the enamel. Let it vanish as soon
         // as a pixel covers several grains, while the panel stays legible.
         vec2 speck = vBumpMapUv * vec2(textureSize(bumpMap,0)) * 1.7;

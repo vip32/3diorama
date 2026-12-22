@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { direct, type Measure } from './dev/calibration'
+import { exhaust, exhaustShader, type Airframe } from './exhaust'
 import { contactPass, highlightPass, compositePane, glazingPass, type Hood } from './photography'
 import type { ExposureSample } from './settle'
 import { plateLooks } from './plateLooks'
@@ -30,6 +31,7 @@ uniform vec2 plateGrain;
 uniform vec3 printTint;
 uniform vec2 pixel;
 varying vec2 st;
+${exhaustShader}
 float rangeAt(vec2 uv) {
   return mix(1./zNear,1./zFar,texture2D(depth,uv).r);
 }
@@ -106,15 +108,15 @@ vec3 exposed(vec2 uv,vec3 center,float z,float seed){
 }
 // Reconstruct contact shading from the half-resolution buffer. Compare
 // distances in metres so a distant wing never draws a line on the sky.
-float contactAt(float z){
+float contactAt(vec2 at,float z){
   vec2 size=vec2(textureSize(contactMap,0));
-  vec2 center=floor(st*size)+.5;
+  vec2 center=floor(at*size)+.5;
   float shade=0., support=0.;
   for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
     vec2 d=center+vec2(x,y);
     vec2 uv=d/size;
     float dz=abs(1./rangeAt(uv)-1./z);
-    vec2 delta=d-st*size;
+    vec2 delta=d-at*size;
     float w=(1.-smoothstep(.012,.07,dz))*max(0.,1.-.25*dot(delta,delta));
     shade+=(1.-texture2D(contactMap,uv).r)*w;
     support+=w;
@@ -147,15 +149,17 @@ vec3 glow(){
 void main(){
   vec2 radial=st-.5;
   float seed=noise(gl_FragCoord.xy);
-  vec4 sharp=textureLod(negative,st,0.);
   float z=rangeAt(st);
+  vec2 uv=resolved ? st : refractedUV(st,z);
+  if(any(notEqual(uv,st)))z=rangeAt(uv);
+  vec4 sharp=textureLod(negative,uv,0.);
   bool surface=z>1.001/zFar;
-  float contact=contactAmount>0. && surface ? contactAt(z) : 0.;
+  float contact=contactAmount>0. && surface ? contactAt(uv,z) : 0.;
   if(inspect){
     gl_FragColor=surface ? vec4(sharp.rgb*(1.-contact),1.) : linearToOutputTexel(sharp);
     return;
   }
-  vec3 color=exposed(st,sharp.rgb,z,seed);
+  vec3 color=exposed(uv,sharp.rgb,z,seed);
   if(contact>0.){
     float indirect=clamp(sharp.a/max(.001,dot(sharp.rgb,vec3(.2126,.7152,.0722))),0.,1.);
     // Avoid printing sharp contact lines across a defocused foreground.
@@ -221,6 +225,7 @@ export function lens(
   software: boolean,
   terrain?: () => keyof typeof plateLooks,
   reflection?: ScreenReflections,
+  airframe?: () => Airframe,
 ) {
   const half = renderer.extensions.has('EXT_color_buffer_float')
   const film = new T.WebGLRenderTarget(1, 1, {
@@ -236,7 +241,9 @@ export function lens(
   const contacts = contactPass(film.depthTexture!)
   const glazing = glazingPass(film)
   const highlights = highlightPass(film.texture, glazing)
+  const heat = exhaust()
   const uniforms = {
+    ...heat.uniforms,
     ...glazing.uniforms,
     contactMap: { value: contacts.texture },
     contactAmount: { value: 0 },
@@ -349,6 +356,7 @@ export function lens(
     uniforms.monochrome.value = filmStyle === 'mono'
     uniforms.historicalColour.value = filmStyle === 'colour'
     uniforms.pixel.value.set(1 / w, 1 / h)
+    if (airframe) heat.update(camera, airframe(), drag || inspect ? 0 : state.shimmer)
     // Film style, exposure, aperture and focus can change without rendering
     // the geometry, atmosphere or shadows. Record the actual view and crop.
     const key = [

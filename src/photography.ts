@@ -108,6 +108,7 @@ export function glazingPass(film: T.WebGLRenderTarget) {
     const alpha = renderer.getClearAlpha()
     try {
       glass.behind.value = film.depthTexture
+      glass.transmitted.value = film.texture
       glass.offset.value.set(rect.x, rect.y)
       glass.separate.value = true
       renderer.setRenderTarget(pane)
@@ -117,6 +118,7 @@ export function glazingPass(film: T.WebGLRenderTarget) {
       renderer.setClearAlpha(alpha)
       glass.separate.value = false
       glass.behind.value = null
+      glass.transmitted.value = null
     }
   }
   return { uniforms, render }

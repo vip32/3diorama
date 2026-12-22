@@ -104,6 +104,16 @@ The [plate analysis](../tools/plates.ts) samples the centre 76% of each oblique 
 
 The [flight assumptions](../src/plateFlight.ts) follow the oblique image briefs where possible. Kursk uses 130 m between the low and high plates, and the Phantom uses an estimated 550 m above the valley. Speeds are approximate formation speeds. With a fixed aircraft and a tracking camera, transverse ground blur scales with speed and shutter duration and falls with slant distance. Near clouds use their actual sampled distances. Inspect a downward view and a level view at both ends of the shutter range.
 
+### Checking scenery and weather
+
+Compare terrain at 4K in Clear weather with film off, the shutter at 1/2000 s and the aperture at f/11. Check hedgerows along the Weser, the banks of the river in Vietnam and rooflines at Stalingrad. The reconstruction estimates local structure from the existing illustrations. Inspect both the horizon and the downward view for seams and excessive sharpness.
+
+In the Phantom’s Chase view, the river should ripple behind the twin exhausts while the stabilator edge stays sharp. The MiG has one stream. For piston aircraft the two much smaller streams start where the stacks on each side merge into the slipstream. Use a close oblique nose view against a detailed background. The apparent spread and optical strength are estimates.
+
+Compare dry and wet surfaces in the same Storm lighting using Surface water at 0% and 100%. The highlights should tighten on metal and paint, with smaller changes on bare alloy than on matte paint. Inspect the canopy against the pilot’s helmet and the sky. Water follows the glazing as the camera moves. Keep the instruments, pilot and cockpit fittings dry.
+
+Zoom in on the Mustang’s C5 marking and the Phantom’s wing walkway. The larger drops leave tapering trails toward the nose as they slide aft. Keep the trails continuous across insignia and sheet boundaries. Rotate the camera to check that only the highlights move. Check both Phantom instrument views for glints below the panel where the fuselage passes under the canopy. Drop sizes and flow paths are illustrative.
+
 ## Collection
 
 The opening landscape in `collection/valley.webp` is an original AI-generated illustration of a mountain valley at sunrise. The custom SVG in `collection/mark.svg` echoes its peaks and winding river on a miniature base. Both belong to the collection as a whole.

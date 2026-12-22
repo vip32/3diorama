@@ -77,6 +77,7 @@ test('the lens reuses a settled exposure and its effects until scene or projecti
     new T.ShaderMaterial({
       uniforms: {
         behind: { value: null },
+        transmitted: { value: null },
         separate: { value: false },
         offset: { value: new T.Vector2() },
       },

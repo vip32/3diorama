@@ -26,6 +26,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
     'Atmosphere',
     {
       weather: 'Weather',
+      wetness: 'Surface water',
       time: 'Time of day',
       azimuth: 'Sun rotation',
       visibility: 'Visibility',
@@ -69,6 +70,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
       bank: 'Bank angle',
       dive: 'Dive angle',
       canopy: 'Canopy shine',
+      shimmer: 'Exhaust shimmer',
       blur: 'Motion blur',
       shutter: 'Shutter',
       rpm: 'Propeller speed',
@@ -137,6 +139,8 @@ function format(key: Key, value: number) {
     key === 'cloudShadows' ||
     key === 'shadows' ||
     key === 'panelRelief' ||
+    key === 'wetness' ||
+    key === 'shimmer' ||
     key === 'bouncedLight' ||
     key in weatheringDefaults
   )
@@ -167,6 +171,7 @@ function control(key: Key, value: Settings[Key]) {
   return input
 }
 function inactive(key: Key, state: Settings) {
+  if (key === 'wetness') return state.weather < 2
   if (key === 'shutter' || key === 'rpm') return !state.blur
   if (key === 'aperture') return !state.depthOfField
   if (key === 'cloudShadows') return !state.weather || !state.cloud || !state.cloudDensity
@@ -323,6 +328,8 @@ ${
         row.title = 'Higher resolutions show smaller details and use more graphics memory.'
       if (key === 'panelRelief')
         row.title = 'Oil-canning, dents, fastener dimples and fabric sag. Seams stay visible at zero.'
+      if (key === 'wetness') row.title = 'Water on paint and glazing in Overcast and Storm.'
+      if (key === 'shimmer') row.title = 'Refraction behind hot exhausts in settled views and photographs.'
       if (key === 'weathering')
         row.title =
           'Scale all weathering effects. At 0% the effects are hidden and their individual levels stay editable.'

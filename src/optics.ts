@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Model, Propeller, Settings } from './models'
 import { spinnerSides } from './geometry'
+import { flights } from './plateFlight'
+import { beadTravel, surfaceWater, wetGlass } from './wet'
 
 // A still exposure integrates the blade silhouettes over a short shutter
 // interval. The angle is spatial, never time driven. The GLB keeps solid blades.
@@ -88,6 +90,9 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
     uniforms: {
       canopy: { value: 1 },
       behind: { value: null },
+      transmitted: { value: null },
+      wetFilm: { value: 0 },
+      travel: { value: 0 },
       offset: { value: new T.Vector2() },
       separate: { value: false },
       sky: { value: sky },
@@ -101,6 +106,7 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
     vertexShader: `
       varying vec3 N,viewRay,up;
       varying vec2 pane;
+      varying vec2 flow;
       varying float heightAboveWing;
       uniform float wingSurface;
 
@@ -108,6 +114,9 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
         up=modelMatrix[1].xyz;
         heightAboveWing=position.y-wingSurface;
         N=mat3(modelMatrix)*normal;pane=uv;
+        // All hoods are unwrapped rail to rail along V. Allow a little
+        // outward drift from the crown as water runs aft along +X.
+        flow=vec2(position.x,(uv.y-.5)*(1.55-.14*uv.x));
 
         viewRay=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -124,6 +133,7 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
       uniform int weather;
       uniform float canopy;
       uniform vec3 sunVector, sunlight, capturePoint;
+      ${wetGlass}
       float hash(vec2 p){return fract(sin(dot(p,vec2(34.56,41.27)))*7325.11);}
 
       void main(){
@@ -133,7 +143,25 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
           float z=texelFetch(behind,ivec2(gl_FragCoord.xy+offset),0).r;
           if(gl_FragCoord.z>z)discard;
         }
-        vec3 n=normalize(N);
+        vec3 dry=normalize(N),n=dry;
+        float water=0.,pixel=.001;
+        if(wetFilm>0.){
+          vec2 dx=dFdx(flow),dy=dFdy(flow);
+          pixel=max(.00001,max(length(dx),length(dy)));
+          vec3 drops=beads(flow,pixel,1.);
+          vec3 fine=beads(flow+3.1,pixel,.44);
+          drops+=fine*(1.-drops.z)*min(1.,.73*wetFilm);
+          drops+=rivulets(flow,pixel,travel)*(1.-drops.z);
+          float amount=(.81*min(1.,wetFilm)+.19*max(0.,wetFilm-1.))*min(1.,canopy);
+          water=amount*drops.z;
+          // Reconstruct the local directions on both port and starboard,
+          // including the reversed UV winding of the jet canopies.
+          vec3 u=dFdx(viewRay)*dy.y-dFdy(viewRay)*dx.y;
+          vec3 v=dFdy(viewRay)*dx.x-dFdx(viewRay)*dy.x;
+          vec3 slope=u*(drops.x*inversesqrt(max(dot(u,u),1.e-28)))
+                    +v*(drops.y*inversesqrt(max(dot(v,v),1.e-28)));
+          n=normalize(dry+.94*amount*slope*sign(dx.x*dy.y-dx.y*dy.x));
+        }
         vec3 eye=normalize(viewRay);
         vec3 r=reflect(eye,n);
         // Unpolarised Fresnel response of a thin acrylic sheet in air.
@@ -161,13 +189,27 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
         float dust=.085*exp(-155.*edge)+.016*detail*hash(floor(pane*1270.));
         float trace=abs(fract(18.*pane.y+.34*sin(22.*pane.x)+.33)-.5);
         float scratch=(1.-smoothstep(0.,.017,trace))*smoothstep(.92,.99,hash(floor(pane*vec2(19.,59.))));
-        float scatter=dust+detail*scratch*.098;
+        float scatter=dust+detail*scratch*.098+water*.125;
         float reflection=min(1.,canopy*(fresnel+scatter));
         float transmission=(1.-reflection)*exp(-.058*canopy/inside);
         float mu=clamp(dot(r,sunVector),0.,1.);
         float glint=pow(mu,9900.)*12.+pow(mu,1450.)*.64+pow(mu,116.)*.048;
         vec3 sun=sunlight*glint*(weather<2 ? 1. : .015);
         vec3 reflected=reflection*(environment*vec3(.94,.99,1.02)+sun*5.);
+        // Bend the underlying image through the water-air interface. The
+        // isolated pane reads the exposed film before the optical composite.
+        // Never pull a nearer canopy frame into the bead.
+        if(separate && water>0.){
+          vec3 bend=refract(eye,n,.75)-refract(eye,dry,.75);
+          vec2 size=vec2(textureSize(transmitted,0));
+          vec2 shift=(mat3(viewMatrix)*bend).xy*min(.012/pixel,.012*size.x);
+          vec2 spot=clamp(gl_FragCoord.xy+offset+shift,vec2(.5),size-.5);
+          if(gl_FragCoord.z<=texelFetch(behind,ivec2(spot),0).r){
+            float through=transmission*water;
+            reflected+=through*textureLod(transmitted,spot/size,0.).rgb;
+            transmission-=through;
+          }
+        }
         gl_FragColor=vec4(reflected,1.-transmission);
       }`,
     // Premultiplied reflection over either a clear layer or the live drag preview.
@@ -218,6 +260,8 @@ export function optics(aircraft: T.Group, sky: T.Texture, probe: T.CubeCamera, m
     const illumination = (0.08 + 0.92 * day) * (weather === 3 ? 0.74 : 1)
     expose?.(state, illumination, warmth)
     glass.uniforms.canopy.value = state.canopy
+    glass.uniforms.wetFilm.value = surfaceWater(state)
+    glass.uniforms.travel.value = beadTravel(flights[model.terrain].speed, state)
     glass.uniforms.sunlight.value.copy(sunlight)
     glass.uniforms.sunVector.value.copy(sun)
     glass.uniforms.weather.value = weather
