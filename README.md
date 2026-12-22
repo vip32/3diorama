@@ -1,10 +1,10 @@
 # 3Diorama — WW2 and the Vietnam War
 
-**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all seven aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
+**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all eight aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
 
 ## Choose a model
 
-The first collection opens automatically. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka, Spitfire Mk IX, Bf 109 F-2 and Fw 190 A-1. **Vietnam War** opens with the F-4C Phantom II on a bomb run over central Vietnam, followed by the MiG-21PF Fishbed-D intercepting over North Vietnam. Use the menu above the search box to switch collections and clear the search.
+The first collection opens automatically. **WW2** contains the Il-2 Sturmovik, Ju 87 D-3 Stuka, Spitfire Mk IX, Bf 109 F-2, Fw 190 A-1 and P-51D Mustang. **Vietnam War** opens with the F-4C Phantom II on a bomb run over central Vietnam, followed by the MiG-21PF Fishbed-D intercepting over North Vietnam. Use the menu above the search box to switch collections and clear the search.
 
 Pick a preview to load the 3D scene. Press **Backspace** or click the grid button at the top left of the viewer to return with your collection and search intact. **Backspace** also works in photo mode and with the HUD hidden.
 
@@ -21,6 +21,7 @@ Direct model links select the corresponding collection automatically. Browser Ba
 | Mikoyan-Gurevich MiG-21PF Fishbed-D | North Vietnam, 1966–67            | [`#mig21`](https://vip32.github.io/3diorama/#mig21)       |
 | Messerschmitt Bf 109 F-2            | Operation Barbarossa, summer 1941 | [`#bf109`](https://vip32.github.io/3diorama/#bf109)       |
 | Focke-Wulf Fw 190 A-1               | Channel coast, August 1941        | [`#fw190`](https://vip32.github.io/3diorama/#fw190)       |
+| North American P-51D Mustang        | North German plain, October 1944  | [`#p51`](https://vip32.github.io/3diorama/#p51)           |
 
 Open the **ⓘ** beside the aircraft details and choose **Photos** to browse the [reference photographs](#reference-photographs). Select a thumbnail to change the photo. Click or tap the main image to enlarge it, then tap it again or press **Esc** to return. You can drag across a wide photo on a phone. The images and credits work offline. **View source** opens the archive record online.
 
@@ -49,6 +50,7 @@ Press **←** or **→** to cycle through Original and the three named presets. 
 | MiG-21PF   | Red River      | Through the overcast | Turning in · Underside          |
 | Bf 109 F-2 | Over the Dvina | Afternoon sweep      | Breaking away · Underside       |
 | Fw 190 A-1 | Channel patrol | Morning scramble     | Bouncing the Circus · Underside |
+| P-51D      | Hurry home     | Escorting Sugah      | Bouncing the 109s · Underside   |
 
 Use the gold shuffle button or choose **Random scene** from the menu to generate a new shot of the current aircraft. Each shuffle varies the camera direction, light, weather, visibility, bank and camera settings. All aircraft except the Spitfire also vary their dive angle. The film style, photo crop, grid and output size stay as you set them.
 
@@ -64,7 +66,7 @@ Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan.
 
 Most dioramas open in the afternoon. The Bf 109 starts in mid-morning. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation offsets the compass direction of the sun independently of its elevation. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
-**Propeller blur** starts on for the five WW2 aircraft. The Phantom and MiG-21 hide propeller and shutter controls. The shutter selector changes the arc of the three Il-2, Stuka, Bf 109 or Fw 190 blades or the four yellow-tipped Spitfire blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
+**Propeller blur** starts on for the six WW2 aircraft. The Phantom and MiG-21 hide propeller and shutter controls. The shutter selector changes the arc of the three Il-2, Stuka, Bf 109 or Fw 190 blades or the four yellow-tipped Spitfire or Mustang blades in the still, assuming 1,800 propeller rpm. Try 1/100 s for a nearly continuous disc, or 1/1250 s to isolate the blades. Shutter changes only the propeller effect. Exposure in EV and depth of field are independent. Switch it off for a close look at the solid blades. The aircraft, propeller, pilot and clouds remain still in both modes.
 
 ## Take a photograph
 
@@ -135,7 +137,7 @@ npm run dev
 
 - `npm run build` type-checks the code and bundles the viewer into one HTML file.
 - `npm run clouds` regenerates the seamless 128³ density texture in `assets/billows.bin` from four scales of cellular noise.
-- `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb), [the Spitfire](models/Spitfire-Mk-IX.glb), [the Phantom II](models/F-4C-Phantom-II.glb), [the MiG-21PF](models/MiG-21PF-Fishbed-D.glb), [the Bf 109 F-2](models/Bf-109-F-2.glb) and [the Fw 190 A-1](models/Fw-190-A-1.glb). Rebuild one with `npm run model -- <id>` using `il2`, `stuka`, `spitfire`, `f4`, `mig21`, `bf109` or `fw190`. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
+- `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb), [the Spitfire](models/Spitfire-Mk-IX.glb), [the Phantom II](models/F-4C-Phantom-II.glb), [the MiG-21PF](models/MiG-21PF-Fishbed-D.glb), [the Bf 109 F-2](models/Bf-109-F-2.glb), [the Fw 190 A-1](models/Fw-190-A-1.glb) and [the P-51D](models/P-51D-15-NA.glb). Rebuild one with `npm run model -- <id>` using `il2`, `stuka`, `spitfire`, `f4`, `mig21`, `bf109`, `fw190` or `p51`. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
 - `npm test` checks the cockpit fittings, instrument maps, pilot poses and materials, scene variations, preset validation, the local project writer and the contents of the production build.
 - `npm run check` runs the tests and model generator, then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included. `npm run preview` serves the production build.
 
@@ -167,9 +169,9 @@ The [instrument builder](src/dashboard.ts) uses one layout for the engraved mark
 
 Examples from Photo mode include the [Spitfire panel](photos/Spitfire-Mk-IX-Instruments.png) and the [Phantom rear radar station](photos/F-4C-Rear-Instruments.png).
 
-The layouts interpret the [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), [Ju 87 D blind-flying panel](https://www.deutscheluftwaffe.de/originale-blindflugtafel-junkers-ju-87-d), [Smithsonian Il-2 cockpit photograph](https://airandspace.si.edu/multimedia-gallery/image/ilyushin-il-2-shturmovik-cockpit), [USAF museum F-4C cockpit](https://www.nationalmuseum.af.mil/Upcoming/Photos/igphoto/2002935912/) and a [MiG-21PFM cockpit photograph](https://commons.wikimedia.org/wiki/File:Cockpit_MiG-21PFM_02.jpg) by Ad Meskens. [Martin-Baker’s Mk5](https://martin-baker.com/ejection-seats/mk5/) provided a reference for the Phantom seat hardware.
+The layouts interpret the [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), [Ju 87 D blind-flying panel](https://www.deutscheluftwaffe.de/originale-blindflugtafel-junkers-ju-87-d), [Smithsonian Il-2 cockpit photograph](https://airandspace.si.edu/multimedia-gallery/image/ilyushin-il-2-shturmovik-cockpit), [USAF museum F-4C cockpit](https://www.nationalmuseum.af.mil/Upcoming/Photos/igphoto/2002935912/), a [wartime USAAF P-51D cockpit photograph](https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_cockpit.jpg) and a [MiG-21PFM cockpit photograph](https://commons.wikimedia.org/wiki/File:Cockpit_MiG-21PFM_02.jpg) by Ad Meskens. [Martin-Baker’s Mk5](https://martin-baker.com/ejection-seats/mk5/) provided a reference for the Phantom seat hardware.
 
-The ten seated aircrew share a [flight suit builder](src/flightSuit.ts) with separate poses for the controls and rear positions. [Flying helmets](src/flyingHelmet.ts) and [jet helmets](src/jetHelmet.ts) use different geometry for the shells, receivers, lenses and mask fittings. [Flight gear materials](src/flightKit.ts) generate colour, relief and roughness from seeded grain, fabric weave and wear. Tandem crews share one set of maps per aircraft. The GLBs carry the same detail with the height maps converted to tangent-space normals.
+The eleven seated aircrew share a [flight suit builder](src/flightSuit.ts) with separate poses for the controls and rear positions. [Flying helmets](src/flyingHelmet.ts) and [jet helmets](src/jetHelmet.ts) use different geometry for the shells, receivers, lenses and mask fittings. [Flight gear materials](src/flightKit.ts) generate colour, relief and roughness from seeded grain, fabric weave and wear. Tandem crews share one set of maps per aircraft. The GLBs carry the same detail with the height maps converted to tangent-space normals.
 
 The **Pilot** view produced these 2560 px portraits of the [Spitfire](photos/Cockpit.png), [Stuka](photos/Ju-87-Cockpit.png), [Il-2](photos/Il-2-Cockpit.png) and [Phantom](photos/F-4C-Cockpit.png) crews.
 
@@ -191,7 +193,7 @@ The historical B&W filter converts the light to monochrome before tone mapping, 
 
 ## Reference photographs
 
-The offline viewer includes fifteen photographs from Wikimedia Commons. Each photo retains its own licence. The links below open the source records. The two Il-2 photographs provide historical context. The [white-arrow photographs](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem) that guided the markings are linked separately in the gallery.
+The offline viewer includes seventeen photographs from Wikimedia Commons. Each photo retains its own licence. The links below open the source records. The two Il-2 photographs provide historical context. The [white-arrow photographs](https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm#:~:text=Il-2M%20with%20an%20interesting%20arrow%20emblem) that guided the markings are linked separately in the gallery.
 
 - [F-4Cs releasing bombs in August 1966](https://commons.wikimedia.org/wiki/File:F-4Cs_RB-66C_bombing_Vietnam_1966.jpeg) · U.S. Air Force, 020903-O-9999R-007, public domain.
 - [F-4Cs over Southeast Asia in 1966](https://commons.wikimedia.org/wiki/File:F-4Cs_over_Southeast_Asia_1966.jpg) · U.S. Air Force, 110330-F-DW547-004, public domain.
@@ -208,6 +210,8 @@ The offline viewer includes fifteen photographs from Wikimedia Commons. Each pho
 - [Bf 109 F-4 in Ottawa](https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109F-4_02.JPG) · Ahunt, public domain.
 - [Fw 190s on an airfield in France, 1942](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-619-2664-07,_Focke-Wulf_Fw_190.jpg) · Bundesarchiv, Bild 101I-619-2664-07 / Kestner / [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
 - [Captured Fw 190 A-3 at Farnborough](https://commons.wikimedia.org/wiki/File:A_captured_Focke_Wulf_Fw_190A-3_at_the_Royal_Aircraft_Establishment,_Farnborough,_with_the_RAE%27s_chief_test_pilot,_Wing_Commander_H_J_%22Willie%22_Wilson_at_the_controls,_August_1942._CH6411.jpg) · Royal Air Force official photographer / Imperial War Museums, CH 6411, public domain.
+- [357th Fighter Group P-51Ds at Leiston, 1944](https://commons.wikimedia.org/wiki/File:357fg-p51.jpg) · USAAF / National Archives via the Air Force Historical Research Agency, public domain.
+- [Glamorous Glen III, winter 1944–45](https://commons.wikimedia.org/wiki/File:P51-1_300.jpg) · U.S. Air Force, public domain.
 
 The Kursk and Spitfire images use Wikimedia’s 960-pixel previews. The gallery preserves the full frame of each image. Only the small navigation thumbnails crop to fit.
 
@@ -236,6 +240,12 @@ White 10 is a Bf 109 F-2 of 7./JG 54 in the first weeks of Operation Barbarossa,
 This is the Fw 190 A-1 of Hauptmann Walter Adolph, Kommandeur of II./JG 26 at Moorsele in August 1941, in RLM 74 and 75 over 76 with a black, white-edged double chevron ahead of the cross and the II. Gruppe bar behind it. The [Fw 190 A three-view drawing](https://commons.wikimedia.org/wiki/File:FW190_A3_3Seiten.jpg) guided the BMW 801 cowling, fuselage sections, hood, wing and tail; Björn Huber’s [A-1 and A-2/A-3 comparison](https://commons.wikimedia.org/wiki/File:Focke-Wulf_Fw_190_A-1_and_A-2-A-3_comparison_profile_line_drawing.jpg) confirms that the A-1 lacks the cooling slots behind the cowl. The model spans 10.51 m and measures 8.8 m. Adolph flew W.Nr. 0110 028 when he was lost on 18 September 1941. The individual details of his aircraft in August, the exact greys and the fuel triangle position are interpretive. The two wing-root MG 17s are shown without the optional outer MG FF. The Pas-de-Calais farmland and Channel coast are generated scenery.
 
 The German aircraft carry their period national markings, including the swastika on the fin, as a historical depiction.
+
+### North American P-51D Mustang
+
+Hurry Home Honey is P-51D-15-NA 44-14868, C5-T of the 364th Fighter Squadron, 357th Fighter Group, flown by Maj. Richard A. "Pete" Peterson from Leiston. On 25 October 1944 he escorted the crippled B-17 Sugah home from Hamburg, and William Poveroff [photographed the Mustang](https://commons.wikimedia.org/wiki/File:Hurry_Home_Honey_P-51_inflight.jpg) from its waist window. The photograph is linked rather than included because its rights are disputed. The [P-51D three-view drawing](<https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png>) guided the Merlin cowl, fuselage sections, bubble hood, laminar-flow wing, ventral radiator scoop and tail. The model spans 11.28 m and measures 9.83 m.
+
+The bare-metal finish, olive drab anti-glare panel, codes, fin serial and the invasion stripes kept under the fuselage follow Poveroff's photograph. The red and yellow checks and banded spinner are washed out in that print, so they follow the 357th's nose markings in the Leiston photograph above. The codes on the starboard side, the red name, the wing star and stripe positions, the exit flap, the panel layout and the dashboard readings are interpretive. The drop tanks have been released and the reflector gunsight is not modelled. The rudder stays unpainted because the group adopted squadron rudder colours after October 1944. The Weser plain and geest farmland are generated scenery.
 
 ### Ilyushin Il-2 Sturmovik
 
@@ -267,4 +277,4 @@ The cockpit and flying gear draw on the [Mk IX cockpit at Prague Kbely](https://
 
 The closest clouds in Fair, Overcast and Storm have volume. A shader samples a 3D density field along each viewing ray and toward the sun. Cloud level raises the layer relative to the aircraft. Clear skips this pass. The open sky combines computed light and high cirrus with generated panoramas for the distant cloud banks, weather and English Channel landscape. They can repeat on a full orbit. Lighting, visibility, time of day and the scale of the clouds are artistic approximations.
 
-The built-in image generator produced [channel.png](assets/channel.png), [weather.png](assets/weather.png), [nadir.png](assets/nadir.png), the [Vietnam valley](assets/vietnam.webp), its [overhead view](assets/jungle.webp), the MiG-21’s [Red River delta](assets/delta.webp) and [paddy fields](assets/paddies.webp), the Bf 109’s [Berezina plain](assets/barbarossa.webp) and [fields](assets/fields.webp), the Fw 190’s [Channel coast](assets/kanal.webp) and [Boulonnais farmland](assets/boulonnais.webp), both winter backgrounds and the three Kursk views ([wide](assets/salient.png), [close](assets/kursk.png) and [overhead](assets/steppe.png)). See [the art direction and prompts](assets/art-direction.md). Library, icon and font notices are included in the standalone HTML.
+The built-in image generator produced [channel.png](assets/channel.png), [weather.png](assets/weather.png), [nadir.png](assets/nadir.png), the [Vietnam valley](assets/vietnam.webp), its [overhead view](assets/jungle.webp), the MiG-21’s [Red River delta](assets/delta.webp) and [paddy fields](assets/paddies.webp), the Bf 109’s [Berezina plain](assets/barbarossa.webp) and [fields](assets/fields.webp), the Fw 190’s [Channel coast](assets/kanal.webp) and [Boulonnais farmland](assets/boulonnais.webp), the P-51D’s [Weser plain](assets/weser.webp) and [geest farmland](assets/geest.webp), both winter backgrounds and the three Kursk views ([wide](assets/salient.png), [close](assets/kursk.png) and [overhead](assets/steppe.png)). See [the art direction and prompts](assets/art-direction.md). Library, icon and font notices are included in the standalone HTML.

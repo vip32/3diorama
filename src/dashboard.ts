@@ -14,6 +14,7 @@ export const dimensions = {
   vpaf: [520, 284],
   bf109: [540, 262],
   fw190: [560, 296],
+  p51: [580, 300],
 }
 const layouts: Record<Cockpit, Dial[]> = {
   raf: [
@@ -129,6 +130,27 @@ const layouts: Record<Cockpit, Dial[]> = {
     [446, 188, 28, 'Liter', 0.7, 300],
     [514, 106, 24, 'kg/cm²', 0.45, 10],
     [514, 184, 24, '°C', 0.6, 120],
+  ],
+  // P-51D: manifold pressure, clock and suction at the left, the six-dial
+  // blind-flying group with the remote compass below, then rpm and the
+  // engine gauges on the right plate.
+  p51: [
+    [52, 58, 30, 'IN. HG', 0.58, 75],
+    [52, 138, 22, '', 0.31, 12, 'clock'],
+    [52, 196, 18, 'SUCTION', 0.4, 10],
+    [130, 60, 34, 'M.P.H.', 0.43, 700],
+    [210, 60, 34, '', 0.18, 0, 'heading'],
+    [290, 60, 34, '', 0, 0, 'horizon'],
+    [130, 150, 34, 'ALT', 0.55, 10, 'altimeter'],
+    [210, 150, 32, 'TURN', 0.5, 0, 'turn'],
+    [290, 150, 34, 'UP', 0.45, 6, 'climb'],
+    [210, 206, 19, '', 0.24, 0, 'heading'],
+    [430, 60, 32, 'R.P.M.', 0.6, 45],
+    [512, 60, 26, 'FUEL OIL', 0.55, 100],
+    [430, 140, 24, 'COOLANT', 0.6, 150],
+    [512, 138, 22, 'OIL °C', 0.5, 100],
+    [430, 206, 20, 'HYD', 0.5, 1500],
+    [512, 202, 20, 'CARB', 0.4, 150],
   ],
 }
 const observer: Dial[] = [
@@ -335,6 +357,7 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
     vpaf: '#3f4545',
     bf109: '#393d3c',
     fw190: '#393d3c',
+    p51: '#2a2c2b',
   }[service]
   c.fillRect(0, 0, w, h)
   finish.fillStyle = '#75ad36'
@@ -445,6 +468,7 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
     vpaf: ['ПВД', 'КИСЛ.', 'СВЕТ', 'ФОРСАЖ', 'РЛС', 'ТОПЛ.'],
     bf109: ['Zündung', 'Licht', 'Funk', 'Pitot', 'Pumpe', 'Netz'],
     fw190: ['Zündung', 'Funk', 'Licht', 'Pitot', 'Pumpe', 'Netz'],
+    p51: ['IGNITION', 'BATTERY', 'GEN', 'GUNS', 'LIGHTS', 'PITOT'],
   }[service]
   const strip = jet ? w - 32 : service === 'raf' ? 308 : 350
   const left = service === 'raf' ? 88 : 16

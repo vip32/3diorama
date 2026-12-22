@@ -21,6 +21,7 @@ function finishes(kit: FlightKit) {
     vpaf: '#3d4240',
     bf109: '#3f4342',
     fw190: '#3f4342',
+    p51: '#3c4239',
   }
   return {
     shell: tint(kit.helmet, 'Seat frame', armour[kit.cockpit], 0.32),

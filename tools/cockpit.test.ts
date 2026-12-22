@@ -8,6 +8,7 @@ import { cockpit } from '../src/cockpit'
 import { cockpit as migCockpit } from '../src/mig21Details'
 import { cockpit as bf109Cockpit } from '../src/bf109Details'
 import { cockpit as fw190Cockpit } from '../src/fw190Details'
+import { cockpit as p51Cockpit } from '../src/p51Details'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
@@ -20,6 +21,7 @@ for (const model of models) {
       mig21: migCockpit,
       bf109: bf109Cockpit,
       fw190: fw190Cockpit,
+      p51: p51Cockpit,
     }
     const build = builders[model.id]
     const aircraft = build ? new Group() : model.build()

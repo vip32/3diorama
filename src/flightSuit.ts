@@ -16,6 +16,7 @@ function grip(service: Cockpit, rear: boolean, s: number): P {
   if (service === 'vvs') return rear ? [-288, 193, 103 * s] : s < 0 ? [-198, 224, -36] : [-205, 209, 221]
   if (service === 'bf109') return s < 0 ? [-226, 196, -24] : [-196, 214, 196]
   if (service === 'fw190') return s < 0 ? [-234, 192, -26] : [-206, 212, 214]
+  if (service === 'p51') return s < 0 ? [-246, 194, -24] : [-214, 218, 226]
   return s < 0 ? [-204, 227, -51] : [-178, 231, 211]
 }
 

@@ -86,8 +86,20 @@ Wide 2:1 colour aerial photograph, Pas-de-Calais, France, late August 1941. Obli
 
 Square vertical aerial survey photograph. Use the reference only for the foreground colours, film texture and soft afternoon light from the left. New inland location in the Boulonnais, Pas-de-Calais, late August 1941. Camera strictly straight down at nadir from 1500 metres, covering 2 km square. Entirely ground, only tiny rooftops and tree crowns visible, no facades, no perspective tilt. Uniformly detailed patchwork to every edge of numerous irregular golden harvested wheat fields with stubble, green pastures, dark hedgerows, small interior woods, poplar-lined lanes and two compact villages of tiny grey slate and red tile roofs well inside the frame. Keep edges quiet farmland for tiling. Genuine 1940s colour aerial photography realism. No horizon, sky, sea, coast, river, large wood, smoke, fire, craters, aircraft, vehicles, people, modern structures, text, borders, map overlay, illustration or CGI.
 
+## US escort fighter · 1944
+
+The P-51D flies over the North German plain on the Weser in October 1944. The generated panorama placed the horizon about 3 % below the top edge. The top 14 rows of sky were mirrored above the image and the same height trimmed from the bottom, which lowers the horizon to match the other plates. The nadir plate used the finished panorama as its colour reference.
+
+### weser.webp
+
+2:1 full-bleed high-altitude reconnaissance colour photo, October 1944 Lower Saxony. Vast panorama from 1500 metres up, 12 km across, tiny villages like pinpricks, individual houses only 3 pixels wide. Level hazy horizon 4% below top edge. Flat plain fading into blue-grey haze. Hundreds of little dark brown ploughed fields, pale stubble, green wheat, pasture, pine copses and yellowing oak. Grey-green Weser winds narrowly down middle third from horizon to bottom centre. Tiny red-tiled hamlets, railway and tree-lined lanes confined to middle half. Two small floating cumulus clouds directly above river casting soft shadows. Leave both outer quarters empty of clouds, roads, railway, villages and water, just quiet farmland. Low autumn sunlight upper left, restrained cool 1940s film, crisp fine detail. No aircraft, contrails, vehicles, people, smoke, fire, damage, sun disc, text, borders, modern infrastructure, mountains or CGI.
+
+### geest.webp
+
+Square orthophoto. Camera points vertically DOWN at 90 degrees, perfectly flat plan view, zero tilt. Reference only for palette, sunlight and film grain. Lower Saxony October 1944 from 1500 metres, 2 km wide. Hundreds of little fields in varied groups of parallel strips, dark brown furrows, pale stubble, olive winter wheat and pasture. Sparse hedges, small dark pine stands and gold tree crowns seen directly from above as dots, shadows to right. Two tiny clusters of red tile roof rectangles 8 pixels wide connected by a short straight tree-lined lane well inside frame. Only fields along all four edges, seamless repeating texture. Detailed natural colour aerial survey photography. No visible walls, trunks, perspective, horizon, sky, clouds, water, smoke, craters, aircraft, vehicles, people, modern structures, text, borders, map markings, illustration or CGI.
+
 ## Collection
 
 The opening landscape in `collection/valley.webp` is an original AI-generated illustration of a mountain valley at sunrise. The custom SVG in `collection/mark.svg` echoes its peaks and winding river on a miniature base. Both belong to the collection as a whole.
 
-The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`. The MiG-21PF card comes from a 1920-pixel Formation export.
+The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`. The MiG-21PF and P-51D cards come from 1920-pixel Formation exports.

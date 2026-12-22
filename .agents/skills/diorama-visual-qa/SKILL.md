@@ -27,7 +27,7 @@ node "$qa" "$shots/after" f4 profile cockpit instruments rearInstruments --basel
 node "$qa" "$shots/phone" spitfire pilot --mobile --ratio 4:5 --zoom 2
 ```
 
-- Arguments are output directory, model ID and optional view names. Current IDs are `spitfire`, `stuka`, `il2`, `f4`, `mig21`, `bf109` and `fw190`. Default view is `formation`. Also use `profile`, `nose`, `chase`, `underside`, `cockpit`, `pilot`, `instruments` and the F-4's `rearInstruments`.
+- Arguments are output directory, model ID and optional view names. Current IDs are `spitfire`, `stuka`, `il2`, `f4`, `mig21`, `bf109`, `fw190` and `p51`. Default view is `formation`. Also use `profile`, `nose`, `chase`, `underside`, `cockpit`, `pilot`, `instruments` and the F-4's `rearInstruments`.
 - Crops are `16:9` (default), `3:2`, `1:1` and `4:5`. Zoom is a signed count of keyboard steps. The mobile option changes viewport size to 390 × 844. Check touch separately for gesture changes.
 - Use `CHROMIUM_PATH` for another browser executable or `QA_ANGLE=vulkan` for a supported Vulkan backend. If the installed Playwright CLI's core package is outside the module search path, set `NODE_PATH` to its containing node_modules directory. Keep test tooling outside the shipped app.
 - A comparison reports mean absolute RGB error on a 0–255 scale and the percentage of pixels where any channel changed by more than 8. Only exported photographs are measured. Inspect the UI shots separately. Missing baselines, invalid crops or unsupported views must be resolved before claiming a comparison.

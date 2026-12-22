@@ -137,6 +137,17 @@ export const factory = {
     dive: 7,
     exposure: -0.1,
   },
+  p51: {
+    ...channel,
+    time: 16.75,
+    azimuth: 128,
+    cloud: 28,
+    visibility: 40,
+    lens: 50,
+    bank: 16,
+    dive: 6,
+    exposure: -0.1,
+  },
 }
 export type AircraftId = keyof typeof factory
 export type ProjectDefaults = Partial<Record<AircraftId, Settings>>

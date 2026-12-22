@@ -11,6 +11,7 @@ Mirror the closest existing subject. Use the F-4C or MiG-21 files for jets and t
 
 ## 1. Settle the subject and the story
 
+- For a WW2 subject, start from Wikipedia's [List of aircraft of World War II](https://en.wikipedia.org/wiki/List_of_aircraft_of_World_War_II). Its tables are grouped by role and give the origin, year of service, number built and operators. Prefer types built in quantity, which have more period photos. Then use the type's own article, its variant list and its Wikimedia Commons category for detailed research.
 - Fix the variant, unit, date, serial or bort number, stores and pose before modelling. Follow the research rules in diorama-modeling. Use a dimensioned three-view as the datum, record its px/m scale and confirm span and length against a second source.
 - Collect two or more photographs with redistributable licences. Download them at about 1600 px into `assets/references/<id>-*.jpg`. Record title, credit, licence and source URL.
 - Agree the scene story with the brief. Stores falling clear read as bombs at viewing distance. Mount stores unless the user asks for a release. Each subject gets a backdrop that matches its setting. Never reuse another subject's plate, especially one with smoke or explosions baked in.

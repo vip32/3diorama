@@ -3,10 +3,11 @@ import * as T from 'three'
 import { paint, workshop } from './geometry'
 
 // Flying clothing by air arm. 'luftwaffe' dresses the Stuka's winter crew,
-// 'jagd' a single-seat fighter pilot in summer kit.
-export type Service = 'raf' | 'luftwaffe' | 'jagd' | 'vvs' | 'usaf' | 'vpaf'
+// 'jagd' a single-seat fighter pilot in summer kit, 'usaaf' an escort
+// fighter pilot of 1944 and 'usaf' the Vietnam-era jet crew.
+export type Service = 'raf' | 'luftwaffe' | 'jagd' | 'vvs' | 'usaaf' | 'usaf' | 'vpaf'
 // Seat, consoles and panel. Most aircraft share their air arm's station.
-export type Cockpit = Exclude<Service, 'jagd'> | 'bf109' | 'fw190'
+export type Cockpit = Exclude<Service, 'jagd' | 'usaaf'> | 'bf109' | 'fw190' | 'p51'
 // Hard helmets, ejection seats and jet cockpit furniture.
 export const isJet = (service: Service | Cockpit) => service === 'usaf' || service === 'vpaf'
 export type FlightKit = ReturnType<typeof flightKit>
@@ -17,6 +18,7 @@ const colours = {
   luftwaffe: ['#503b2e', '#675341', '#998052', '#bdad8e', '#573d2b'],
   jagd: ['#5b4632', '#8a7650', '#b39548', '#c1ae86', '#4d3527'],
   vvs: ['#443831', '#889070', '#555948', '#c5b07a', '#633f2c'],
+  usaaf: ['#4b3627', '#7b6c4c', '#c79d3c', '#b1a37c', '#5c4331'],
   usaf: ['#55493a', '#7a835d', '#565e42', '#afb38a', '#7f8270'],
   vpaf: ['#4a3b2e', '#a7a58b', '#77775f', '#b5b398', '#5b412e'],
 }
@@ -146,7 +148,7 @@ function surface(kind: Surface) {
 // The kapok life vest replaces the narrow collar band over water.
 export function flightKit(
   service: Service,
-  cockpit: Cockpit = service === 'jagd' ? 'bf109' : service,
+  cockpit: Cockpit = service === 'jagd' ? 'bf109' : service === 'usaaf' ? 'p51' : service,
   lifeVest = false,
 ) {
   const [cap, suit, collar, harness, gloves] = colours[service]
@@ -178,7 +180,7 @@ export function flightKit(
     stripe: material('Helmet stripe', 'enamel', '#ba3729'),
     cloth: material('Flying suit', 'twill', suit),
     vest: lifeVest
-      ? material('Kapok life vest', 'twill', collar)
+      ? material(service === 'usaaf' ? 'Inflatable life vest' : 'Kapok life vest', 'twill', collar)
       : material('Padded vest', 'twill', service === 'jagd' ? suit : collar),
     glove: material('Gauntlet', service === 'usaf' ? 'twill' : 'hide', gloves),
     lining: material(

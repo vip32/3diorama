@@ -76,7 +76,7 @@ export function aviator(parent: T.Group, kit: FlightKit, rear = false) {
     ? jet
       ? -0.29
       : -0.56
-    : { raf: 0.41, vvs: 0.3, usaf: 0.34, luftwaffe: 0.2, jagd: 0.33, vpaf: 0.27 }[service]
+    : { raf: 0.41, vvs: 0.3, usaaf: 0.37, usaf: 0.34, luftwaffe: 0.2, jagd: 0.33, vpaf: 0.27 }[service]
   const pitch = rear ? (jet ? 0.17 : -0.055) : jet ? 0.09 : 0.035
   head.rotation.set(rear ? 0.05 : -0.055, yaw, pitch, 'YXZ')
   pilot.add(head)

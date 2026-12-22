@@ -5,6 +5,7 @@ import { buildPhantom } from './phantom'
 import { buildMig21 } from './mig21'
 import { buildBf109 } from './bf109'
 import { buildFw190 } from './fw190'
+import { buildP51 } from './p51'
 import type { Group } from 'three'
 import type { P } from './geometry'
 
@@ -36,7 +37,7 @@ export interface Model {
   build: () => Group
   file: string
   occlusion: string
-  terrain: 'river' | 'channel' | 'steppe' | 'jungle' | 'delta' | 'barbarossa' | 'kanal'
+  terrain: 'river' | 'channel' | 'steppe' | 'jungle' | 'delta' | 'barbarossa' | 'kanal' | 'weser'
   defaults: Settings
   adjustableDive: boolean
   views: Record<string, View>
@@ -356,6 +357,52 @@ export const models: Model[] = [
       chase: [1.98, 0.193, 11.4, 7, 62],
       underside: [-1.024, -0.658, 11.4, 7.6, 57],
       nose: [-1.518, 0.045, 12.6, 7.1, 52],
+    },
+  },
+  {
+    id: 'p51',
+    collection: 'ww2',
+    name: 'P-51D Mustang',
+    maker: 'North American',
+    service: 'USAAF',
+    setting: 'North German plain',
+    era: 'October 1944',
+    badge: 'usaaf',
+    article:
+      'Maj. Richard A. "Pete" Peterson of the 357th Fighter Group shepherds a crippled B-17 home from Hamburg on 25 October 1944. Hurry Home Honey, P-51D-15-NA 44-14868 of the 364th Fighter Squadron, crosses the plain of the Weser in bare metal with the group\'s red and yellow nose, an olive drab anti-glare panel, the codes C5-T and the invasion stripes still under the fuselage.',
+    note: 'William Poveroff photographed the aircraft from the waist window of the B-17 Sugah on that mission. The nose colours are washed out in his photograph and follow other 357th aircraft. The codes on the starboard side, the colour of the name and the positions of the wing stripes and stars are assumed. The drop tanks have been released and the gunsight is not modelled.',
+    reference: [
+      "William Poveroff's photograph of Hurry Home Honey, 25 October 1944",
+      'https://commons.wikimedia.org/wiki/File:Hurry_Home_Honey_P-51_inflight.jpg',
+    ],
+    morePhotos: [
+      'P-51D three-view drawing',
+      'https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png',
+    ],
+    span: 11.28,
+    length: 9.83,
+    engine: 'Packard V-1650-7 Merlin',
+    configuration: 'Single seat, ventral radiator',
+    build: buildP51,
+    file: 'P-51D-15-NA',
+    occlusion: 'p51.bin',
+    terrain: 'weser',
+    defaults: factory.p51,
+    adjustableDive: true,
+    target: [0.1, -0.2, 0],
+    cockpit: [-0.72, 0.63, 0.085],
+    probe: [-0.67, 0.84, 0],
+    wingSurface: -0.3,
+    prop: { x: 0.5, radius: 1.7, blades: 4, yellowTips: true },
+    views: {
+      formation: [-0.596, 0.115, 10.4, 6.9, 46],
+      cockpit: [-0.278, 0.229, 2.5, 1.4, 92],
+      instruments: [Math.PI / 2, 0.305, 0.62, 0.38, 28],
+      pilot: [-0.125, 0.176, 0.9, 0.54, 88],
+      profile: [-0.196, 0.045, 11.4, 6.2, 52],
+      chase: [1.98, 0.193, 12.3, 7.6, 62],
+      underside: [-1.024, -0.658, 12.3, 8.2, 57],
+      nose: [-1.518, 0.045, 13.6, 7.7, 52],
     },
   },
 ]

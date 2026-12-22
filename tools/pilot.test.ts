@@ -17,13 +17,13 @@ test('every aircraft offers both a cockpit overview and a pilot portrait', () =>
   }
 })
 
-for (const service of ['raf', 'luftwaffe', 'vvs', 'usaf', 'vpaf', 'jagd'] as const) {
+for (const service of ['raf', 'luftwaffe', 'vvs', 'usaf', 'vpaf', 'jagd', 'usaaf'] as const) {
   test(service + ' crew have textured flying gear and a hose attached to each posed mask', () => {
     const kit = flightKit(service)
     const jet = isJet(service)
     const seat = new Group()
     const front = aviator(seat, kit)
-    const single = service === 'raf' || service === 'vpaf' || service === 'jagd'
+    const single = service === 'raf' || service === 'vpaf' || service === 'jagd' || service === 'usaaf'
     const crew = single ? [front] : [front, aviator(seat, kit, true)]
     assert.equal(seat.getObjectByName('Pilot'), front)
     const turns = new Set<number>()

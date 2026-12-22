@@ -16,12 +16,12 @@ export function bodyUV(x: number, y: number, z: number): [number, number] {
 
 // Unpainted alloy. Individual skins differ slightly in tone and polish,
 // so the reflections break at the joints rather than across one sheet.
-function bare(p: Sheet, w: number, h: number) {
+export function bare(p: Sheet, w: number, h: number) {
   p.rect('#b5b7b3', 0, 0, w, h)
   p.metal.fillStyle = '#8252c8'
   p.metal.fillRect(0, 0, w, h)
 }
-function skins(p: Sheet, xs: number[], ys: number[]) {
+export function skins(p: Sheet, xs: number[], ys: number[]) {
   const tones = ['#c7c8c31c', '#9b9f9f24', '#c9c2ae1a', '#a2a9b221', '#00000000']
   const polish = ['#7d46d860', '#8a68ac58', '#8452c040', '#8a5cb070']
   for (let i = 0; i < xs.length - 1; i++)
@@ -49,7 +49,7 @@ function groove(p: Sheet, color: string, x: number, y: number, u: number, v: num
   p.metal.lineTo(u, v)
   p.metal.stroke()
 }
-function studs(p: Sheet, x: number, y: number, u: number, v: number, pitch = 0.04, r = 0.0035) {
+export function studs(p: Sheet, x: number, y: number, u: number, v: number, pitch = 0.04, r = 0.0035) {
   const n = Math.max(1, Math.round(Math.hypot(u - x, v - y) / pitch))
   for (let i = 0; i <= n; i++) {
     const px = x + ((u - x) * i) / n,
@@ -74,7 +74,7 @@ export function seam(p: Sheet, x: number, y: number, u: number, v: number, t = 0
   if (t < 0.009) studs(p, x - dx, y - dy, u - dx, v - dy)
 }
 // A flush access panel in bare metal, with its fastener ring.
-function hatch(p: Sheet, x: number, y: number, w: number, h: number) {
+export function hatch(p: Sheet, x: number, y: number, w: number, h: number) {
   p.c.beginPath()
   p.c.roundRect(x, y, w, h, 0.015)
   p.c.lineWidth = 0.004

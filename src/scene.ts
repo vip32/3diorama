@@ -23,6 +23,8 @@ import barbarossa from '../assets/barbarossa.webp'
 import strips from '../assets/fields.webp'
 import kanal from '../assets/kanal.webp'
 import boulonnais from '../assets/boulonnais.webp'
+import weser from '../assets/weser.webp'
+import geest from '../assets/geest.webp'
 import river from '../assets/stalingrad.png'
 import streets from '../assets/volga.png'
 import channel from '../assets/channel.png'
@@ -32,7 +34,7 @@ import weather from '../assets/weather.png'
 const maps = import.meta.glob<string>('../assets/*.bin', { eager: true, query: '?inline', import: 'default' })
 const { degToRad } = T.MathUtils
 // Heading offsets that place each panorama's centre in its opening views.
-const PLATE_TURN = { jungle: 0.455, delta: 0.455, barbarossa: 0.455, kanal: 0.455 }
+const PLATE_TURN = { jungle: 0.455, delta: 0.455, barbarossa: 0.455, kanal: 0.455, weser: 0.455 }
 // This backdrop samples distant sky plates by view direction. The low and high
 // elevations fade out instead of sampling an adjacent row of the weather atlas.
 const skyShader = `
@@ -322,6 +324,8 @@ export async function makeScene(
     stripMap,
     coast,
     hedges,
+    lowerSaxony,
+    farmland,
   ] = await Promise.all([
     loader.loadAsync(channel),
     loader.loadAsync(weather),
@@ -339,6 +343,8 @@ export async function makeScene(
     loader.loadAsync(strips),
     loader.loadAsync(kanal),
     loader.loadAsync(boulonnais),
+    loader.loadAsync(weser),
+    loader.loadAsync(geest),
   ])
   // A single panorama with a tiled vertical aerial beneath it.
   const plates = {
@@ -346,6 +352,7 @@ export async function makeScene(
     delta: [plain, paddyMap],
     barbarossa: [russia, stripMap],
     kanal: [coast, hedges],
+    weser: [lowerSaxony, farmland],
   }
   const volume = cloudVolume(software)
   const shadows = aircraftShadows(volume.noise, tuningEnabled)

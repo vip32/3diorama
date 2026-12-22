@@ -14,6 +14,8 @@ import jg54 from '../assets/references/bf109-jg54.jpg'
 import ottawa from '../assets/references/bf109-ottawa.jpg'
 import farnborough from '../assets/references/fw190-farnborough.jpg'
 import airfield from '../assets/references/fw190-airfield.jpg'
+import leiston from '../assets/references/p51-leiston.jpg'
+import glen from '../assets/references/p51-glen.jpg'
 
 export const licenses = {
   'CC BY 2.0': 'https://creativecommons.org/licenses/by/2.0/',
@@ -143,6 +145,28 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       license: 'Public domain',
       source:
         'https://commons.wikimedia.org/wiki/File:A_captured_Focke_Wulf_Fw_190A-3_at_the_Royal_Aircraft_Establishment,_Farnborough,_with_the_RAE%27s_chief_test_pilot,_Wing_Commander_H_J_%22Willie%22_Wilson_at_the_controls,_August_1942._CH6411.jpg',
+    },
+  ],
+  p51: [
+    {
+      src: leiston,
+      alt: 'Two natural-metal P-51D Mustangs on a grass airfield, the nearer one with red and yellow checks behind a red and yellow spinner.',
+      title: 'Leiston · 1944',
+      caption:
+        "P-51Ds of the 362nd Fighter Squadron at Leiston show the 357th Fighter Group nose: checks and a banded spinner in red and yellow. The olive drab anti-glare panel, blue-bordered star and black serial on the fin follow the same pattern as the 364th squadron's C5-T.",
+      credit: 'USAAF / National Archives via the Air Force Historical Research Agency',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:357fg-p51.jpg',
+    },
+    {
+      src: glen,
+      alt: 'A P-51D with the name Glamorous Glen III on its nose and a drop tank under the wing stands on pierced steel planking in snow.',
+      title: 'Glamorous Glen III · winter 1944–45',
+      caption:
+        "Chuck Yeager's 44-14888 came from the same D-15 production block as Hurry Home Honey and served with the 363rd squadron at Leiston. The invasion stripes survive only under the fuselage, and the name is in black italic capitals across the cowl.",
+      credit: 'U.S. Air Force',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:P51-1_300.jpg',
     },
   ],
   stuka: [

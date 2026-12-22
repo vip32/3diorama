@@ -11,10 +11,11 @@ test('every model belongs to a named collection and the three aircraft are in WW
   for (const id of ['il2', 'stuka', 'spitfire']) assert(ww2.some((model) => model.id === id))
 })
 
-test('the German fighters are found by name, maker and variant within WW2 only', () => {
+test('the German and American fighters are found by name, maker and variant within WW2 only', () => {
   for (const [queries, id] of [
     [['Bf 109', 'bf109 f-2', 'Messerschmitt'], 'bf109'],
     [['Fw 190', 'FW190 A-1', 'Focke-Wulf', 'focke wulf'], 'fw190'],
+    [['P-51', 'p51d', 'Mustang', 'North American'], 'p51'],
   ] as const) {
     for (const q of queries) {
       assert.deepEqual(
