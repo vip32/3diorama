@@ -1,5 +1,4 @@
 import { screenReflections } from './reflections'
-import { tuningEnabled } from './tuning'
 import { calibration as createCalibration, direct } from './dev/calibration'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -382,7 +381,7 @@ export async function makeScene(
   const rim = new T.DirectionalLight(0xc8dfff, 0.65)
   rim.position.set(2.7, 3.9, -3.2)
   scene.add(sun, fill, rim)
-  if (tuningEnabled) for (const light of [sun, fill, rim]) light.layers.enable(1)
+  for (const light of [sun, fill, rim]) light.layers.enable(1)
   const manager = new T.LoadingManager()
   manager.onProgress = (_, done, total) => progress.scenery(done, total)
   const loader = new T.TextureLoader(manager)
@@ -436,8 +435,8 @@ export async function makeScene(
   const air = daylight()
   const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map)
   const reflected = screenReflections(renderer, software)
-  const shadows = aircraftShadows(volume.noise, tuningEnabled, volume.shadow, reflected)
-  const calibration = tuningEnabled ? createCalibration(renderer, scene, invalidate) : undefined
+  const shadows = aircraftShadows(volume.noise, true, volume.shadow, reflected)
+  const calibration = createCalibration(renderer, scene, invalidate)
   const develop = lens(
     renderer,
     software,
@@ -612,7 +611,7 @@ export async function makeScene(
     camera.updateMatrixWorld()
     const at = focussed ? bank.localToWorld(focusPoint.clone()) : controls.target.clone()
     const focusDepth = -at.applyMatrix4(camera.matrixWorldInverse).z
-    const tuning = tuningEnabled && !photo && !document.body.classList.contains('hud-hidden')
+    const tuning = !photo && !document.body.classList.contains('hud-hidden')
     const inspect = tuning && shadowView
     if (before && tuning) {
       // Render both images in this frame, without changing the controls,
@@ -870,11 +869,11 @@ export async function makeScene(
   // distance alone clips the wingtips at large bank angles and narrow crops.
   const outline: T.Vector3[] = []
   function mount(next: Model) {
-    const adjustable = tuningEnabled || weatheringLevels(state).some((level) => level !== 1)
-    const aircraft = buildFinish(adjustable, next.build)
+    // Live tuning can raise any weathering level, so the finish is always adjustable.
+    const aircraft = buildFinish(true, next.build)
     applyOcclusion(aircraft, embeddedBytes(maps['../assets/' + next.occlusion]))
     shadows.mount(aircraft)
-    if (adjustable) finish.mount(aircraft)
+    finish.mount(aircraft)
     // Only keep one aircraft resident. The environment and its render targets
     // are shared and remain valid across model switches.
     const surfaces = new Set<T.Material>(),
@@ -1231,19 +1230,15 @@ export async function makeScene(
     clearFocus,
     preset,
     invalidate,
-    ...(tuningEnabled
-      ? {
-          setShadowView(enabled: boolean) {
-            if (shadowView === enabled) return
-            shadowView = enabled
-            invalidate()
-          },
-          setBefore(pass?: BeforePass) {
-            if (before === pass) return
-            before = pass
-            invalidate()
-          },
-        }
-      : {}),
+    setShadowView(enabled: boolean) {
+      if (shadowView === enabled) return
+      shadowView = enabled
+      invalidate()
+    },
+    setBefore(pass?: BeforePass) {
+      if (before === pass) return
+      before = pass
+      invalidate()
+    },
   }
 }

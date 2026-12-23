@@ -1,5 +1,4 @@
 import { modelsInCollection, mountCollection } from './collection'
-import { tuningEnabled } from './tuning'
 import {
   createIcons,
   Droplets,
@@ -17,6 +16,7 @@ import {
   ArrowUpRight,
   SlidersHorizontal,
   RotateCcw,
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Sun,
@@ -42,10 +42,16 @@ import {
   Aperture,
   SunMedium,
   Compass,
+  Crosshair,
+  Dices,
+  PanelRight,
+  Rotate3d,
+  Sparkles,
 } from 'lucide'
 import { makeScene } from './scene'
 import { aircraftInfo } from './aircraftInfo'
 import { panelEdits } from './panelEdits'
+import { dayPhase, sunHeight, timeAtElevation } from './sunPath'
 import { adjacentPreset, cycleChoice, scenes, randomScene, sceneKeys } from './variations'
 import { archiveLabel, films, filmStyles, type FilmStyle } from './film'
 import projectDefaults from './project-defaults.json'
@@ -69,6 +75,7 @@ const icons = {
   SlidersHorizontal,
   ArrowUpRight,
   RotateCcw,
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Sun,
@@ -94,6 +101,11 @@ const icons = {
   Aperture,
   SunMedium,
   Compass,
+  Crosshair,
+  Dices,
+  PanelRight,
+  Rotate3d,
+  Sparkles,
 }
 function selectedModel() {
   return models.find((m) => m.id === location.hash.slice(1))
@@ -122,11 +134,16 @@ let model = selectedModel() ?? models[0]
 const saved = new Map<string, Settings>()
 const state: Settings = { ...model.defaults }
 let hudHidden = false
+// Phones held upright get a bottom sheet. Short landscape windows and narrow
+// ones start with the controls closed.
 const compact = matchMedia('(max-width: 760px), (max-height: 575px)')
-let adjusting = false,
-  isPhoto = false,
+const upright = matchMedia('(max-width: 760px) and (orientation: portrait)')
+type Sheet = 'half' | 'full'
+let isPhoto = false,
   ratio = 16 / 9,
-  hidden = compact.matches
+  hidden = compact.matches,
+  sheet: Sheet = 'half',
+  wasPhoto = false
 let viewer: Awaited<ReturnType<typeof makeScene>> | undefined
 const body = document.body,
   canvas = document.querySelector('canvas')!,
@@ -161,9 +178,13 @@ function identify() {
   }
   for (const [id, value] of Object.entries(labels)) el(id).textContent = value
   updateInfo(model)
-  const rear = el<HTMLOptionElement>('rearInstruments')
-  rear.disabled = rear.hidden = !model.views.rearInstruments
-  el('dive').parentElement!.hidden = !model.adjustableDive
+  const siblings = modelsInCollection(models, model.collection)
+  el('switchName').textContent = model.name
+  el('switchCount').textContent = siblings.indexOf(model) + 1 + ' / ' + siblings.length
+  el('modelSwitch').hidden = siblings.length <= 1
+  const rear = el<HTMLButtonElement>('rearInstruments')
+  rear.hidden = rear.disabled = !model.views.rearInstruments
+  parts.get('dive')!.node.hidden = !model.adjustableDive
 }
 function changeModel(next: Model) {
   if (!viewer || model === next) return
@@ -236,39 +257,85 @@ async function loadSelection() {
     ready()
   }
 }
-const quality = el<HTMLSelectElement>('quality')
+el('prevModel').onclick = () => stepModel(-1)
+el('nextModel').onclick = () => stepModel(1)
+function stepModel(direction: 1 | -1) {
+  const current = selectedModel() ?? model
+  location.hash = cycleChoice(modelsInCollection(models, current.collection), current, direction).id
+}
+
+// Groups of buttons that behave like a select.
+function segmented(id: string) {
+  const buttons = Array.from(el(id).querySelectorAll<HTMLButtonElement>('button[data-value]'))
+  const group = {
+    onchange: undefined as (() => void) | undefined,
+    get value() {
+      return buttons.find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.value ?? ''
+    },
+    set value(next: string) {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.value === next))
+    },
+    get disabled() {
+      return buttons.every((b) => b.disabled)
+    },
+    set disabled(next: boolean) {
+      for (const b of buttons) b.disabled = next
+    },
+  }
+  for (const b of buttons)
+    b.onclick = () => {
+      if (group.value === b.dataset.value) return
+      group.value = b.dataset.value!
+      group.onchange?.()
+    }
+  return group
+}
+const quality = segmented('quality')
 const defaultQuality = quality.value
-const renderMode = el<HTMLSelectElement>('renderMode')
-const tone = el<HTMLSelectElement>('tone')
+const renderMode = segmented('renderMode')
+const tone = segmented('tone')
 let photoJob: AbortController | undefined
-tone.onchange = () => viewer?.setAgX(tone.value === 'AgX')
+tone.onchange = () => {
+  viewer?.setAgX(tone.value === 'AgX')
+  syncDock()
+}
 renderMode.onchange = () => {
   if (renderMode.value === 'path') quality.value = '1920'
-  syncResolution()
+  syncDock()
 }
-const filmControl = el('historical')
-const filmMenu = el<HTMLSelectElement>('filmStyle')
-for (const style of filmStyles) filmMenu.add(new Option(films[style].label, style))
-// Explicit stock and condition choices follow the user independently between aircraft.
+quality.onchange = syncDock
+
+// Film stock and condition follow the user between aircraft.
 const filmOverrides: Partial<Pick<Settings, 'film' | 'archiveCondition'>> = {}
+const filmGrid = el('films')
+for (const style of filmStyles) {
+  const card = document.createElement('button')
+  card.dataset.film = style
+  card.title = films[style].label
+  card.innerHTML =
+    '<span class="th"></span><span class="cap"><b>' +
+    films[style].short +
+    '</b><small>' +
+    films[style].note +
+    '</small></span>' +
+    (style === 'mono' ? '<kbd>F</kbd>' : style === 'colour' ? '<kbd>C</kbd>' : '')
+  card.onclick = () => selectFilm(style)
+  filmGrid.append(card)
+}
 function syncFilm() {
-  const style = state.film
-  const stock = films[style]
-  filmControl.dataset.style = style
-  filmControl.classList.toggle('mono', stock.mono)
-  filmMenu.value = style
-  el('filmLabel').textContent = style === 'off' ? 'Film' : stock.label
-  filmMenu.title = stock.label + ' (F for B&W, C for colour) · Archive condition in Photo mode'
+  for (const card of filmGrid.querySelectorAll('button'))
+    card.setAttribute('aria-pressed', String((card as HTMLElement).dataset.film === state.film))
+  body.classList.toggle('film-mono', films[state.film].mono)
 }
 function selectFilm(style: FilmStyle) {
   filmOverrides.film = state.film = style
   syncFilm()
   viewer?.invalidate()
+  syncDock()
   syncPanel?.()
 }
-filmMenu.onchange = () => selectFilm(filmMenu.value as FilmStyle)
 const guides = el<HTMLInputElement>('guides')
-const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.weather button'))
+const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#weather button'))
 type Key =
   | 'shimmer'
   | 'wetness'
@@ -283,14 +350,61 @@ type Key =
   | 'exposure'
   | 'aperture'
   | 'archiveCondition'
-// The lens and crop belong to the composition, outside both reset groups.
-type PhotoKey = 'exposure' | 'aperture' | 'archiveCondition'
-type EnvironmentKey = Exclude<Key, PhotoKey | 'lens'> | 'weather' | 'blur' | 'shutter'
-const photoEdits = panelEdits<PhotoKey>(state)
-const environmentEdits = panelEdits<EnvironmentKey>(state)
+// Film and archive condition are compared with the model defaults instead.
+type EditKey = Exclude<Key, 'archiveCondition'> | 'weather' | 'blur' | 'shutter'
+const edits = panelEdits<EditKey>(state)
+const skyKeys: EditKey[] = ['weather', 'time', 'azimuth', 'cloud', 'visibility']
+const aircraftKeys: EditKey[] = ['bank', 'dive', 'panelRelief', 'shimmer', 'wetness', 'blur', 'shutter']
+const cameraKeys: EditKey[] = ['lens', 'exposure', 'aperture']
 const sliders = new Map<Key, () => void>()
+const parts = new Map<Key, { node: HTMLElement; input: HTMLInputElement; val?: HTMLButtonElement }>()
 function pad(n: number) {
   return String(n).padStart(2, '0')
+}
+function clock(v: number) {
+  const minutes = Math.round(v * 60)
+  return pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60)
+}
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+function baseline(id: Key) {
+  return id === 'archiveCondition' ? model.defaults.archiveCondition : edits.original(id)
+}
+function isEdited(id: Key) {
+  return id === 'archiveCondition'
+    ? state.archiveCondition !== model.defaults.archiveCondition
+    : edits.edited(id)
+}
+function changed(id: Key) {
+  sliders.get(id)?.()
+  syncScene()
+  if (id === 'archiveCondition') viewer?.invalidate()
+  else viewer?.update(id !== 'aperture' && id !== 'exposure')
+  syncDock()
+  syncPanel?.()
+}
+function setValue(id: Key, value: number) {
+  if (id === 'archiveCondition') {
+    state.archiveCondition = value
+    filmOverrides.archiveCondition = value
+  } else edits.set(id, value)
+  changed(id)
+}
+function resetValue(id: Key) {
+  if (id === 'archiveCondition') {
+    delete filmOverrides.archiveCondition
+    state.archiveCondition = model.defaults.archiveCondition
+  } else edits.reset([id])
+  changed(id)
+}
+// Accepts what the readout shows, such as "−12°", "+0.3 EV" or "ƒ/2.8".
+function parseValue(text: string, percent: boolean) {
+  const cleaned = text
+    .replace(/[−–]/g, '-')
+    .replace(',', '.')
+    .replace(/[^0-9.+-]/g, '')
+  if (!/\d/.test(cleaned)) return undefined
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? (percent ? n / 100 : n) : undefined
 }
 function slider(
   id: Key,
@@ -300,65 +414,242 @@ function slider(
   max: number,
   step: number,
   unit: (v: number) => string,
+  slot: string,
+  percent = false,
 ) {
-  const node = document.createElement('label')
-  node.innerHTML = '<span><i data-lucide="' + icon + '"></i>' + label + '<output></output></span>'
-  const input = document.createElement('input')
-  Object.assign(input, { type: 'range', id, min, max, step })
+  const archive = id === 'archiveCondition'
+  const node = document.createElement('div')
+  node.className = archive ? 'ctl stopped' : 'ctl'
+  node.dataset.key = id
+  node.innerHTML =
+    (archive
+      ? ''
+      : '<div class="ctl-h"><i data-lucide="' +
+        icon +
+        '"></i><label for="' +
+        id +
+        '">' +
+        label +
+        '</label><i class="mod" hidden></i><span class="grow"></span><button class="rs" hidden aria-label="Reset ' +
+        label.toLowerCase() +
+        '" title="Reset"><i data-lucide="rotate-ccw"></i></button><button class="val" title="Type a value"></button></div>') +
+    '<div class="range"><input type="range"><i class="tick"></i></div>'
+  const input = node.querySelector('input')!
+  Object.assign(input, { id, min, max, step })
   input.setAttribute('aria-label', label)
-  node.append(input)
-  const camera = id === 'lens' || id === 'exposure' || id === 'aperture'
-  el(id === 'archiveCondition' ? 'printSliders' : camera ? 'cameraSliders' : 'settings').append(node)
+  const range = node.querySelector<HTMLElement>('.range')!
+  const mod = node.querySelector<HTMLElement>('.mod')
+  const reset = node.querySelector<HTMLButtonElement>('.rs')
+  let val = node.querySelector<HTMLButtonElement>('.val') ?? undefined
+  const stops: HTMLButtonElement[] = []
+  if (archive) {
+    const row = document.createElement('div')
+    row.className = 'stops'
+    for (const [name, at] of [
+      ['Pristine', 0],
+      ['Preserved', 0.33],
+      ['Aged', 0.67],
+      ['Deteriorated', 1],
+    ] as const) {
+      const stop = document.createElement('button')
+      stop.textContent = name
+      stop.style.setProperty('--at', String(at))
+      stop.dataset.at = String(at)
+      stop.onclick = () => setValue(id, at)
+      stops.push(stop)
+      row.append(stop)
+    }
+    node.append(row)
+  }
   function sync() {
-    input.value = String(state[id])
-    input.style.setProperty('--value', ((state[id] - min) / (max - min)) * 100 + '%')
-    node.querySelector('output')!.textContent = unit(state[id])
-    input.setAttribute('aria-valuetext', unit(state[id]))
+    const value = state[id]
+    const text = unit(value)
+    input.value = String(value)
+    input.setAttribute('aria-valuetext', text)
+    range.style.setProperty('--frac', String((value - min) / (max - min)))
+    range.style.setProperty('--def', String(clamp((baseline(id) - min) / (max - min), 0, 1)))
+    if (archive) {
+      el('archiveValue').textContent = text
+      const near = stops.reduce((a, b) =>
+        Math.abs(Number(b.dataset.at) - value) < Math.abs(Number(a.dataset.at) - value) ? b : a,
+      )
+      for (const stop of stops) stop.setAttribute('aria-pressed', String(stop === near))
+    } else if (val) val.textContent = text
+    const edited = isEdited(id)
+    if (mod) mod.hidden = !edited
+    if (reset) reset.hidden = !edited
   }
-  input.oninput = () => {
-    if (id === 'archiveCondition') {
-      photoEdits.set(id, input.valueAsNumber)
-      filmOverrides.archiveCondition = state.archiveCondition
-    } else if (id === 'lens') state.lens = input.valueAsNumber
-    else if (id === 'exposure' || id === 'aperture') photoEdits.set(id, input.valueAsNumber)
-    else environmentEdits.set(id, input.valueAsNumber)
-    sync()
-    syncScene()
-    if (id === 'archiveCondition') viewer?.invalidate()
-    else viewer?.update(id !== 'aperture' && id !== 'exposure')
-    syncPanel?.()
+  input.oninput = () => setValue(id, input.valueAsNumber)
+  input.ondblclick = () => resetValue(id)
+  if (reset) reset.onclick = () => resetValue(id)
+  if (val) {
+    const label = val
+    label.onclick = () => {
+      const box = document.createElement('input')
+      box.type = 'text'
+      box.className = 'val'
+      box.inputMode = 'decimal'
+      box.value = unit(state[id])
+      box.setAttribute('aria-label', 'Type a value for ' + node.querySelector('label')!.textContent)
+      label.replaceWith(box)
+      box.focus()
+      box.select()
+      let done = false
+      const finish = (commit: boolean, refocus: boolean) => {
+        if (done) return
+        done = true
+        const parsed = parseValue(box.value, percent)
+        box.replaceWith(label)
+        if (commit && parsed !== undefined) {
+          const snapped = Math.round(clamp(parsed, min, max) / step) * step
+          setValue(id, Number(snapped.toFixed(4)))
+        } else sync()
+        if (refocus) label.focus()
+      }
+      box.onkeydown = (e) => {
+        // The global shortcuts must not see typing. Tab keeps its native behaviour.
+        e.stopPropagation()
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          finish(true, true)
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          finish(false, true)
+        }
+      }
+      box.onblur = () => finish(true, false)
+    }
   }
+  el(slot).append(node)
   sliders.set(id, sync)
+  parts.set(id, { node, input, val })
 }
-slider(
-  'time',
-  'Time of day',
-  'clock-3',
-  4.5,
-  21,
-  1 / 12,
-  (v) => pad(Math.floor(Math.round(v * 60) / 60)) + ':' + pad(Math.round(v * 60) % 60),
-)
-slider('azimuth', 'Sun rotation', 'compass', -180, 180, 1, (v) => (v > 0 ? '+' : '') + v + '°')
-slider('cloud', 'Cloud level', 'cloudy', 0, 100, 1, (v) => v + '%')
-slider('visibility', 'Visibility', 'eye', 1, 50, 1, (v) => v + ' km')
-slider('bank', 'Bank angle', 'plane', -60, 60, 1, (v) => v + '°')
-slider('dive', 'Dive angle', 'plane', 0, 80, 1, (v) => v + '°')
 const percent = (v: number) => Math.round(100 * v) + '%'
-slider('panelRelief', 'Panel relief', 'layers', 0, 2, 0.05, percent)
-slider('shimmer', 'Exhaust shimmer', 'wind', 0, 2, 0.05, percent)
-slider('wetness', 'Surface water', 'droplets', 0, 2, 0.05, percent)
-slider('lens', 'Focal length', 'focus', 24, 120, 1, (v) => v + ' mm')
-slider('exposure', 'Exposure', 'sun-medium', -2, 2, 0.1, (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' EV')
-slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixed(1))
-slider('archiveCondition', 'Archive condition', 'film', 0, 1, 0.01, archiveLabel)
+const signed = (v: number, digits = 0) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(digits)
+slider('azimuth', 'Sun rotation', 'compass', -180, 180, 1, (v) => signed(v) + '°', 'slot-light')
+slider('cloud', 'Cloud level', 'cloudy', 0, 100, 1, (v) => v + '%', 'slot-atmosphere')
+slider('visibility', 'Visibility', 'eye', 1, 50, 1, (v) => v + ' km', 'slot-atmosphere')
+slider('bank', 'Bank angle', 'plane', -60, 60, 1, (v) => signed(v) + '°', 'slot-pose')
+slider('dive', 'Dive angle', 'plane', 0, 80, 1, (v) => v + '°', 'slot-pose')
+slider('panelRelief', 'Panel relief', 'layers', 0, 2, 0.05, percent, 'slot-surface', true)
+slider('shimmer', 'Exhaust shimmer', 'wind', 0, 2, 0.05, percent, 'slot-surface', true)
+slider('wetness', 'Surface water', 'droplets', 0, 2, 0.05, percent, 'slot-surface', true)
+slider('lens', 'Focal length', 'focus', 24, 120, 1, (v) => v + ' mm', 'slot-lens')
+slider('exposure', 'Exposure', 'sun-medium', -2, 2, 0.1, (v) => signed(v, 1) + ' EV', 'slot-lens')
+slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixed(1), 'slot-lens')
+slider('archiveCondition', 'Archive condition', 'film', 0, 1, 0.01, archiveLabel, 'slot-archive')
+
+// Time of day is dragged along the sun's path across the sky.
+const sunArc = el('sunArc')
+const [timeMin, timeMax] = [4.5, 21]
+const sunX = (t: number) => ((t - timeMin) / (timeMax - timeMin)) * 100
+const sunY = (t: number) => 100 - sunHeight(t) * 88
+{
+  const points = Array.from({ length: 97 }, (_, i) => timeMin + ((timeMax - timeMin) * i) / 96)
+  const line = (clip: boolean) =>
+    points
+      .map(
+        (t, i) =>
+          (i ? 'L' : 'M') + sunX(t).toFixed(2) + ',' + (clip ? Math.min(100, sunY(t)) : sunY(t)).toFixed(2),
+      )
+      .join('')
+  el('sunCurve').setAttribute('d', line(false))
+  el('sunFill').setAttribute('d', line(true) + 'L100,100L0,100Z')
+}
+const timeChips = el('timeChips')
+const snapTime = (t: number) => clamp(Math.round(t * 12) / 12, timeMin, timeMax)
+const chipTimes: [string, number][] = [
+  ['Dawn', snapTime(timeAtElevation(3, -1))],
+  ['Noon', snapTime(12.79)],
+  ['Golden hour', snapTime(timeAtElevation(8, 1))],
+  ['Dusk', snapTime(timeAtElevation(-2, 1))],
+]
+for (const [name, at] of chipTimes) {
+  const chip = document.createElement('button')
+  chip.textContent = name
+  chip.title = clock(at)
+  chip.dataset.time = String(at)
+  chip.onclick = () => setTime(at)
+  timeChips.append(chip)
+}
+function setTime(t: number) {
+  edits.set('time', snapTime(t))
+  changed('time')
+}
+sliders.set('time', () => {
+  const t = state.time
+  el('sunDot').style.setProperty('--x', sunX(t) + '%')
+  el('sunDot').style.setProperty('--y', (sunY(t) / 128) * 100 + '%')
+  el('sunTime').textContent = clock(t)
+  el('sunPhase').textContent = dayPhase(t)
+  sunArc.setAttribute('aria-valuenow', String(t))
+  sunArc.setAttribute('aria-valuetext', clock(t) + ', ' + dayPhase(t))
+  el('timeReset').hidden = !edits.edited('time')
+  for (const chip of timeChips.querySelectorAll('button'))
+    chip.setAttribute(
+      'aria-pressed',
+      String(Math.abs(Number((chip as HTMLElement).dataset.time) - t) < 1 / 24),
+    )
+})
+function dragTime(e: PointerEvent) {
+  const box = sunArc.getBoundingClientRect()
+  setTime(timeMin + clamp((e.clientX - box.left) / box.width, 0, 1) * (timeMax - timeMin))
+}
+sunArc.onpointerdown = (e) => {
+  if (!e.isPrimary || (e.target as HTMLElement).closest('#timeReset')) return
+  sunArc.setPointerCapture(e.pointerId)
+  sunArc.focus({ preventScroll: true })
+  dragTime(e)
+}
+sunArc.onpointermove = (e) => {
+  if (sunArc.hasPointerCapture(e.pointerId)) dragTime(e)
+}
+sunArc.onkeydown = (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return
+  const steps: Record<string, number> = {
+    ArrowLeft: -1 / 12,
+    ArrowDown: -1 / 12,
+    ArrowRight: 1 / 12,
+    ArrowUp: 1 / 12,
+    PageDown: -1,
+    PageUp: 1,
+  }
+  const next = e.key === 'Home' ? timeMin : e.key === 'End' ? timeMax : state.time + steps[e.key]
+  if (Number.isNaN(next)) return
+  e.preventDefault()
+  e.stopPropagation()
+  setTime(next)
+}
+el('timeReset').onclick = () => resetValue('time')
+
 const shutter = el<HTMLSelectElement>('shutter')
 shutter.onchange = () => {
-  environmentEdits.set('shutter', Number(shutter.value))
+  edits.set('shutter', Number(shutter.value))
   update()
 }
 createIcons({ icons })
-const preset = el<HTMLSelectElement>('preset')
+
+// The view choices are buttons, but the rest of the code treats them as one value.
+const viewButtons = Array.from(el('views').querySelectorAll<HTMLButtonElement>('button[data-view]'))
+let viewChoice = 'formation'
+const preset = {
+  onchange: undefined as (() => void) | undefined,
+  get value() {
+    return viewChoice
+  },
+  set value(next: string) {
+    viewChoice = next
+    for (const b of viewButtons) b.setAttribute('aria-pressed', String(b.dataset.view === next))
+    el('viewState').textContent = next === 'custom' ? 'Free orbit' : next === 'random' ? 'Random' : ''
+  },
+}
+preset.value = 'formation'
+for (const b of viewButtons)
+  b.onclick = () => {
+    preset.value = b.dataset.view!
+    preset.onchange?.()
+  }
+el('randomView').onclick = () => applyScene('shuffle')
 const scenePreset = el<HTMLSelectElement>('scenePreset')
 const shuffle = el<HTMLButtonElement>('randomScene')
 let activeScene: { key: string; camera: string; values: Settings } | undefined
@@ -371,8 +662,10 @@ function syncScene() {
         ? 'original'
         : 'custom'
   if (scenePreset.value !== key) scenePreset.value = key
-  const title = 'Scene presets · ' + scenePreset.selectedOptions[0].text + ' (← / →)'
+  const text = scenePreset.selectedOptions[0].text
+  const title = 'Scene presets · ' + text + ' (← / →)'
   if (scenePreset.title !== title) scenePreset.title = title
+  el('sceneLabel').textContent = text
 }
 // Keep only the last requested stop if several keys arrive during a render.
 let sceneTarget: string | undefined
@@ -413,13 +706,17 @@ async function applyScene(key: string) {
 scenePreset.onchange = () => applyScene(scenePreset.value)
 shuffle.onclick = () => applyScene('shuffle')
 const focusMode = el<HTMLButtonElement>('focusMode')
+const focusHint = el('focusHint')
 const marker = el('marker')
 let markTimer = 0
+let focusSet = false
 function clearFocus() {
   viewer?.clearFocus()
+  focusSet = false
   focusMode.disabled = true
-  focusMode.textContent = 'Tap aircraft to focus'
+  focusHint.textContent = 'Tap the aircraft'
   marker.hidden = true
+  syncDock()
 }
 preset.onchange = () => {
   clearFocus()
@@ -445,51 +742,110 @@ canvas.addEventListener('pointerup', (e) => {
   marker.hidden = false
   window.clearTimeout(markTimer)
   markTimer = window.setTimeout(() => (marker.hidden = true), 950)
+  focusSet = true
   focusMode.disabled = false
-  focusMode.textContent = 'Reset focus'
+  focusHint.textContent = 'Locked on subject'
+  syncDock()
 })
 focusMode.onclick = clearFocus
 const blurInput = el<HTMLInputElement>('blur')
 blurInput.onchange = () => {
-  environmentEdits.set('blur', blurInput.checked)
+  edits.set('blur', blurInput.checked)
   update()
 }
 function update(drag = false, reason?: 'scene' | 'keepView') {
-  if (reason === 'scene') {
-    photoEdits.clear()
-    environmentEdits.clear()
-  }
+  if (reason === 'scene') edits.clear()
   syncFilm()
   syncScene()
   blurInput.checked = state.blur
   shutter.value = String(state.shutter)
   shutter.disabled = !state.blur
-  el('wetness').parentElement!.hidden = state.weather < 2
+  const dry = state.weather < 2
+  const wet = parts.get('wetness')!
+  wet.node.classList.toggle('disabled', dry)
+  wet.input.disabled = wet.val!.disabled = dry
+  el('wetHint').hidden = !dry
   sliders.forEach((sync) => sync())
   weatherButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === state.weather)))
+  syncDock()
   viewer?.update(drag, reason !== 'keepView')
   syncPanel?.(reason === 'scene' ? reason : undefined)
 }
 weatherButtons.forEach(
   (b, i) =>
     (b.onclick = () => {
-      environmentEdits.set('weather', i)
+      edits.set('weather', i)
       update()
     }),
 )
 
 const view = el('view')
+const readout = el('readout')
+readout.innerHTML = '<span></span><span></span>'
+const tabNames = ['sky', 'aircraft', 'look', 'photo'] as const
+type DockTab = (typeof tabNames)[number]
+type Tab = DockTab | 'tune'
+const tabs = Array.from(el('tabs').querySelectorAll<HTMLButtonElement>('[role=tab]'))
+// Each tab shows a gold dot while something in it differs from the starting point.
+function syncDock() {
+  const dirty: Record<DockTab, boolean> = {
+    sky: edits.anyEdited(skyKeys),
+    aircraft: edits.anyEdited(aircraftKeys),
+    look:
+      state.film !== model.defaults.film ||
+      state.archiveCondition !== model.defaults.archiveCondition ||
+      tone.value !== 'ACES',
+    photo:
+      edits.anyEdited(cameraKeys) ||
+      focusSet ||
+      quality.value !== defaultQuality ||
+      renderMode.value !== 'standard',
+  }
+  for (const name of tabNames) {
+    tabs.find((t) => t.dataset.tab === name)!.querySelector<HTMLElement>('.tag')!.hidden = !dirty[name]
+    document.querySelector<HTMLButtonElement>('[data-reset=' + name + ']')!.disabled = !dirty[name]
+  }
+  syncResolution()
+  if (isPhoto) {
+    const [left, right] = readout.children
+    left.textContent =
+      state.lens +
+      ' mm  ·  ƒ/' +
+      state.aperture.toFixed(1) +
+      '  ·  ' +
+      signed(state.exposure, 1) +
+      ' EV' +
+      (state.blur ? '  ·  1/' + state.shutter : '')
+    right.textContent = [
+      state.film === 'off' ? '' : films[state.film].short,
+      state.archiveCondition > 0.02 ? archiveLabel(state.archiveCondition) : '',
+    ]
+      .filter(Boolean)
+      .join('  ·  ')
+  }
+}
 function syncResolution() {
   const edge = Number(quality.value)
-  el('resolution').textContent =
-    Math.round(edge * Math.min(1, ratio)) + ' × ' + Math.round(edge * Math.min(1, 1 / ratio)) + '  ·  PNG'
+  const w = Math.round(edge * Math.min(1, ratio)),
+    h = Math.round(edge * Math.min(1, 1 / ratio))
+  const path = renderMode.value === 'path'
+  el('summary').innerHTML =
+    '<b>' + w + ' × ' + h + '</b><i></i><span>PNG  ·  ' + (path ? 'Path traced' : 'Standard') + '</span>'
+  const notes: Record<string, string> = {
+    '1920': 'Quick drafts and sharing.',
+    '2560': 'Sharp on most screens.',
+    '3840': 'Best for prints and detail crops.',
+  }
+  el('sizeHint').textContent = w + ' × ' + h + ' px · PNG · ' + notes[quality.value]
+  el('renderHint').textContent = path
+    ? 'Slower. Traces light bounces for softer shadows and richer reflections.'
+    : 'Fast. Rasterised with baked sky and bounce light.'
 }
 function dimensions() {
   if (stage.hidden) return
   const w = innerWidth,
     h = innerHeight
-  const portrait = compact.matches && w < h
-  const tuning = tuningEnabled ? document.querySelector('#tuning-panel:not([hidden])') : null
+  const portrait = upright.matches
   let vw = w,
     vh = h,
     x = 0,
@@ -497,18 +853,19 @@ function dimensions() {
     right = 0,
     bottom = 0
   if (isPhoto) {
-    const area = (tuning ?? el(adjusting ? 'environment' : 'photo')).getBoundingClientRect()
-    const maxW = hudHidden ? w : portrait ? w - 24 : area.left - 44,
-      maxH = hudHidden ? h : portrait ? area.top - 80 : h - 106
-    const left = hudHidden ? 0 : portrait ? 12 : 24,
-      top = hudHidden ? 0 : portrait ? 63 : 74
+    const area = el('dock').getBoundingClientRect()
+    const barBottom = el('topbar').getBoundingClientRect().bottom
+    const maxW = hudHidden ? w : portrait ? w - 24 : area.left - 64,
+      maxH = hudHidden ? h : portrait ? area.top - barBottom - 24 : h - barBottom - 56
+    const left = hudHidden ? 0 : portrait ? 12 : 32,
+      top = hudHidden ? 0 : barBottom + (portrait ? 12 : 16)
     vw = Math.min(maxW, maxH * ratio)
     vh = vw / ratio
     x = left + (maxW - vw) / 2
     y = top + (maxH - vh) / 2
     syncResolution()
-  } else if ((tuning || !hidden) && !hudHidden) {
-    const area = (tuning ?? el('environment')).getBoundingClientRect()
+  } else if (!hudHidden && (portrait || !hidden)) {
+    const area = el('dock').getBoundingClientRect()
     if (portrait) bottom = h - area.top
     else right = w - area.left - 6
   }
@@ -520,7 +877,6 @@ function dimensions() {
   viewer?.resize(vw, vh, right, bottom)
 }
 const hints = el<HTMLDialogElement>('hints')
-el('tuningHints').hidden = !tuningEnabled
 function toggleHints() {
   if (hints.open) hints.close()
   else {
@@ -531,83 +887,152 @@ function toggleHints() {
 el('help').onclick = toggleHints
 el('closeHints').onclick = () => hints.close()
 
-function layout() {
-  if (!isPhoto) {
-    adjusting = false
-    photoEdits.clear()
+const dock = el('dock')
+let tab: Tab = 'sky'
+function selectTab(name: Tab, focus = false) {
+  tab = name
+  for (const t of tabs) {
+    const on = t.dataset.tab === name
+    t.setAttribute('aria-selected', String(on))
+    t.tabIndex = on ? 0 : -1
+    if (on && focus) t.focus()
   }
+  for (const pane of dock.querySelectorAll<HTMLElement>('[role=tabpanel]'))
+    pane.hidden = pane.id !== 'pane-' + name
+  el('panes').scrollTop = 0
+  document.dispatchEvent(new CustomEvent('dock-tab', { detail: name }))
+}
+const photoTab = (name: Tab) => name === 'photo'
+// The Photo tab belongs to Photo mode. Choosing it from Diorama enters the mode, and choosing
+// Sky, Aircraft or Look from Photo mode returns to the diorama.
+function openTab(name: Tab, focus = false) {
+  selectTab(name, focus)
+  isPhoto = photoTab(name)
+  if (hidden && (!isPhoto || upright.matches)) hidden = false
+  layout()
+}
+for (const t of tabs) {
+  t.onclick = () => openTab(t.dataset.tab as Tab)
+  t.onkeydown = (e) => {
+    const index = tabs.indexOf(t)
+    const next =
+      e.key === 'ArrowRight'
+        ? index + 1
+        : e.key === 'ArrowLeft'
+          ? index - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? tabs.length - 1
+              : undefined
+    if (next === undefined || e.ctrlKey || e.altKey || e.metaKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    openTab(tabs[(next + tabs.length) % tabs.length].dataset.tab as Tab, true)
+  }
+}
+function toggleDock() {
+  hidden = !hidden
+  sheet = 'half'
+  layout()
+}
+el('adjust').onclick = toggleDock
+el('grab').onclick = () => {
+  if (hidden) hidden = false
+  else if (sheet === 'half') sheet = 'full'
+  else {
+    hidden = true
+    sheet = 'half'
+  }
+  layout()
+}
+
+function layout() {
+  const entering = isPhoto && !wasPhoto,
+    leaving = !isPhoto && wasPhoto
+  wasPhoto = isPhoto
+  if (entering) {
+    if (!photoTab(tab)) selectTab('photo')
+    if (upright.matches) hidden = false
+  } else if (leaving && photoTab(tab)) selectTab('sky')
   body.classList.toggle('hud-hidden', hudHidden)
-  body.classList.toggle('adjusting', adjusting)
   body.classList.toggle('collapsed', hidden)
   body.classList.toggle('photo', isPhoto)
+  dock.dataset.sheet = hidden ? 'peek' : sheet
+  el('grab').setAttribute('aria-expanded', String(!hidden))
+  el('grab').setAttribute(
+    'aria-label',
+    hidden ? 'Open controls' : sheet === 'half' ? 'Expand controls' : 'Close controls',
+  )
+  el('adjust').setAttribute('aria-expanded', String(!hidden))
+  for (const t of tabs) t.classList.toggle('off', !isPhoto && photoTab(t.dataset.tab as Tab))
   el('grid').hidden = !isPhoto || !guides.checked
+  syncDock()
   dimensions()
 }
+// R in Photo mode restores the exposure and export choices, keeping the framing and lens.
 function resetPhotoSettings() {
-  const condition = state.archiveCondition
-  photoEdits.reset()
-  if (condition !== state.archiveCondition) filmOverrides.archiveCondition = state.archiveCondition
-  clearFocus()
+  edits.reset(['exposure', 'aperture'])
+  delete filmOverrides.archiveCondition
+  state.archiveCondition = model.defaults.archiveCondition
   guides.checked = guides.defaultChecked
-  el('grid').hidden = !guides.checked
   renderMode.value = 'standard'
   tone.value = 'ACES'
   viewer?.setAgX(false)
   quality.value = defaultQuality
-  syncResolution()
+  clearFocus()
   update()
 }
 function resetCamera() {
   clearFocus()
   preset.value = 'formation'
+  edits.reset(cameraKeys)
   state.aperture = model.defaults.aperture
   state.lens = model.defaults.lens
   state.exposure = model.defaults.exposure
   update()
   viewer?.reset()
 }
-el('resetEnv').onclick = () => {
-  environmentEdits.reset()
-  update(false, 'keepView')
+const resetters: Record<DockTab, () => void> = {
+  sky() {
+    edits.reset(skyKeys)
+    update(false, 'keepView')
+  },
+  aircraft() {
+    edits.reset(aircraftKeys)
+    update(false, 'keepView')
+  },
+  look() {
+    delete filmOverrides.film
+    delete filmOverrides.archiveCondition
+    state.film = model.defaults.film
+    state.archiveCondition = model.defaults.archiveCondition
+    tone.value = 'ACES'
+    viewer?.setAgX(false)
+    viewer?.invalidate()
+    update()
+  },
+  photo() {
+    edits.reset(cameraKeys)
+    clearFocus()
+    renderMode.value = 'standard'
+    quality.value = defaultQuality
+    update()
+  },
 }
+for (const name of tabNames)
+  document.querySelector<HTMLButtonElement>('[data-reset=' + name + ']')!.onclick = resetters[name]
 el('home').onclick = resetCamera
-el('resetCamera').onclick = resetPhotoSettings
-el('expand').onclick = () => {
-  hidden = false
-  layout()
-}
-el('collapse').onclick = () => {
-  if (adjusting) adjusting = false
-  else hidden = true
-  layout()
-}
-el('adjust').onclick = () => {
-  adjusting = true
-  layout()
-}
-el('backCamera').onclick = () => {
-  adjusting = false
-  layout()
-}
-el('enter').onclick = () => {
-  isPhoto = true
-  layout()
-}
-el('leave').onclick = () => {
-  isPhoto = false
-  layout()
-}
 const ratios = Array.from(el('ratios').querySelectorAll('button'))
 ratios.forEach(
   (b) =>
     (b.onclick = () => {
-      const [width, height] = b.textContent!.split(':').map(Number)
+      const [width, height] = b.dataset.ratio!.split(':').map(Number)
       ratio = width / height
       ratios.forEach((option) => option.setAttribute('aria-pressed', String(option === b)))
       dimensions()
     }),
 )
-quality.onchange = syncResolution
 guides.onchange = () => {
   el('grid').hidden = !guides.checked
 }
@@ -752,16 +1177,16 @@ window.addEventListener('keydown', (e) => {
     if (
       e.target instanceof HTMLElement &&
       e.target !== scenePreset &&
-      (e.target.matches('input,select,textarea') || e.target.isContentEditable)
+      (e.target.matches('input,select,textarea') ||
+        e.target.isContentEditable ||
+        e.target.closest('[role=tablist],[role=slider]'))
     )
       return
     e.preventDefault()
     if (e.repeat || !viewer) return
     const direction = e.key === 'ArrowRight' ? 1 : -1
-    if (e.shiftKey) {
-      const current = selectedModel() ?? model
-      location.hash = cycleChoice(modelsInCollection(models, current.collection), current, direction).id
-    } else {
+    if (e.shiftKey) stepModel(direction)
+    else {
       const next = adjacentPreset(model.id, sceneTarget ?? scenePreset.value, direction)
       if (sceneTarget !== undefined) sceneTarget = next
       else void applyScene(next)
@@ -769,14 +1194,26 @@ window.addEventListener('keydown', (e) => {
     return
   }
   const key = e.key.toLowerCase()
+  if (key >= '1' && key <= '5' && key.length === 1 && !e.shiftKey) {
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.matches('input:not([type=range]):not([type=checkbox]),select,textarea')
+    )
+      return
+    e.preventDefault()
+    if (!e.repeat) openTab(Number(key) === 5 ? 'tune' : tabNames[Number(key) - 1])
+    return
+  }
   if (key === 'f' || key === 'c') {
     // Keep select type-ahead from changing the view to Formation or Cockpit.
     e.preventDefault()
     const style = key === 'f' ? 'mono' : 'colour'
-    if (!e.repeat) selectFilm(state.film === style ? 'off' : style)
+    if (!e.repeat) {
+      selectFilm(state.film === style ? 'off' : style)
+      message(films[state.film].label)
+    }
     return
   }
-  // P also matches Pilot and Profile in the photo view selector.
   if (key === 'p') {
     e.preventDefault()
     if (!e.repeat) {
@@ -787,30 +1224,22 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.repeat) return
   if (e.key === 'Escape') {
-    if (adjusting) {
-      adjusting = false
-      layout()
-    } else if (isPhoto) {
+    if (isPhoto) {
       isPhoto = false
       layout()
-    } else {
-      hidden = true
-      layout()
-    }
+    } else if (!hidden) toggleDock()
   }
   if (key === 'r') {
     if (isPhoto) resetPhotoSettings()
     else resetCamera()
   }
-  if (e.key.toLowerCase() === 'h' && !isPhoto) {
-    hidden = !hidden
-    layout()
-  }
+  if (key === 'h' && !isPhoto) toggleDock()
 })
 compact.addEventListener('change', () => {
   hidden = compact.matches
   layout()
 })
+upright.addEventListener('change', layout)
 window.addEventListener('resize', dimensions)
 
 // Keep one viewer for the session, but don't initialise WebGL until a model
@@ -888,30 +1317,27 @@ function startViewer() {
       await rendering()
       ready()
       await loadSelection()
-      if (tuningEnabled) {
-        import('./dev/panel').then(({ mountPanel }) => {
-          syncPanel = mountPanel({
-            state,
-            view,
-            dimensions,
-            current: () => model,
-            locked: () => locks[model.id],
-            apply(settings, drag) {
-              if (settings.film !== state.film) filmOverrides.film = settings.film
-              if (settings.archiveCondition !== state.archiveCondition)
-                filmOverrides.archiveCondition = settings.archiveCondition
-              photoEdits.forgetChanged(settings)
-              environmentEdits.forgetChanged(settings)
-              Object.assign(state, settings)
-              update(drag)
-            },
-            loadDefaults,
-            calibration: scene.calibration!,
-            setBefore: scene.setBefore!,
-            setShadowView: scene.setShadowView!,
-          })
+      import('./dev/panel').then(({ mountPanel }) => {
+        syncPanel = mountPanel({
+          state,
+          view,
+          dimensions,
+          current: () => model,
+          locked: () => locks[model.id],
+          apply(settings, drag) {
+            if (settings.film !== state.film) filmOverrides.film = settings.film
+            if (settings.archiveCondition !== state.archiveCondition)
+              filmOverrides.archiveCondition = settings.archiveCondition
+            edits.forgetChanged(settings)
+            Object.assign(state, settings)
+            update(drag)
+          },
+          loadDefaults,
+          calibration: scene.calibration,
+          setBefore: scene.setBefore,
+          setShadowView: scene.setShadowView,
         })
-      }
+      })
     })
     .catch((error) => {
       console.error(error)

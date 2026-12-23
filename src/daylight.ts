@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sunAngle, sunHeight } from './sunPath'
 
 // Spherical atmospheric paths in kilometres. One set of optical coefficients
 // for the direct solar illuminant on the aircraft and all three sky tables.
@@ -196,8 +197,8 @@ export function daylight() {
   let dirty = true,
     medium = true
   function set(time: number, visibility: number, weather: number, azimuth: number, altitude = 1.6) {
-    const hour = (((time - 12.79) / 7.17) * Math.PI) / 2
-    const height = 0.883 * Math.cos(hour)
+    const hour = sunAngle(time)
+    const height = sunHeight(time)
     const heading = hour - 1.255 + azimuth
     const radius = Math.sqrt(1 - height * height)
     const dir = new T.Vector3(radius * Math.sin(heading), height, -radius * Math.cos(heading))

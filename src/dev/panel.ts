@@ -1,4 +1,3 @@
-import { openTuning } from '../tuning'
 import { films, type FilmStyle } from '../film'
 import type { calibration } from './calibration'
 import './panel.css'
@@ -190,12 +189,10 @@ export function mountPanel(bridge: Bridge) {
   const host = document.createElement('div')
   host.id = 'airframe-tuner'
   host.innerHTML = `
-    <button class="launch" title="Toggle live tuning (D)" aria-controls="tuning-panel">Tune <kbd>D</kbd></button>
-    <aside id="tuning-panel" aria-label="Live tuning" hidden>
+    <aside id="tuning-panel" aria-label="Live tuning">
       <div class="heading">
-        <b>Live tuning</b><span>${import.meta.env.DEV ? 'DEV' : 'DEBUG'}</span>
+        <b>Live tuning</b>${import.meta.env.DEV ? '<span>DEV</span>' : ''}
         <button class="reset" aria-label="Reset tuning">Reset</button>
-        <button class="close" title="Collapse (D)" aria-label="Collapse live tuning">−</button>
       </div>
       <div class="compare">
         <div class="switches">
@@ -220,12 +217,14 @@ ${
 }
       <div class="status" role="status"></div>
     </aside>`
-  document.querySelector('main')!.append(host)
+  const pane = document.getElementById('pane-tune')!
+  pane.append(host)
   const find = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
     host.querySelector<T>(selector)!
-  const panel = find<HTMLElement>('aside'),
-    launch = find('.launch'),
-    status = find<HTMLElement>('.status')
+  const status = find<HTMLElement>('.status')
+  // The panel lives in the dock's Tune tab. It is open whenever that tab is showing.
+  let open = false
+  let previous = 'sky'
   const reset = find('.reset')
   const resetIcon = createElement(RotateCcw)
   resetIcon.setAttribute('aria-hidden', 'true')
@@ -253,9 +252,9 @@ ${
   function sync(reason?: 'scene') {
     if (reason === 'scene' || aircraft !== bridge.current()) {
       aircraft = bridge.current()
-      compare.reset(!panel.hidden)
+      compare.reset(open)
     }
-    if (panel.hidden) return
+    if (!open) return
     const locked = bridge.locked()
     const changed = (Object.keys(state) as Key[]).some((k) => state[k] !== aircraft.defaults[k])
     reset.disabled = saving || (!changed && !inspect.checked && !reference.checked)
@@ -304,7 +303,7 @@ ${
     module.append(summary, resetGroup)
     module.open = name === 'Atmosphere'
     module.ontoggle = () => {
-      if (module.open && !panel.hidden) module.scrollIntoView({ block: 'nearest' })
+      if (module.open && open) module.scrollIntoView({ block: 'nearest' })
     }
     find('.modules').append(module)
     if (isShadows) {
@@ -406,11 +405,9 @@ ${
       bridge.dimensions()
     }
   }
-  function toggle(open: boolean) {
-    launch.hidden = open
-    launch.setAttribute('aria-expanded', String(open))
-    const changed = panel.hidden === open
-    panel.hidden = !open
+  function toggle(next: boolean) {
+    const changed = open !== next
+    open = next
     if (changed) bridge.dimensions()
     if (open) {
       sync()
@@ -421,8 +418,12 @@ ${
       compare.show('after')
     }
   }
-  launch.onclick = () => toggle(true)
-  find('.close').onclick = () => toggle(false)
+  const showTab = (name: string) => document.getElementById('tab-' + name)!.click()
+  document.addEventListener('dock-tab', (e) => {
+    const name = (e as CustomEvent<string>).detail
+    if (name !== 'tune') previous = name
+    toggle(name === 'tune')
+  })
   find('.take').onclick = () => {
     compare.show('after')
     compare.reset(true)
@@ -430,8 +431,7 @@ ${
   }
   host.onkeydown = (e) => {
     if (e.key === 'Escape') {
-      toggle(false)
-      launch.focus()
+      showTab(previous)
       e.stopPropagation()
     }
     // Preserve native select type-ahead without firing viewer shortcuts.
@@ -457,7 +457,7 @@ ${
     )
       return
     e.preventDefault()
-    toggle(!!panel.hidden)
+    showTab(open ? previous : 'tune')
   })
   reset.onclick = () => {
     shadowView(false)
@@ -517,6 +517,6 @@ ${
     find('.save').onclick = () => save(false)
     find('.unlock').onclick = () => save(true)
   }
-  toggle(openTuning)
+  toggle(!pane.hidden)
   return sync
 }

@@ -61,3 +61,21 @@ test('an untouched or newly selected scene has nothing to reset', () => {
   environment.reset()
   assert.deepEqual(state, next)
 })
+
+test('one control can be reset or inspected without touching the others', () => {
+  const state = { ...factory.p51 }
+  const edits = panelEdits<'time' | 'cloud' | 'bank'>(state)
+  edits.set('time', 9)
+  edits.set('time', 10)
+  edits.set('cloud', 60)
+  assert.equal(edits.original('time'), factory.p51.time)
+  assert.equal(edits.original('bank'), factory.p51.bank)
+  assert.ok(edits.edited('time') && edits.anyEdited(['bank', 'cloud']))
+  edits.reset(['time'])
+  assert.equal(state.time, factory.p51.time)
+  assert.equal(state.cloud, 60)
+  assert.ok(!edits.edited('time'))
+  // Dragging back to the start leaves nothing to undo.
+  edits.set('cloud', factory.p51.cloud)
+  assert.ok(!edits.anyEdited(['time', 'cloud', 'bank']))
+})

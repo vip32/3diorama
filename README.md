@@ -29,29 +29,40 @@ With a tab focused, **←** and **→** switch tabs. Press **↓** to enter the 
 
 Press **Tab** to hide the whole HUD. Press **Tab** again or **Esc** to restore it. This works from either mode, even with photo guides or aircraft information open. In photo mode the image expands within the selected crop. **Shift+Tab** still moves keyboard focus backwards.
 
+## The control dock
+
+Every control lives in one dock on the right, with five tabs: **Sky**, **Aircraft**, **Look**, **Photo** and **Tune**. Press **1** to **5** to switch tabs, or **H** or the dock button in the top bar to show and hide the dock. **Photo** belongs to photo mode, so it is dimmed in the diorama. Choosing it enters photo mode, and so does **4**. Choosing **Sky**, **Aircraft** or **Look** while in photo mode returns to the diorama. A gold dot beside a tab means something in it differs from the scene’s starting values.
+
+- Click a value, such as `28%`, to type a number. **Enter** or clicking away applies it, and **Esc** cancels. Slider keys still work.
+- A circular arrow appears beside any slider you change. Click it, or double-click the slider, to restore that one value. Each tab also has a **Reset** link for the whole tab.
+- **Sky** has a sun-path scrubber. Drag the sun along the arc, or use **←** and **→** for five minutes and **Page Up** and **Page Down** for an hour. The chips jump to dawn, noon, golden hour and dusk.
+- **Look** shows each film as a preview card, with the archive condition below.
+- On a phone held upright the dock becomes a bottom sheet. Drag or tap the handle to cycle between peek, half and full height. A phone held sideways uses a narrower dock.
+- In photo mode **Save photo** stays pinned at the bottom of the dock, beside a summary of the size, format and render mode.
+
 The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of every aircraft except the Spitfire. The released bombs keep their positions relative to the aircraft as you adjust the pose. There is no timeline or flight simulation.
 
 ## Historical film
 
-Open the filmstrip in the top bar in either mode. **Off** keeps the original colours and is the default. Press **F** for the warm **Historical B&W** print or **C** for **Historical colour** with cool shadows and warm highlights. Press the same key again to return to Off. Both shortcuts work with the HUD hidden.
+Open the **Look** tab in either mode and pick a card. **Off** keeps the original colours and is the default. Press **F** for the warm **Historical B&W** print or **C** for **Historical colour** with cool shadows and warm highlights. Press the same key again to return to Off. Both shortcuts work with the HUD hidden.
 
-| Process | What to look for |
-| --- | --- |
-| Kodachrome · 1940s | Fine grain, strong reds and deep blues. Try the P-51’s nose against its polished aluminium. |
-| Orthochromatic B&W | Little sensitivity to red. The Spitfire’s red roundel centres go dark and the blue sky lightens. |
-| 16 mm gun camera | Coarse grain, bright highlights, darker corners and directional blur. Try **Chase** with the optional **4:3** crop. |
-| Wartime newsprint | A diagonal screen of ink dots on warm paper. Zoom into the saved PNG to see the dots. |
-| Ektachrome · 1960s | Cooler shadows and strong greens in the Phantom’s river valley. |
-| Aerial reconnaissance | A sharp monochrome photograph with a red-orange filter and reduced haze over the ground. |
-| Colour infrared | Crimson vegetation and dark water. Try the MiG-21 over the Red River or the F-4C over the jungle. |
+| Process               | What to look for                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Kodachrome · 1940s    | Fine grain, strong reds and deep blues. Try the P-51’s nose against its polished aluminium.                         |
+| Orthochromatic B&W    | Little sensitivity to red. The Spitfire’s red roundel centres go dark and the blue sky lightens.                    |
+| 16 mm gun camera      | Coarse grain, bright highlights, darker corners and directional blur. Try **Chase** with the optional **4:3** crop. |
+| Wartime newsprint     | A diagonal screen of ink dots on warm paper. Zoom into the saved PNG to see the dots.                               |
+| Ektachrome · 1960s    | Cooler shadows and strong greens in the Phantom’s river valley.                                                     |
+| Aerial reconnaissance | A sharp monochrome photograph with a red-orange filter and reduced haze over the ground.                            |
+| Colour infrared       | Crimson vegetation and dark water. Try the MiG-21 over the Red River or the F-4C over the jungle.                   |
 
-Press **P** and adjust **Archive condition** in Photo mode. It works independently with every process, including Off. At **Pristine** (0%) there is no ageing. Try **Preserved** (33%) for faint fading and dust, **Aged** (67%) for scratches and uneven colour, or **Deteriorated** (100%) for flaking emulsion and a light leak. Return the slider to zero for a fresh print.
+Adjust **Archive condition** on the **Look** tab. It works independently with every process, including Off. At **Pristine** (0%) there is no ageing. Try **Preserved** (33%) for faint fading and dust, **Aged** (67%) for scratches and uneven colour, or **Deteriorated** (100%) for flaking emulsion and a light leak. Return the slider to zero for a fresh print.
 
 Your chosen process and condition follow you across aircraft, camera views and scene presets. Neither changes the crop. Both Standard and Path traced PNGs include the effects. Filenames identify the process, with `Historical` and `Historical-Colour` retained for the original two prints.
 
 ## Choose a scene preset
 
-Select the layers icon in the top bar to open **Scene presets**. Each aircraft has three compositions in both the diorama and photo modes.
+Select the layers menu in the top bar to open **Scene presets**. Each aircraft has three compositions in both the diorama and photo modes.
 
 Press **←** or **→** to cycle through Original and the three named presets. Use **Shift + ←** or **Shift + →** to switch aircraft within the current collection. Both shortcuts wrap around and work with the HUD hidden. When a slider or another menu has focus, its arrow keys still adjust that control.
 
@@ -74,11 +85,11 @@ Orbit or adjust the shot to turn it into a **Custom scene**. Hover over the laye
 
 A small indicator shows scenery loading, aircraft assembly and rendering. It clears when the first frame is ready. During photo export, **Save photo** shows the rendering and PNG encoding stages. Both indicators respect the browser’s reduced-motion preference.
 
-Press **?** or click the **?** button beside Reset view for the keyboard and mouse controls. The guide covers the collection, viewer, scenes, film, photo mode, reference photos and, when enabled, live tuning. The shortcut also works with the HUD hidden. Press **?** again or **Esc** to close the guide. While typing in the search box, **?** stays part of your query.
+Press **?** or click the keyboard button in the top bar for the keyboard and mouse controls. The guide covers the collection, viewer, scenes, film, photo mode, reference photos and, when enabled, live tuning. The shortcut also works with the HUD hidden. Press **?** again or **Esc** to close the guide. While typing in the search box, **?** stays part of your query.
 
-Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the Environment panel. On narrow screens the panel starts closed.
+Drag to orbit, scroll or press **+** and **−** to zoom, and right-drag to pan. On a touchscreen use a one-finger drag or a two-finger pinch and drag. Outside photo mode, the crosshair button or **R** restores the camera. **H** toggles the control dock. On narrow screens it starts closed.
 
-Most dioramas open in the afternoon. The Bf 109 starts in mid-morning. Select Clear, Fair, Overcast or Storm. Adjust time from 04:30 to 21:00, cloud level, visibility and bank. Sun rotation changes the compass direction of the sun independently of its elevation. The Vietnam, Belarus, Pas-de-Calais and Weser panoramas turn with it, so their painted shadows follow the light. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The circular arrow in **Environment** restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
+Most dioramas open in the afternoon. The Bf 109 starts in mid-morning. On the **Sky** tab, select Clear, Fair, Overcast or Storm. Drag the sun along its arc to set the time from 04:30 to 21:00, then adjust cloud level and visibility. **Aircraft** holds bank and dive. Sun rotation changes the compass direction of the sun independently of its elevation. The Vietnam, Belarus, Pas-de-Calais and Weser panoramas turn with it, so their painted shadows follow the light. Try moving it from +134° to 0° while watching the highlights on the wings. The direct light responds while you drag. Reflected light is refined on release. The **Reset** link on each tab restores only the controls you changed there to their values before your edits. It keeps your framing, photo settings, film and any later changes from Live tuning. It works the same way inside Photo mode. Selecting another aircraft, preset or random scene starts a fresh set of edits.
 
 **Panel relief** changes how the airframe catches light. In Formation, zoom in on the Mustang behind the canopy and rotate the sun. At 0% you see the engraved joints and ordinary finish. At 100% the metal bows between frames, fasteners dimple the skin, and removable covers sit a little proud or recessed. Increase it toward 200% to inspect wear. The [surface profiles](src/skin.ts) alter normals and polish, leaving silhouettes and markings in place. The GLBs include the stock surface normals and roughness.
 
@@ -90,17 +101,17 @@ Most dioramas open in the afternoon. The Bf 109 starts in mid-morning. Select Cl
 
 ## Take a photograph
 
-Press **P** or select the camera icon at the top right to enter **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Instruments**, **Pilot**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
+Press **P** or choose the **Photo** tab to enter **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Instruments**, **Pilot**, **Profile**, **Head-on**, **Chase** or **Underside** under **Viewpoint** on the **Photo** tab. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
 
-The circular arrow in **Photo mode** or **R** restores exposure, aperture and archive condition to their values before your photo edits, clears tap focus, turns off the grid and restores Standard rendering, ACES and 4K. Your view, orbit, pan, zoom, aspect ratio and focal length stay exactly as framed. Environment, film selection and live tuning settings are preserved. Selecting a scene or aircraft starts a new set of photo edits.
+The **Reset** link on the **Photo** tab, or **R**, restores exposure, aperture and archive condition to their values before your photo edits, clears tap focus, turns off the grid and restores Standard rendering, ACES and 4K. Your view, orbit, pan, zoom, aspect ratio and focal length stay exactly as framed. Sky, film selection and live tuning settings are preserved. Selecting a scene or aircraft starts a new set of photo edits.
 
 Choose **Instruments** to look over the pilot’s hands at the dials. On the Phantom, **Rear instruments** moves you to the radar operator’s seat. The camera follows the aircraft’s bank. A taller crop includes more of the windscreen. Tap a gauge to focus on its glass.
 
 Choose **Pilot** for a close portrait. Click or tap the helmet, visor or shoulder to focus through the glass. Choose **Cockpit** to see the whole canopy and the second seat on tandem aircraft. A gold circle marks the focus point briefly. The focus stays on that part of the aircraft as you orbit and bank. **Reset focus** returns to the orbit centre. A higher f-number brings more of the airframe into focus. Exposure is controlled independently in EV. For a low sun over the clouds, try Fair around 19:35 with Sun rotation at 0° and orbit a little toward the port side.
 
-**Environment** lets you change the conditions while looking through the same frame. Select **Camera** to return. **Save photo** downloads a PNG with no interface or grid. The HD, QHD and 4K settings use 1920, 2560 and 3840 pixels on the long edge. Press **Esc** to back out.
+The **Photo** tab holds everything for the shot: Frame, Viewpoint, Lens & exposure, Resolution and Render. **Save photo** stays pinned below the tabs and downloads a PNG with no interface or grid. The HD, QHD and 4K settings use 1920, 2560 and 3840 pixels on the long edge. Your Sky, Aircraft and Look choices carry into the photo. Press **Esc** to back out.
 
-**Render** defaults to **Standard**. With hardware WebGL 2 and floating-point colour buffers, **Path traced** starts at HD. Choose 4K after switching render modes. The button shows the sample count and elapsed time. Click it again or press **Esc** to cancel. Returning to the collection or switching aircraft also cancels a pending download. You can compare **AgX** with **ACES** using the **Tone** selector.
+**Render** defaults to **Standard**. With hardware WebGL 2 and floating-point colour buffers, **Path traced** starts at HD. Choose 4K after switching render modes. The button shows the sample count and elapsed time. Click it again or press **Esc** to cancel. Returning to the collection or switching aircraft also cancels a pending download. You can compare **AgX** with **ACES** using **Tone** on the **Look** tab.
 
 The [WebGL path tracer](src/pathtrace.ts) builds an acceleration structure for visible opaque geometry in a worker embedded in the offline HTML. It rasterises the first surface with full-resolution paint and panel maps, then traces sunlight, sky light and up to two further surface bounces. Reflections can include parts outside the frame. A depth, paint and normal filter reduces noise in indirect light. Very bright glints may retain noise.
 
@@ -121,7 +132,7 @@ On desktop hardware, Standard targets 128 samples at HD and 64 at 4K. Path trace
 
 ## Tune a scene
 
-Open [the collection with live tuning](https://vip32.github.io/3diorama/?debug) and select a model, or add `?debug` before the aircraft identifier, for example `/?debug#stuka`. The normal public URL keeps the panel disabled. In local development, run `npm run dev`, open a model and press **D** or click **Tune**. The groups cover atmosphere, clouds, lighting, shadows, aircraft, weathering, camera, film and colour, orbit controls and calibration. Changes appear immediately. Press **D** again to return to the regular controls. **Tab** hides the entire HUD, including the comparison.
+Live tuning is always available in the fifth **Tune** tab. Choose it, or press **D** or **5**, and press **D** or **Esc** to go back. In local development, run `npm run dev` and the project-writing tools are also on. The groups cover atmosphere, clouds, lighting, shadows, aircraft, weathering, camera, film and colour, orbit controls and calibration. Changes appear immediately. **Tab** hides the entire HUD, including the comparison.
 
 - Open **Calibration** and enable **Grey & chrome** to compare an 18% grey sphere and a polished metal sphere with the landscape. The spheres stay out of PNGs and saved settings. On browsers that support GPU timer queries, the section shows the latest GPU time for each pass. Cached passes can take nearly zero time.
 - **Before** uses the settings from when you opened the panel. **Set before** saves the current settings for comparison. **After** shows your live edits.
@@ -134,11 +145,11 @@ Only locked values carry over into a fresh session or a production build. Review
 
 ### Tune weathering
 
-Press **D** and expand **Weathering**. Each slider runs from 0% to 200%. At 100% the aircraft keeps its original finish. **Overall strength** multiplies the effects below. Set it to zero to see clean paint with the camouflage, insignia, fasteners and panel lines intact. Your individual settings stay in place.
+Open the **Tune** tab (**D**) and expand **Weathering**. Each slider runs from 0% to 200%. At 100% the aircraft keeps its original finish. **Overall strength** multiplies the effects below. Set it to zero to see clean paint with the camouflage, insignia, fasteners and panel lines intact. Your individual settings stay in place.
 
 - **Exhaust soot** adjusts carbon and ash from the engine, including the streaks that reach the wing roots on the Stuka and Il-2 and the heat shields behind the Phantom’s twin nozzles.
 - **Gun residue** adjusts the smudges on and behind gun openings and fairings. The F-4C carries no gun pod and the MiG-21PF has no cannon, so both omit this control.
-- **Panel relief** also appears in Environment. Overall strength affects this slider as well.
+- **Panel relief** also appears on the **Aircraft** tab. Overall strength affects this slider as well.
 - **Paint wear** controls chipped edges, scratches and patches of oxidised paint.
 - **Walkway wear** adjusts scuffs and dust where the crew steps onto the wing.
 - **Oil & grime** controls streaks around access panels, outlets and wheel wells.
@@ -147,7 +158,7 @@ For a close comparison, zoom in on a wing root, click **Set before**, choose **S
 
 ### Tune shadows
 
-Open **Shadows** and enable **Shadows only** to inspect the opaque surfaces without paint, glass or film. White indicates full visibility, and darker grey indicates more occlusion or less direct sunlight. **Split** compares both masks through the same camera. Close the panel or hide the HUD to see the regular image. This diagnostic stays out of JSON, project defaults and PNG photos.
+Open **Shadows** and enable **Shadows only** to inspect the opaque surfaces without paint, glass or film. White indicates full visibility, and darker grey indicates more occlusion or less direct sunlight. **Split** compares both masks through the same camera. Leave the Tune tab or hide the HUD to see the regular image. This diagnostic stays out of JSON, project defaults and PNG photos.
 
 - **Shadow strength** and **Shadow softness** control the shadows cast by the aircraft. **Weather coupling** softens and lightens them under cloud cover. As the view refines, the sun is sampled across a disc with a minimum radius of 0.27°. The softness control widens that disc. Shadows stay sharp near a contact point and soften with distance. Close views concentrate the available shadow pixels on visible parts of the aircraft. Turn it off to keep your manual settings as the sky changes.
 - **Ambient occlusion** adjusts how much indirect light reaches recesses such as the wing roots, cockpit and exhausts. Set it to zero to disable the baked shading.

@@ -118,22 +118,29 @@ try {
   assert(!failure.length, failure.join(' '))
   assert.equal(new URL(page.url()).hash, file.hash, 'Unknown model or failed navigation')
   await page.keyboard.press('p')
-  await page.locator('#photo').waitFor({ state: 'visible' })
+  await page.locator('#dock').waitFor({ state: 'visible' })
+  // Controls live on tabs. Show the tab before clicking its buttons.
+  const tab = (name) => page.locator('#tab-' + name).click()
+  await tab('photo')
   await page.getByRole('button', { name: values.ratio, exact: true }).click()
   if (values.trace) {
     assert(
       await page.locator('#renderChoice').isVisible(),
       'Path tracing requires hardware acceleration and floating-point colour buffers',
     )
-    await page.selectOption('#renderMode', 'path')
+    await page.locator('#renderMode button[data-value="path"]').click()
   }
   // Selecting Path traced resets the resolution to HD.
-  await page.selectOption('#quality', values.resolution)
-  if (values.agx) await page.selectOption('#tone', 'AgX')
+  await page.locator('#quality button[data-value="' + values.resolution + '"]').click()
+  if (values.agx) {
+    await tab('look')
+    await page.locator('#tone button[data-value="AgX"]').click()
+  }
   if (values.film !== undefined) {
-    const styles = await page.locator('#filmStyle option').evaluateAll((items) => items.map((o) => o.value))
+    await tab('look')
+    const styles = await page.locator('[data-film]').evaluateAll((items) => items.map((o) => o.dataset.film))
     assert(styles.includes(values.film), 'Available films: ' + styles.join(', '))
-    await page.selectOption('#filmStyle', values.film)
+    await page.locator('[data-film="' + values.film + '"]').click()
   }
   if (archive !== undefined)
     await page.locator('#archiveCondition').evaluate((input, age) => {
@@ -141,8 +148,8 @@ try {
       input.dispatchEvent(new Event('input', { bubbles: true }))
     }, archive)
   const available = await page
-    .locator('#preset option:enabled')
-    .evaluateAll((options) => options.map((o) => o.value))
+    .locator('#views button[data-view]:enabled')
+    .evaluateAll((buttons) => buttons.map((b) => b.dataset.view))
   for (const name of views)
     assert(available.includes(name) && /^\w+$/.test(name), 'Available views: ' + available.join(', '))
   await mkdir(out, { recursive: true })
@@ -175,7 +182,8 @@ try {
     ].join('-')
     const save = (suffix, data) => writeFile(join(out, key + suffix), data, { flag: 'wx' })
     const start = performance.now()
-    await page.selectOption('#preset', name)
+    await tab('photo')
+    await page.locator('#views button[data-view="' + name + '"]').click()
     if (values.raking || relief !== undefined) {
       await page.evaluate(
         ({ raking, relief }) => {
@@ -185,18 +193,25 @@ try {
             input.dispatchEvent(new Event('input', { bubbles: true }))
           }
           if (raking) {
-            document.querySelector('.weather button').click()
-            slider('time', 18.75)
+            document.querySelector('#weather button').click()
+            // The time control is a sun arc. Step it from the start of the day.
+            const arc = document.getElementById('sunArc')
+            arc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+            while (Number(arc.getAttribute('aria-valuenow')) < 18.75 - 1e-6)
+              arc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
             slider('azimuth', 110)
             slider('bank', 4)
-            if (!document.getElementById('dive').parentElement.hidden) slider('dive', 0)
+            if (!document.getElementById('dive').closest('.ctl').hidden) slider('dive', 0)
             slider('lens', 110)
           }
           if (relief !== undefined) slider('panelRelief', relief / 100)
         },
         { raking: values.raking, relief },
       )
-      if (!values.film) await page.selectOption('#filmStyle', 'off')
+      if (!values.film) {
+        await tab('look')
+        await page.locator('[data-film="off"]').click()
+      }
     }
     for (let i = 0; i < Math.abs(zoom); i++) await page.keyboard.press(zoom > 0 ? '=' : '-')
     await settled()
@@ -216,7 +231,7 @@ try {
     await page.keyboard.press('Tab')
     assert(await page.locator('body').evaluate((body) => body.classList.contains('hud-hidden')))
     await page.keyboard.press('Tab')
-    await page.locator('#photo').waitFor({ state: 'visible' })
+    await page.locator('#dock').waitFor({ state: 'visible' })
     await settled()
     await save('-ui.png', await page.screenshot())
     console.log('Saved', join(out, key + '.png'))

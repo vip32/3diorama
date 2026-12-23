@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/hud.css" />
     <link rel="stylesheet" href="/src/collection.css" />
     <title>3Diorama</title>
     <meta name="application-name" content="3Diorama" />
@@ -85,55 +86,88 @@
         ></canvas>
         <div id="grid" hidden></div>
         <div id="marker" hidden></div>
+        <div id="readout" aria-hidden="true"></div>
       </div>
       <div id="shade"></div>
       <div id="refining" hidden></div>
       <div id="loading" role="status" aria-atomic="true" data-startup>Loading diorama…</div>
-      <header>
-        <a
-          id="collectionLink"
-          class="glass pill"
-          href="#collection"
-          aria-label="Back to collection"
-          aria-keyshortcuts="Backspace"
-          title="Back to collection (Backspace)"
-        >
-          <i data-lucide="layout-grid"></i>
-        </a>
-        <button id="leave" class="pill glass"><i data-lucide="arrow-left"></i>Back to diorama</button>
-        <label id="historical" class="picker glass pill" data-style="off">
-          <i data-lucide="film"></i><span id="filmLabel" aria-hidden="true">Film</span>
-          <i data-lucide="chevron-down"></i>
-          <select id="filmStyle" aria-label="Historical film" aria-keyshortcuts="F C"></select>
-        </label>
-        <div id="sceneChoices" class="pill glass" role="group" aria-label="Scene variations">
-          <label for="scenePreset" class="picker">
-            <i data-lucide="layers"></i><i data-lucide="chevron-down"></i>
-            <select
-              id="scenePreset"
-              aria-label="Scene preset"
-              aria-keyshortcuts="ArrowLeft ArrowRight"
-              disabled
-            ></select>
-          </label>
-          <button id="randomScene" aria-label="Random scene" title="Generate a random scene" disabled>
-            <i data-lucide="shuffle"></i>
-          </button>
+      <header id="topbar">
+        <div class="bar-start">
+          <a
+            id="collectionLink"
+            class="glass icon"
+            href="#collection"
+            aria-label="Back to collection"
+            aria-keyshortcuts="Backspace"
+            title="Back to collection (Backspace)"
+          >
+            <i data-lucide="layout-grid"></i>
+          </a>
+          <div id="modelSwitch" class="glass" role="group" aria-label="Aircraft in this collection">
+            <button
+              id="prevModel"
+              class="icon"
+              aria-label="Previous aircraft"
+              aria-keyshortcuts="Shift+ArrowLeft"
+              title="Previous aircraft (Shift + ←)"
+            >
+              <i data-lucide="chevron-left"></i>
+            </button>
+            <span id="switchLabel"><b id="switchName"></b><small id="switchCount"></small></span>
+            <button
+              id="nextModel"
+              class="icon"
+              aria-label="Next aircraft"
+              aria-keyshortcuts="Shift+ArrowRight"
+              title="Next aircraft (Shift + →)"
+            >
+              <i data-lucide="chevron-right"></i>
+            </button>
+          </div>
         </div>
-        <div class="actions">
-          <button id="adjust" class="pill glass"><i data-lucide="sliders-horizontal"></i>Environment</button>
-          <button id="backCamera" class="pill glass"><i data-lucide="camera"></i>Camera</button>
-          <button id="full" class="icon glass" aria-label="Enter fullscreen" title="Enter fullscreen">
+        <div class="bar-end">
+          <div id="sceneChoices" class="glass" role="group" aria-label="Scene variations">
+            <label for="scenePreset" class="picker">
+              <i data-lucide="layers"></i><span id="sceneLabel" aria-hidden="true"></span
+              ><i data-lucide="chevron-down"></i>
+              <select
+                id="scenePreset"
+                aria-label="Scene preset"
+                aria-keyshortcuts="ArrowLeft ArrowRight"
+                disabled
+              ></select>
+            </label>
+            <button id="randomScene" aria-label="Random scene" title="Generate a random scene" disabled>
+              <i data-lucide="shuffle"></i>
+            </button>
+          </div>
+          <button
+            id="adjust"
+            class="glass icon"
+            aria-controls="dock"
+            aria-expanded="true"
+            aria-keyshortcuts="H"
+            aria-label="Controls"
+            title="Show or hide controls (H)"
+          >
+            <i data-lucide="panel-right"></i>
+          </button>
+          <button id="home" class="glass icon" aria-label="Reset view" title="Reset view (R)">
+            <i data-lucide="rotate-3d"></i>
+          </button>
+          <button id="full" class="glass icon" aria-label="Enter fullscreen" title="Enter fullscreen">
             <i data-lucide="maximize"></i>
           </button>
           <button
-            id="enter"
-            class="icon white"
-            aria-label="Photo mode"
-            aria-keyshortcuts="P"
-            title="Photo mode (P)"
+            id="help"
+            class="glass icon"
+            aria-controls="hints"
+            aria-haspopup="dialog"
+            aria-label="Keyboard and mouse controls"
+            aria-keyshortcuts="?"
+            title="Keyboard and mouse controls (?)"
           >
-            <i data-lucide="camera"></i>
+            <i data-lucide="keyboard"></i>
           </button>
         </div>
       </header>
@@ -148,143 +182,262 @@
           </button>
         </div>
       </section>
-      <aside id="environment" class="panel glass" aria-label="Environment">
-        <div class="panel-head">
-          <i data-lucide="sliders-horizontal"></i>
-          <h2>Environment</h2>
+      <aside id="dock" class="glass" aria-label="Controls" data-sheet="half">
+        <button id="grab" aria-label="Expand controls" aria-expanded="false"><span></span></button>
+        <div id="tabs" role="tablist" aria-label="Control groups" aria-orientation="horizontal">
           <button
-            class="icon"
-            id="resetEnv"
-            title="Reset environment edits and keep framing"
-            aria-label="Reset environment"
+            role="tab"
+            id="tab-sky"
+            data-tab="sky"
+            aria-controls="pane-sky"
+            aria-selected="true"
+            aria-keyshortcuts="1"
           >
-            <i data-lucide="rotate-ccw"></i>
+            <i data-lucide="sun"></i><span>Sky</span><i class="tag" hidden></i>
           </button>
-          <button class="icon" id="collapse" title="Hide environment" aria-label="Hide environment">
-            <i data-lucide="chevron-right"></i>
-          </button>
-        </div>
-        <div class="weather">
-          <h3>Weather</h3>
-          <div class="options" role="group" aria-label="Weather">
-            <button><i data-lucide="sun"></i>Clear</button>
-            <button><i data-lucide="cloud-sun"></i>Fair</button>
-            <button><i data-lucide="cloud"></i>Overcast</button>
-            <button><i data-lucide="cloud-lightning"></i>Storm</button>
-          </div>
-        </div>
-        <div class="sliders" id="settings"></div>
-        <div class="row shutter">
-          <label for="blur"><i data-lucide="fan"></i>Motion blur</label>
-          <input id="blur" type="checkbox" role="switch" checked />
-        </div>
-        <div class="row speed">
-          <label for="shutter"><i data-lucide="aperture"></i>Shutter</label>
-          <select id="shutter" title="Exposure time for the passing ground, clouds and propeller">
-            <option value="100">1/100 s</option>
-            <option value="125">1/125 s</option>
-            <option value="200">1/200 s</option>
-            <option value="320" selected>1/320 s</option>
-            <option value="500">1/500 s</option>
-            <option value="800">1/800 s</option>
-            <option value="1250">1/1250 s</option>
-            <option value="2000">1/2000 s</option>
-          </select>
-        </div>
-      </aside>
-      <button id="expand" class="glass pill" aria-label="Show environment">
-        <i data-lucide="sliders-horizontal"></i>Environment
-      </button>
-      <div id="tools">
-        <button
-          id="help"
-          class="icon glass"
-          aria-controls="hints"
-          aria-haspopup="dialog"
-          aria-label="Keyboard and mouse controls"
-          aria-keyshortcuts="?"
-          title="Keyboard and mouse controls (?)"
-        >
-          ?
-        </button>
-        <button id="home" class="icon glass" aria-label="Reset view" title="Reset view (R)">
-          <i data-lucide="scan"></i>
-        </button>
-      </div>
-      <aside id="photo" class="panel glass" aria-label="Photo mode">
-        <div class="panel-head">
-          <i data-lucide="camera"></i>
-          <h2>Photo mode</h2>
           <button
-            class="icon"
-            id="resetCamera"
-            title="Reset photo settings and keep framing (R)"
-            aria-label="Reset photo settings"
-            aria-keyshortcuts="R"
+            role="tab"
+            id="tab-aircraft"
+            data-tab="aircraft"
+            aria-controls="pane-aircraft"
+            aria-selected="false"
+            aria-keyshortcuts="2"
+            tabindex="-1"
           >
-            <i data-lucide="rotate-ccw"></i>
+            <i data-lucide="plane"></i><span>Aircraft</span><i class="tag" hidden></i>
+          </button>
+          <button
+            role="tab"
+            id="tab-look"
+            data-tab="look"
+            aria-controls="pane-look"
+            aria-selected="false"
+            aria-keyshortcuts="3"
+            tabindex="-1"
+          >
+            <i data-lucide="film"></i><span>Look</span><i class="tag" hidden></i>
+          </button>
+          <button
+            role="tab"
+            id="tab-photo"
+            data-tab="photo"
+            aria-controls="pane-photo"
+            aria-selected="false"
+            aria-keyshortcuts="4"
+            tabindex="-1"
+            title="Photo mode"
+          >
+            <i data-lucide="camera"></i><span>Photo</span><i class="tag" hidden></i>
+          </button>
+          <button
+            role="tab"
+            id="tab-tune"
+            data-tab="tune"
+            aria-controls="pane-tune"
+            aria-selected="false"
+            aria-keyshortcuts="5 D"
+            tabindex="-1"
+            title="Live tuning (D)"
+          >
+            <i data-lucide="sliders-horizontal"></i><span>Tune</span>
           </button>
         </div>
-        <div class="frame-controls">
-          <h3>Aspect ratio</h3>
-          <div class="options" id="ratios" role="group" aria-label="Aspect ratio">
-            <button aria-pressed="true">16:9</button><button>3:2</button><button>4:3</button>
-            <button>1:1</button><button>4:5</button>
-          </div>
+        <div id="panes">
+          <section id="pane-sky" role="tabpanel" aria-labelledby="tab-sky" tabindex="0">
+            <div class="sec">
+              <div class="sec-h">
+                Weather<span class="grow"></span
+                ><button class="link" data-reset="sky" disabled>
+                  <i data-lucide="rotate-ccw"></i>Reset sky
+                </button>
+              </div>
+              <div class="tiles" id="weather" role="group" aria-label="Weather">
+                <button><i data-lucide="sun"></i>Clear</button>
+                <button><i data-lucide="cloud-sun"></i>Fair</button>
+                <button><i data-lucide="cloud"></i>Overcast</button>
+                <button><i data-lucide="cloud-lightning"></i>Storm</button>
+              </div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Light</div>
+              <div
+                id="sunArc"
+                class="sun"
+                role="slider"
+                tabindex="0"
+                aria-label="Time of day"
+                aria-valuemin="4.5"
+                aria-valuemax="21"
+              >
+                <svg viewBox="0 0 100 128" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="sunGlow" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#ffd48a" stop-opacity=".5" />
+                      <stop offset="1" stop-color="#ffd48a" stop-opacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path id="sunFill" fill="url(#sunGlow)"></path>
+                  <path id="sunCurve" fill="none"></path>
+                  <line x1="0" y1="100" x2="100" y2="100"></line>
+                </svg>
+                <span class="hours" aria-hidden="true"><i>06</i><i>12</i><i>18</i></span>
+                <i id="sunDot" aria-hidden="true"></i>
+                <div class="read" aria-hidden="true"><b id="sunTime"></b><span id="sunPhase"></span></div>
+                <button id="timeReset" class="rs" hidden aria-label="Reset time of day">
+                  <i data-lucide="rotate-ccw"></i>
+                </button>
+              </div>
+              <div class="chips" id="timeChips" role="group" aria-label="Time of day presets"></div>
+              <div id="slot-light"></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Atmosphere</div>
+              <div id="slot-atmosphere"></div>
+            </div>
+          </section>
+          <section id="pane-aircraft" role="tabpanel" aria-labelledby="tab-aircraft" tabindex="0" hidden>
+            <div class="sec">
+              <div class="sec-h">
+                Pose<span class="grow"></span
+                ><button class="link" data-reset="aircraft" disabled>
+                  <i data-lucide="rotate-ccw"></i>Reset aircraft
+                </button>
+              </div>
+              <div id="slot-pose"></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Surface</div>
+              <div id="slot-surface"></div>
+              <p class="hint" id="wetHint">
+                <i data-lucide="droplets"></i>Surface water appears in stormy weather.
+              </p>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Motion</div>
+              <div class="row">
+                <i data-lucide="fan"></i><label for="blur">Motion blur</label><span class="grow"></span
+                ><input id="blur" type="checkbox" role="switch" checked />
+              </div>
+              <div class="row">
+                <i data-lucide="aperture"></i><label for="shutter">Shutter</label><span class="grow"></span>
+                <select id="shutter" title="Exposure time for the passing ground, clouds and propeller">
+                  <option value="100">1/100 s</option>
+                  <option value="125">1/125 s</option>
+                  <option value="200">1/200 s</option>
+                  <option value="320" selected>1/320 s</option>
+                  <option value="500">1/500 s</option>
+                  <option value="800">1/800 s</option>
+                  <option value="1250">1/1250 s</option>
+                  <option value="2000">1/2000 s</option>
+                </select>
+              </div>
+            </div>
+          </section>
+          <section id="pane-look" role="tabpanel" aria-labelledby="tab-look" tabindex="0" hidden>
+            <div class="sec">
+              <div class="sec-h">
+                Film stock<span class="grow"></span
+                ><button class="link" data-reset="look" disabled>
+                  <i data-lucide="rotate-ccw"></i>Reset look
+                </button>
+              </div>
+              <div class="films" id="films" role="group" aria-label="Film stock"></div>
+              <p class="hint"><i data-lucide="sparkles"></i>Applies to the view and to photos.</p>
+            </div>
+            <div class="sec">
+              <div class="sec-h">
+                Archive condition<span class="grow"></span><output id="archiveValue"></output>
+              </div>
+              <div id="slot-archive"></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Tone curve</div>
+              <div class="seg2" id="tone" role="group" aria-label="Tone curve">
+                <button data-value="ACES" aria-pressed="true">ACES</button>
+                <button data-value="AgX" aria-pressed="false">AgX</button>
+              </div>
+            </div>
+          </section>
+          <section id="pane-photo" role="tabpanel" aria-labelledby="tab-photo" tabindex="0" hidden>
+            <div class="sec">
+              <div class="sec-h">
+                Frame<span class="grow"></span
+                ><label class="toggle" for="guides"
+                  >Thirds grid<input id="guides" type="checkbox" role="switch"
+                /></label>
+              </div>
+              <div class="ar" id="ratios" role="group" aria-label="Aspect ratio">
+                <button data-ratio="16:9" aria-pressed="true">
+                  <i class="g" style="width: 20px; height: 11px"></i>16:9
+                </button>
+                <button data-ratio="3:2"><i class="g" style="width: 18px; height: 12px"></i>3:2</button>
+                <button data-ratio="4:3"><i class="g" style="width: 16px; height: 12px"></i>4:3</button>
+                <button data-ratio="1:1"><i class="g" style="width: 13px; height: 13px"></i>1:1</button>
+                <button data-ratio="4:5"><i class="g" style="width: 11px; height: 14px"></i>4:5</button>
+              </div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Viewpoint<span class="grow"></span><span id="viewState"></span></div>
+              <div class="views" id="views" role="group" aria-label="Viewpoint">
+                <button data-view="formation">Formation</button>
+                <button data-view="cockpit">Cockpit</button>
+                <button data-view="instruments">Instruments</button>
+                <button data-view="rearInstruments" id="rearInstruments" hidden disabled>Rear dials</button>
+                <button data-view="pilot">Pilot</button>
+                <button data-view="profile">Profile</button>
+                <button data-view="nose">Head-on</button>
+                <button data-view="chase">Chase</button>
+                <button data-view="underside">Underside</button>
+                <button id="randomView" title="Random scene and angle">
+                  <i data-lucide="dices"></i>Random
+                </button>
+              </div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Lens &amp; exposure</div>
+              <div id="slot-lens"></div>
+              <div class="row">
+                <i data-lucide="crosshair"></i>Focus<span class="grow"></span
+                ><span id="focusHint">Tap the aircraft</span>
+                <button
+                  id="focusMode"
+                  class="ghost"
+                  disabled
+                  title="The focus point follows the aircraft. Reset to automatic focus."
+                >
+                  Auto
+                </button>
+              </div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">
+                Resolution<span class="grow"></span
+                ><button class="link" data-reset="photo" disabled>
+                  <i data-lucide="rotate-ccw"></i>Reset photo
+                </button>
+              </div>
+              <div class="seg2" id="quality" role="group" aria-label="Photo resolution">
+                <button data-value="1920" aria-pressed="false">HD</button>
+                <button data-value="2560" aria-pressed="false">QHD</button>
+                <button data-value="3840" aria-pressed="true">4K</button>
+              </div>
+              <p class="hint" id="sizeHint"></p>
+            </div>
+            <div class="sec" id="renderChoice" hidden>
+              <div class="sec-h">Render</div>
+              <div class="seg2" id="renderMode" role="group" aria-label="Render quality">
+                <button data-value="standard" aria-pressed="true">Standard</button>
+                <button data-value="path" aria-pressed="false">Path traced</button>
+              </div>
+              <p class="hint" id="renderHint"></p>
+            </div>
+          </section>
+          <section id="pane-tune" role="tabpanel" aria-labelledby="tab-tune" tabindex="0" hidden></section>
         </div>
-        <div class="row view-option">
-          <label for="preset"><i data-lucide="view"></i>View</label>
-          <select id="preset">
-            <option value="custom" disabled>Free orbit</option>
-            <option value="random" disabled hidden>Random angle</option>
-            <option value="formation">Formation</option>
-            <option value="cockpit">Cockpit</option>
-            <option value="instruments">Instruments</option>
-            <option value="rearInstruments" id="rearInstruments" hidden disabled>Rear instruments</option>
-            <option value="pilot">Pilot</option>
-            <option value="profile">Profile</option>
-            <option value="nose">Head-on</option>
-            <option value="chase">Chase</option>
-            <option value="underside">Underside</option>
-          </select>
+        <div id="dockFoot">
+          <div id="summary"></div>
+          <button id="save" class="primary"><i data-lucide="download"></i>Save photo</button>
         </div>
-        <div id="cameraSliders" class="sliders"></div>
-        <button
-          id="focusMode"
-          disabled
-          title="Click or tap the aircraft to focus. The focus point follows the aircraft."
-        >
-          Tap aircraft to focus
-        </button>
-        <div id="printSliders" class="sliders"></div>
-        <div class="row">
-          <label for="guides"><i data-lucide="grid-3x3"></i>Show grid</label
-          ><input id="guides" type="checkbox" role="switch" />
-        </div>
-        <div class="row">
-          <label for="quality"><i data-lucide="image"></i>Resolution</label>
-          <select id="quality" aria-label="Photo resolution">
-            <option value="1920">HD</option>
-            <option value="2560">QHD</option>
-            <option value="3840" selected>4K</option>
-          </select>
-        </div>
-        <div class="row">
-          <label for="tone"><i data-lucide="sun-medium"></i>Tone</label>
-          <select id="tone" aria-label="Tone mapping">
-            <option>ACES</option>
-            <option>AgX</option>
-          </select>
-        </div>
-        <div class="row" id="renderChoice" hidden>
-          <label for="renderMode"><i data-lucide="layers"></i>Render</label>
-          <select id="renderMode" title="Path tracing can take several minutes">
-            <option value="standard">Standard</option>
-            <option value="path">Path traced</option>
-          </select>
-        </div>
-        <button id="save" class="pill white"><i data-lucide="download"></i>Save photo</button>
-        <div id="resolution"></div>
       </aside>
       <div id="toast" role="status" hidden></div>
     </main>
@@ -374,7 +527,7 @@
             <dt>Zoom in / out</dt>
             <dd><kbd>+</kbd> or <kbd>=</kbd> / <kbd>−</kbd></dd>
             <dt>Reset view</dt>
-            <dd><i data-lucide="scan" role="img" aria-label="Reset view button"></i> or <kbd>R</kbd></dd>
+            <dd><i data-lucide="rotate-3d" role="img" aria-label="Reset view button"></i> or <kbd>R</kbd></dd>
           </dl>
           <p>
             Hold Shift, Ctrl or ⌘ to swap orbit and pan. On touchscreens, drag with one finger to orbit, drag
@@ -388,11 +541,13 @@
             <dd><kbd>Tab</kbd></dd>
             <dt>Restore HUD or close panel</dt>
             <dd><kbd>Esc</kbd></dd>
-            <dt>Toggle Environment</dt>
+            <dt>Show or hide controls</dt>
             <dd>
-              <i data-lucide="sliders-horizontal" role="img" aria-label="Environment button"></i> or
+              <i data-lucide="panel-right" role="img" aria-label="Controls button"></i> or
               <kbd>H</kbd>
             </dd>
+            <dt>Switch control tab</dt>
+            <dd><kbd>1</kbd>–<kbd>4</kbd></dd>
             <dt>Toggle fullscreen</dt>
             <dd><i data-lucide="maximize" role="img" aria-label="Fullscreen button"></i></dd>
             <dt>Focus previous control</dt>
@@ -414,23 +569,23 @@
             <dt>Random scene</dt>
             <dd><i data-lucide="shuffle" role="img" aria-label="Shuffle button"></i></dd>
             <dt>Toggle historical B&amp;W</dt>
-            <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> or <kbd>F</kbd></dd>
+            <dd><kbd>F</kbd> or Look tab</dd>
             <dt>Toggle historical colour</dt>
-            <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> or <kbd>C</kbd></dd>
+            <dd><kbd>C</kbd> or Look tab</dd>
             <dt>Choose a film or print</dt>
-            <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> Historical film</dd>
+            <dd><i data-lucide="film" role="img" aria-label="Look tab"></i> Look tab</dd>
             <dt>Age the photograph</dt>
-            <dd>Photo mode · Archive condition</dd>
+            <dd>Look tab · Archive condition</dd>
           </dl>
         </section>
         <section>
           <h3><i data-lucide="camera"></i>Photo mode</h3>
           <dl>
             <dt>Enter or leave photo mode</dt>
-            <dd><i data-lucide="camera" role="img" aria-label="Camera button"></i> or <kbd>P</kbd></dd>
+            <dd><i data-lucide="camera" role="img" aria-label="Photo button"></i> or <kbd>P</kbd></dd>
             <dt>Set focus</dt>
             <dd>Click or tap the model</dd>
-            <dt>Reset settings, keep framing</dt>
+            <dt>Reset photo settings, keep framing</dt>
             <dd><kbd>R</kbd></dd>
             <dt>Save photo</dt>
             <dd><i data-lucide="download" role="img" aria-label="Save photo button"></i></dd>
@@ -474,14 +629,14 @@
             <dd><kbd>Esc</kbd></dd>
           </dl>
         </section>
-        <section id="tuningHints" hidden>
+        <section id="tuningHints">
           <h3><i data-lucide="sliders-horizontal"></i>Live tuning</h3>
           <dl>
-            <dt>Toggle tuning panel</dt>
-            <dd><kbd>D</kbd></dd>
+            <dt>Open or leave the Tune tab</dt>
+            <dd><kbd>D</kbd> or <kbd>5</kbd></dd>
             <dt>Adjust split view</dt>
             <dd>Drag the divider</dd>
-            <dt>Close focused panel</dt>
+            <dt>Leave the Tune tab</dt>
             <dd><kbd>Esc</kbd></dd>
           </dl>
         </section>

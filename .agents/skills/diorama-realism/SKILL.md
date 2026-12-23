@@ -40,6 +40,6 @@ Let the progressive exposure finish before judging the highlights. Compare match
 
 ## Verify the change
 
-Use `?debug#f4` or another affected ID, press D and use **Set before** before a live edit. Compare **Split** at the same camera. Use separate matched renders for source edits across builds. Keep project defaults unchanged unless the task calls for saving them.
+Open the Tune tab (D) on an affected ID **Set before** before a live edit. Compare **Split** at the same camera. Use separate matched renders for source edits across builds. Keep project defaults unchanged unless the task calls for saving them.
 
 Run `npm test` and `npm run build`. Regenerate and validate affected exports for changes to model geometry or exported materials with the modeling skill. Review at least one other model after a shared change. Report the visible improvement, the matched views and any remaining mismatch.

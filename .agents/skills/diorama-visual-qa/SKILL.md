@@ -56,7 +56,7 @@ For manual coverage, use the standalone viewer or the existing development envir
 
 - Test collection selection, model search, direct links, loading, Backspace and reopening. With Tab hiding the HUD, use arrows for scene presets and Shift + arrows within the collection. Check zoom, drag, pan and the ? help dialog.
 - Toggle Photo mode with P. Verify focus, crop, framing and export. Reset Photo and Environment independently. Preserve lens, aspect, orbit, pan, zoom and unrelated edits. Check desktop and narrow layouts for obstruction.
-- In `?debug#stuka`, use D and **Set before**, then edit one effect. Check Before, Split and After at identical framing, move the divider and orbit. Switch scenes and models to catch stale references. Verify that ordinary production mode keeps tuning hidden. Open Calibration and enable Grey & chrome. Confirm the spheres disappear with the HUD and never appear in the export. Check any available GPU timings after refinement.
+- Open the Tune tab (D) and use **Set before**, then edit one effect. Check Before, Split and After at identical framing, move the divider and orbit. Switch scenes and models to catch stale references. Open Calibration and enable Grey & chrome. Confirm the spheres disappear with the HUD and never appear in the export. Check any available GPU timings after refinement.
 - Cancel a running export and verify that the regular image and controls return. Orbit during refinement and check for retained silhouettes or old cloud positions.
 
 Report checked builds, model IDs, camera views, relevant measurements, image paths and any coverage gaps. For defects, include the smallest reproduction and visual evidence. Keep generated captures outside the repo unless requested.

@@ -1,8 +1,4 @@
-/* Leave the regular HUD mounted so its controls retain their state. */
-main:has(#tuning-panel:not([hidden])) > :is(#environment, #expand, #photo) {
-  visibility: hidden;
-  pointer-events: none;
-}
+/* The tuner lives in the dock's Tune tab. */
 /* The HUD vignette would darken the bottom of the diagnostic mask. */
 main:has(#tuning-panel .shadow-view input:checked) > #shade {
   display: none;
@@ -14,6 +10,7 @@ main:has(#tuning-panel .shadow-view input:checked) > #shade {
   --line: 1px solid #ffffff20;
   --faint: #b5c3d2;
   color: #f8fbff;
+  padding-top: 14px;
   & button,
   & select {
     border: var(--line);
@@ -38,40 +35,9 @@ main:has(#tuning-panel .shadow-view input:checked) > #shade {
     cursor: default;
     opacity: 0.5;
   }
-  & .launch,
   & aside {
-    position: absolute;
-    z-index: 4;
-    top: calc(var(--top) + 60px);
-    background: #101a26f5;
-    box-shadow: 0 12px 30px #030c1b33;
-    border: var(--line);
-  }
-  & button.launch {
-    left: var(--edge);
-    border-radius: 20px;
-    padding: 8px 11px 8px 14px;
-    gap: 10px;
-    background-color: #131e2ddd;
-  }
-  & button.launch:hover {
-    background-color: #26394b;
-  }
-  & kbd {
-    font-size: 11px;
-    color: var(--gold);
-    border: 1px solid #ffda9080;
-    border-radius: 4px;
-    padding: 1px 5px;
-  }
-  & aside {
-    right: var(--edge);
-    width: max(330px, var(--panel));
-    max-height: calc(100% - var(--top) * 2 - 120px);
     display: flex;
     flex-direction: column;
-    border-radius: 18px;
-    padding: 13px 15px 11px;
   }
   & .heading,
   & .switches,
@@ -109,13 +75,6 @@ main:has(#tuning-panel .shadow-view input:checked) > #shade {
   & .reset-group {
     color: var(--gold);
   }
-  & .close {
-    font-size: 19px;
-    line-height: 1;
-    width: 29px;
-    height: 29px;
-    border-radius: 50%;
-  }
   & .compare {
     margin: 12px 0;
   }
@@ -134,11 +93,7 @@ main:has(#tuning-panel .shadow-view input:checked) > #shade {
     color: #182330;
   }
   & .modules {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    overscroll-behavior: contain;
     border-block: var(--line);
-    scrollbar-width: thin;
   }
   & details {
     position: relative;
@@ -309,52 +264,8 @@ main:has(#tuning-panel .shadow-view input:checked) > #shade {
     box-shadow: 0 1px 8px #0004;
   }
 }
-@media (max-width: 760px), (max-height: 575px) {
-  main:has(#tuning-panel:not([hidden])) > :is(#identity, #tools) {
-    visibility: hidden;
-  }
-  #airframe-tuner .launch {
-    top: calc(var(--top) + 50px);
-  }
-  #airframe-tuner aside {
-    right: 12px;
-    top: 62px;
-    width: min(330px, 100% - 24px);
-    max-height: calc(100% - 72px);
-    padding: 9px 12px;
-  }
-  #airframe-tuner .compare,
-  #airframe-tuner .locks,
-  #airframe-tuner .actions-row {
-    margin-top: 6px;
-  }
-}
 @media (max-width: 760px) and (orientation: portrait) {
   body:not(.photo) #tuning-reference .wipe {
-    bottom: calc(52% + 10px);
-  }
-  #airframe-tuner aside {
-    top: auto;
-    bottom: 10px;
-    height: 52%;
-    width: calc(100% - 24px);
-  }
-}
-
-@media (max-height: 430px), (max-width: 760px) and (orientation: portrait) and (max-height: 650px) {
-  /* On short screens let the form scroll as a whole. */
-  #airframe-tuner aside {
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  #airframe-tuner .modules {
-    overflow: visible;
-  }
-  #airframe-tuner .heading {
-    position: sticky;
-    top: -9px;
-    z-index: 1;
-    background: #101a26;
-    padding-block: 5px;
+    bottom: calc(min(400px, 54dvh) + 10px);
   }
 }
