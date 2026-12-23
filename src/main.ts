@@ -47,7 +47,7 @@ import { makeScene } from './scene'
 import { aircraftInfo } from './aircraftInfo'
 import { panelEdits } from './panelEdits'
 import { adjacentPreset, cycleChoice, scenes, randomScene, sceneKeys } from './variations'
-import type { FilmStyle } from './lens'
+import { archiveLabel, films, filmStyles, type FilmStyle } from './film'
 import projectDefaults from './project-defaults.json'
 import { factory, type ProjectDefaults } from './settings'
 import { collections, models, type Settings, type Model } from './models'
@@ -169,8 +169,7 @@ function changeModel(next: Model) {
   if (!viewer || model === next) return
   saved.set(model.id, { ...state })
   const previous = { ...state }
-  Object.assign(state, saved.get(next.id) ?? next.defaults)
-  if (filmOverride) state.film = filmOverride
+  Object.assign(state, saved.get(next.id) ?? next.defaults, filmOverrides)
   try {
     viewer.select(next)
   } catch (error) {
@@ -249,18 +248,20 @@ renderMode.onchange = () => {
 }
 const filmControl = el('historical')
 const filmMenu = el<HTMLSelectElement>('filmStyle')
-const filmSuffix: Record<FilmStyle, string> = { off: '', mono: '-Historical', colour: '-Historical-Colour' }
-// An explicit film choice follows the user between aircraft.
-let filmOverride: FilmStyle | undefined
+for (const style of filmStyles) filmMenu.add(new Option(films[style].label, style))
+// Explicit stock and condition choices follow the user independently between aircraft.
+const filmOverrides: Partial<Pick<Settings, 'film' | 'archiveCondition'>> = {}
 function syncFilm() {
   const style = state.film
+  const stock = films[style]
   filmControl.dataset.style = style
+  filmControl.classList.toggle('mono', stock.mono)
   filmMenu.value = style
-  const label = style === 'off' ? 'Historical film off' : filmMenu.selectedOptions[0].text
-  filmMenu.title = label + ' (F for B&W, C for colour)'
+  el('filmLabel').textContent = style === 'off' ? 'Film' : stock.label
+  filmMenu.title = stock.label + ' (F for B&W, C for colour) · Archive condition in Photo mode'
 }
 function selectFilm(style: FilmStyle) {
-  filmOverride = state.film = style
+  filmOverrides.film = state.film = style
   syncFilm()
   viewer?.invalidate()
   syncPanel?.()
@@ -281,8 +282,9 @@ type Key =
   | 'lens'
   | 'exposure'
   | 'aperture'
+  | 'archiveCondition'
 // The lens and crop belong to the composition, outside both reset groups.
-type PhotoKey = 'exposure' | 'aperture'
+type PhotoKey = 'exposure' | 'aperture' | 'archiveCondition'
 type EnvironmentKey = Exclude<Key, PhotoKey | 'lens'> | 'weather' | 'blur' | 'shutter'
 const photoEdits = panelEdits<PhotoKey>(state)
 const environmentEdits = panelEdits<EnvironmentKey>(state)
@@ -305,7 +307,8 @@ function slider(
   Object.assign(input, { type: 'range', id, min, max, step })
   input.setAttribute('aria-label', label)
   node.append(input)
-  el(['lens', 'exposure', 'aperture'].includes(id) ? 'cameraSliders' : 'settings').append(node)
+  const camera = id === 'lens' || id === 'exposure' || id === 'aperture'
+  el(id === 'archiveCondition' ? 'printSliders' : camera ? 'cameraSliders' : 'settings').append(node)
   function sync() {
     input.value = String(state[id])
     input.style.setProperty('--value', ((state[id] - min) / (max - min)) * 100 + '%')
@@ -313,12 +316,16 @@ function slider(
     input.setAttribute('aria-valuetext', unit(state[id]))
   }
   input.oninput = () => {
-    if (id === 'lens') state.lens = input.valueAsNumber
+    if (id === 'archiveCondition') {
+      photoEdits.set(id, input.valueAsNumber)
+      filmOverrides.archiveCondition = state.archiveCondition
+    } else if (id === 'lens') state.lens = input.valueAsNumber
     else if (id === 'exposure' || id === 'aperture') photoEdits.set(id, input.valueAsNumber)
     else environmentEdits.set(id, input.valueAsNumber)
     sync()
     syncScene()
-    viewer?.update(id !== 'aperture' && id !== 'exposure')
+    if (id === 'archiveCondition') viewer?.invalidate()
+    else viewer?.update(id !== 'aperture' && id !== 'exposure')
     syncPanel?.()
   }
   sliders.set(id, sync)
@@ -344,6 +351,7 @@ slider('wetness', 'Surface water', 'droplets', 0, 2, 0.05, percent)
 slider('lens', 'Focal length', 'focus', 24, 120, 1, (v) => v + ' mm')
 slider('exposure', 'Exposure', 'sun-medium', -2, 2, 0.1, (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' EV')
 slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixed(1))
+slider('archiveCondition', 'Archive condition', 'film', 0, 1, 0.01, archiveLabel)
 const shutter = el<HTMLSelectElement>('shutter')
 shutter.onchange = () => {
   environmentEdits.set('shutter', Number(shutter.value))
@@ -536,7 +544,9 @@ function layout() {
   dimensions()
 }
 function resetPhotoSettings() {
+  const condition = state.archiveCondition
   photoEdits.reset()
+  if (condition !== state.archiveCondition) filmOverrides.archiveCondition = state.archiveCondition
   clearFocus()
   guides.checked = guides.defaultChecked
   el('grid').hidden = !guides.checked
@@ -589,9 +599,10 @@ el('leave').onclick = () => {
 }
 const ratios = Array.from(el('ratios').querySelectorAll('button'))
 ratios.forEach(
-  (b, i) =>
+  (b) =>
     (b.onclick = () => {
-      ratio = [16 / 9, 3 / 2, 1, 4 / 5][i]
+      const [width, height] = b.textContent!.split(':').map(Number)
+      ratio = width / height
       ratios.forEach((option) => option.setAttribute('aria-pressed', String(option === b)))
       dimensions()
     }),
@@ -641,7 +652,7 @@ save.onclick = async () => {
     save.textContent = pathTraced ? 'Cancel · Preparing rays…' : 'Cancel · Rendering…'
     await afterPaint()
     if (!isPhoto) return
-    const filename = model.file + filmSuffix[state.film]
+    const filename = model.file + films[state.film].suffix
     const image = await viewer.capture(
       Number(quality.value),
       () => {
@@ -886,7 +897,9 @@ function startViewer() {
             current: () => model,
             locked: () => locks[model.id],
             apply(settings, drag) {
-              if (settings.film !== state.film) filmOverride = settings.film
+              if (settings.film !== state.film) filmOverrides.film = settings.film
+              if (settings.archiveCondition !== state.archiveCondition)
+                filmOverrides.archiveCondition = settings.archiveCondition
               photoEdits.forgetChanged(settings)
               environmentEdits.forgetChanged(settings)
               Object.assign(state, settings)

@@ -102,12 +102,9 @@
         </a>
         <button id="leave" class="pill glass"><i data-lucide="arrow-left"></i>Back to diorama</button>
         <label id="historical" class="picker glass pill" data-style="off">
-          <i data-lucide="film"></i><i data-lucide="chevron-down"></i>
-          <select id="filmStyle" aria-label="Historical film" aria-keyshortcuts="F C">
-            <option value="off">Off · Original colours</option>
-            <option value="mono">Historical B&amp;W</option>
-            <option value="colour">Historical colour</option>
-          </select>
+          <i data-lucide="film"></i><span id="filmLabel" aria-hidden="true">Film</span>
+          <i data-lucide="chevron-down"></i>
+          <select id="filmStyle" aria-label="Historical film" aria-keyshortcuts="F C"></select>
         </label>
         <div id="sceneChoices" class="pill glass" role="group" aria-label="Scene variations">
           <label for="scenePreset" class="picker">
@@ -231,8 +228,8 @@
         <div class="frame-controls">
           <h3>Aspect ratio</h3>
           <div class="options" id="ratios" role="group" aria-label="Aspect ratio">
-            <button aria-pressed="true">16:9</button><button>3:2</button><button>1:1</button
-            ><button>4:5</button>
+            <button aria-pressed="true">16:9</button><button>3:2</button><button>4:3</button>
+            <button>1:1</button><button>4:5</button>
           </div>
         </div>
         <div class="row view-option">
@@ -259,6 +256,7 @@
         >
           Tap aircraft to focus
         </button>
+        <div id="printSliders" class="sliders"></div>
         <div class="row">
           <label for="guides"><i data-lucide="grid-3x3"></i>Show grid</label
           ><input id="guides" type="checkbox" role="switch" />
@@ -419,6 +417,10 @@
             <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> or <kbd>F</kbd></dd>
             <dt>Toggle historical colour</dt>
             <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> or <kbd>C</kbd></dd>
+            <dt>Choose a film or print</dt>
+            <dd><i data-lucide="film" role="img" aria-label="Film menu"></i> Historical film</dd>
+            <dt>Age the photograph</dt>
+            <dd>Photo mode · Archive condition</dd>
           </dl>
         </section>
         <section>

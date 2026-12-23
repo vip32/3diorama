@@ -44,7 +44,8 @@ const { degToRad } = T.MathUtils
 // elevations fade out instead of sampling an adjacent row of the weather atlas.
 const skyShader = `
 uniform sampler2D clouds, atlas, nadir, volumeLayer, landscape, overhead, nearField;
-uniform bool winter, steppe, tropical;
+uniform bool winter, steppe, tropical, muddyRiver;
+uniform bool infrared, reconnaissance;
 ${skyDirection}
 uniform float level, clarity, warmth, hazeStrength, plateRotation;
 uniform vec3 travel, hazeColor, plateSun, plateShade;
@@ -66,6 +67,28 @@ vec3 expandPlate(vec3 c){
   // shoulder gently, preserving bright snow and low-key woodland.
   float shoulder=clamp(.65/plateWhite,.85,1.15);
   return .73*c2+.86*shoulder*c2*c2*c2*c2;
+}
+// Only the ground plates have a vegetation response. Estimate it from
+// excess green in the source RGB, before the weather and sun colour the
+// scene. Dry fields and masonry give a much weaker return than foliage.
+vec3 infraredPlate(vec3 c,float elevation){
+  float excess=2.*c.g-c.r-c.b;
+  float foliage=smoothstep(.017,.154,excess)*smoothstep(-.175,-.012,c.g-c.r);
+  vec3 leaves=vec3(1.13*sqrt(max(0.,c.g)),.78*c.r,.97*c.g);
+  vec3 result=mix(c,leaves,foliage);
+  // Both blue coastal water and the muddy, sky-reflecting rivers and
+  // paddies absorb near IR. Keep the brightest sun glints and clouds.
+  float water=smoothstep(.038,.16,c.b-c.r);
+  if(muddyRiver){
+    // Keep this response gradual across changes in brightness. A hard
+    // cut at river luminance leaves black contours on smoke and sand.
+    float silt=(.62+.38*smoothstep(.12,.58,c.g))*(1.-smoothstep(.012,.255,abs(c.r-c.g)));
+    silt*=1.-smoothstep(.025,.205,c.g-c.b);
+    water=max(water,silt);
+  }
+  water*=(1.-smoothstep(-.008,.105,excess))*(1.-smoothstep(.79,.995,c.g));
+  result*=mix(vec3(1.),vec3(.27,.39,.53),water);
+  return mix(c,result,smoothstep(.019,.14,-elevation));
 }
 // Overlap both pairs of margins to keep a consistent terrain scale in
 // steep views without a discontinuity at the edge of the aerial plate.
@@ -106,6 +129,10 @@ void main(){
   vec2 texcoord=vec2(u*.858,1.-(band+v)/3.);
   float atlasMip=log2(max(1.,pitch*.55*float(textureSize(atlas,0).x)));
   vec3 color=mix(textureLod(atlas,texcoord+vec2(.858,0.),atlasMip).rgb,textureLod(atlas,texcoord,atlasMip).rgb,blend);
+  // Process the clear English Channel plates before adding the baked clouds.
+  bool surveyIR=infrared && !panorama;
+  bool surveyChannel=surveyIR && !winter && !steppe && !tropical && weather<2;
+  if(surveyChannel)color=infraredPlate(color,elevation);
   vec2 uv=vec2(u*.858,1.-v);
   float cloudMip=log2(max(1.,pitch*.55*float(textureSize(clouds,0).x)));
   vec3 cloudColor=mix(textureLod(clouds,uv+vec2(.858,0.),cloudMip).rgb,textureLod(clouds,uv,cloudMip).rgb,blend);
@@ -121,6 +148,7 @@ void main(){
   groundUV=clamp(groundUV,vec2(.001,.002),vec2(.999,.498));
   vec3 ground=texture2D(nadir,groundUV).rgb;
   vec3 fields=texture2D(nadir,groundUV+vec2(0.,.5)).rgb;
+  if(surveyChannel)fields=infraredPlate(fields,elevation);
   if(weather==0)ground=mix(fields,ground,smoothstep(.57,1.,level));
   if(weather==2)ground=ground*.86+vec3(.08,.091,.11);
   if(weather==3)ground=ground*vec3(.37,.45,.52);
@@ -156,6 +184,7 @@ void main(){
     vec3 battle=mix(wide,close,sector<1.?1.-edge:edge);
     vec3 down=tiledAerial(.532+lookDown*1.71);
     battle=mix(battle,down,smoothstep(.435,.51,depth));
+    if(surveyIR)battle=infraredPlate(battle,elevation);
     if(weather==2)battle*=vec3(.813,.874,.942);
     if(weather==3)battle*=vec3(.40,.498,.634);
     float dust=.045*exp(-depth*4.75);
@@ -172,6 +201,7 @@ void main(){
                     textureLod(landscape,uv,groundMip).rgb,smoothstep(.0,.11,x));
     vec3 jungle=tiledAerial(.53+lookDown*2.15);
     vec3 terrain=mix(valley,jungle,smoothstep(.445,.514,-elevation));
+    if(surveyIR)terrain=infraredPlate(terrain,elevation);
     if(weather==2)terrain*=vec3(.82,.88,.94);
     if(weather==3)terrain*=vec3(.47,.54,.67);
     color=mix(terrain,color,smoothstep(.001,.043,elevation));
@@ -222,14 +252,19 @@ void main(){
     sky=mix(sky,vec3(.814,.884,.942)*highlight*(.08+sundown),veil);
   }
   vec3 haze=hazeColor;
+  // Reduce the short-wave veil along ground sightlines. Keep full
+  // extinction at the horizon, in the lighting panorama and in clouds.
+  float pathScale=1.;
+  if(!panorama && (reconnaissance || infrared))
+    pathScale-=(reconnaissance?.66:.43)*smoothstep(.0,.13,-dir.y);
   // Distant plates already carry clear-day atmospheric perspective.
   // Only add the excess path over the reference 50 km visibility.
-  float optical=exp(-max(0.,extinction-hazeStrength*.003912/50.)*
+  float optical=exp(-pathScale*max(0.,extinction-hazeStrength*.003912/50.)*
                     min(12000.,heightAGL/max(.08,abs(dir.y)+.079)));
   if(weather==0) {
     // At shallow depression angles the path to the coast is many times
     // longer than the aircraft's height above sea level.
-    float airPath=.043*hazeStrength/max(.021,-dir.y);
+    float airPath=.043*hazeStrength*pathScale/max(.021,-dir.y);
     plate=mix(plate,haze,(1.-exp(-airPath))*.73);
     plate=mix(plate,vec3(dot(plate,vec3(.3,.59,.11))),.105);
   }
@@ -270,6 +305,9 @@ function atmosphere(
       winter: { value: false },
       steppe: { value: false },
       tropical: { value: false },
+      muddyRiver: { value: false },
+      infrared: { value: false },
+      reconnaissance: { value: false },
       plateRotation: { value: 0 },
       softFocus: { value: new T.Vector2() },
       heightAGL: { value: 1 },
@@ -617,8 +655,14 @@ export async function makeScene(
       focusDepth,
       !inspect && !photo && !document.body.classList.contains('hud-hidden'),
     )
+    // Survey stocks affect the camera background only. Invalidate the
+    // negative when crossing these modes, leaving the light probes cached.
+    uniforms.infrared.value = !inspect && state.film === 'infrared'
+    uniforms.reconnaissance.value = !inspect && state.film === 'recon'
     const lighting = [
       calibration?.references.visible,
+      uniforms.infrared.value,
+      uniforms.reconnaissance.value,
       model.id,
       skyKey,
       shellKey,
@@ -861,6 +905,7 @@ export async function makeScene(
     uniforms.winter.value = model.terrain === 'river'
     uniforms.steppe.value = steppe
     uniforms.tropical.value = !!panorama
+    uniforms.muddyRiver.value = model.terrain === 'jungle' || model.terrain === 'delta'
     const look = plateLooks[model.terrain]
     uniforms.heightAGL.value = flights[model.terrain].height
     uniforms.plateSun.value.fromArray(look.sun)

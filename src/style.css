@@ -228,17 +228,26 @@ label span,
   flex: none;
   margin-right: auto;
 }
-#historical[data-style='colour'] .lucide-film {
+#historical:not([data-style='off'], .mono) .lucide-film {
   color: var(--gold);
 }
-#historical[data-style='mono'] {
+#historical.mono {
   background: #fffcf6;
 }
-#historical[data-style='mono'] .lucide {
+#historical.mono :is(.lucide, #filmLabel) {
   color: #15232f;
 }
-body:has(#historical[data-style='mono']) #shade {
+body:has(#historical.mono) #shade {
   filter: grayscale(1);
+}
+#filmLabel {
+  font-size: 13px;
+  padding-inline: 3px;
+}
+@media (max-width: 760px) {
+  #filmLabel {
+    display: none;
+  }
 }
 .glass {
   background: linear-gradient(120deg, #1d2735d9, #141c29ce);
@@ -1034,9 +1043,6 @@ dialog a:hover,
   #collapse {
     transform: rotate(90deg);
   }
-  .photo #photo {
-    max-height: 46%;
-  }
   .photo h3 {
     display: none;
   }
@@ -1161,8 +1167,21 @@ body:not(.photo) #marker {
   gap: 12px;
   margin-top: 16px;
 }
-#cameraSliders input {
+#cameraSliders input,
+#printSliders input {
   margin-top: 5px;
+}
+#photo #printSliders {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 9px;
+}
+#printSliders span {
+  font-size: 12px;
+  gap: 5px;
+  white-space: nowrap;
+}
+#printSliders output {
+  font-size: 11px;
 }
 #photo .frame-controls {
   padding-top: 14px;
@@ -1174,7 +1193,7 @@ body:not(.photo) #marker {
 #save {
   margin-top: 15px;
 }
-@media (min-width: 761px) and (max-height: 765px) {
+@media (min-width: 761px) and (max-height: 875px) {
   .photo #photo {
     padding-block: 14px;
     max-height: calc(100% - 112px);
@@ -1197,6 +1216,15 @@ body:not(.photo) #marker {
   }
   #cameraSliders {
     gap: 8px;
+  }
+  #ratios button {
+    padding-block: 9px;
+  }
+  #save {
+    margin-top: 10px;
+  }
+  #resolution {
+    margin-top: 6px;
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {

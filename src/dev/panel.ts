@@ -1,4 +1,5 @@
 import { openTuning } from '../tuning'
+import { films, type FilmStyle } from '../film'
 import type { calibration } from './calibration'
 import './panel.css'
 import { createElement, RotateCcw } from 'lucide'
@@ -96,6 +97,7 @@ const groups: [string, Partial<Record<Key, string>>][] = [
     'Film & colour',
     {
       film: 'Process',
+      archiveCondition: 'Archive condition',
       grain: 'Grain',
       bloom: 'Bloom',
       vignette: 'Vignette',
@@ -136,6 +138,7 @@ function format(key: Key, value: number) {
   if (key === 'shadowBias') return value.toFixed(5)
   if (
     key === 'contactShading' ||
+    key === 'archiveCondition' ||
     key === 'cloudShadows' ||
     key === 'shadows' ||
     key === 'panelRelief' ||
@@ -151,7 +154,7 @@ function format(key: Key, value: number) {
   return value.toFixed(2)
 }
 function choice(key: Key, value: string | number) {
-  if (key === 'film') return { off: 'Original', mono: 'Historical B&W', colour: 'Historical colour' }[value]!
+  if (key === 'film') return films[value as FilmStyle].label
   if (key === 'shadowResolution') return value ? value + ' × ' + value : 'Auto'
   if (key === 'weather') return ['Clear', 'Fair', 'Overcast', 'Storm'][Number(value)]
   return format(key, Number(value))
@@ -369,6 +372,7 @@ ${
             'bloom',
             'contactShading',
             'grain',
+            'archiveCondition',
             'contrast',
             'saturation',
             'vignette',

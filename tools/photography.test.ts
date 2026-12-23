@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { paneBounds } from '../src/photography'
 import { lens } from '../src/lens'
+import { films, filmStyles } from '../src/film'
 import { exposureSample } from '../src/settle'
 import { factory } from '../src/settings'
 import { parsePreset, preset, validateProject } from '../src/dev/presets'
@@ -89,6 +90,7 @@ test('the lens reuses a settled exposure and its effects until scene or projecti
   const draws: string[] = []
   let destination: T.WebGLRenderTarget | null = null
   const exposures: [boolean, number][] = []
+  let print: [number, boolean, number] | undefined
   const renderer = {
     autoClear: true,
     extensions: { has: () => true },
@@ -97,6 +99,12 @@ test('the lens reuses a settled exposure and its effects until scene or projecti
     getClearAlpha: () => 1,
     setClearAlpha: () => {},
     render: (obj: T.Object3D) => {
+      if (!destination && obj instanceof T.Scene && obj !== scene) {
+        const { stock, monochrome, archiveCondition } = (
+          obj.children[0] as T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
+        ).material.uniforms
+        print = [stock.value, monochrome.value, archiveCondition.value]
+      }
       if (destination?.width === 811 && obj instanceof T.Scene && obj !== scene) {
         const shader = (obj.children[0] as T.Mesh<T.PlaneGeometry, T.ShaderMaterial>).material
         exposures.push([renderer.autoClear, shader.uniforms.weight.value])
@@ -122,6 +130,14 @@ test('the lens reuses a settled exposure and its effects until scene or projecti
   assert.deepEqual(draw(), ['203x126', 'print'])
   Object.assign(state, { contactShading: 0.72, bloom: 0.57, aperture: 4, film: 'mono' })
   assert.deepEqual(draw(), ['print'])
+  for (const film of filmStyles) {
+    state.film = film
+    for (const age of [1, 0.33, 0]) {
+      state.archiveCondition = age
+      assert.deepEqual(draw(), ['print'])
+      assert.deepEqual(print, [filmStyles.indexOf(film), films[film].mono, age])
+    }
+  }
   assert.deepEqual(draw(true), ['preview', 'print'])
   const settled = ['opaque', 'glass', '406x252', '203x126', 'print']
   assert.deepEqual(draw(), settled)

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { direct, type Measure } from './dev/calibration'
 import { exhaust, exhaustShader, type Airframe } from './exhaust'
+import { films, filmStyles } from './film'
+import { filmShader } from './filmShader'
 import { contactPass, highlightPass, compositePane, glazingPass, type Hood } from './photography'
 import type { ExposureSample } from './settle'
 import { plateLooks } from './plateLooks'
@@ -13,7 +15,6 @@ export type TraceSample = (
   film: T.WebGLRenderTarget,
   index: number,
 ) => void
-export type FilmStyle = 'off' | 'mono' | 'colour'
 
 // One exposure and one optical transfer curve for sky, glass and airframe.
 // The inverse-depth difference is proportional to the circle of confusion
@@ -25,7 +26,6 @@ uniform float contactAmount;
 uniform bool inspect, resolved;
 uniform float weight, diffraction;
 uniform float zNear, zFar, focus, apertureScale, quality;
-uniform bool monochrome, historicalColour;
 uniform float grainAmount, bloomAmount, falloff, contrast, saturation;
 uniform vec2 plateGrain;
 uniform vec3 printTint;
@@ -48,33 +48,7 @@ float grain(vec2 p){
   return mix(mix(noise(i),noise(i+vec2(1.,0.)),f.x),
              mix(noise(i+vec2(0.,1.)),noise(i+1.),f.x),f.y)-.5;
 }
-float filmGrain(vec2 paper,float tone,float fine){
-  float density=4.*tone*(1.-tone);
-  float clusters=grain(paper*1080.)+.4*grain(paper*390.);
-  return grainAmount*(.38+.62*density)*(.054*fine+.10*clusters);
-}
-vec3 silverPrint(vec2 paper,float value,float fine){
-  // Soft blacks, steeper midtones and slightly warm paper highlights.
-  float tone=mix(value,smoothstep(.03,.97,value),.48);
-  tone+=filmGrain(paper,tone,fine);
-  return mix(vec3(.048,.046,.042),vec3(.995,.974,.931),tone);
-}
-vec3 colourPrint(vec2 paper,vec3 rgb,float value,float fine){
-  // Overlapping dye responses soften pure primaries and shift the blues
-  // toward cyan. Preserve the separation of camouflage and sky.
-  vec3 dye=vec3(dot(rgb,vec3(.90,.09,.01)),
-                dot(rgb,vec3(.06,.78,.16)),
-                dot(rgb,vec3(.05,.17,.78)));
-  // The channels cross at different densities, leaving cool shadow detail
-  // and a warmer, gently compressed shoulder in clouds and painted whites.
-  vec3 curve=smoothstep(vec3(.008,.045,.089),vec3(.933,.977,1.04),dye);
-  vec3 tone=mix(dye,curve,.49);
-  vec3 colour=mix(vec3(.059,.089,.096),vec3(1.,.959,.854),tone);
-  colour+=.9*filmGrain(paper,value,fine);
-  // Small variations between the colour layers sit under the shared grain.
-  vec2 dyes=vec2(grain(paper*740.+17.),grain(paper*835.-43.));
-  return colour+grainAmount*.018*vec3(dyes.x,-.4*(dyes.x+dyes.y),dyes.y);
-}
+${filmShader}
 vec3 exposed(vec2 uv,vec3 center,float z,float seed){
   float coc=clamp(apertureScale*abs(z-focus),0.,.019/pixel.y);
   if(coc<.55 || quality<1.)return center;
@@ -185,16 +159,7 @@ void main(){
   vec3 bloom=bloomAmount>0. ? glow() : vec3(0.);
   color+=bloom*(.083*bloomAmount);
   color*=1.027-.39*falloff*dot(radial,radial);
-  if(monochrome || historicalColour){
-    if(monochrome){
-      // A pale yellow filter separates blue skies from sunlit clouds.
-      color=vec3(dot(color,vec3(.344,.563,.093)));
-    }else{
-      // A little warm light spreads around intense highlights.
-      color+=min(bloom,vec3(2.))*vec3(.048,.018,.006)*bloomAmount;
-    }
-    color*=1.-.34*falloff*smoothstep(.08,.55,dot(radial,radial));
-  }
+  color=exposeStock(color,bloom,radial);
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -203,18 +168,10 @@ void main(){
   // rendered surfaces before adding shared stock grain. Keep the pattern
   // fixed on the print, never on a moving facet or an aperture sample.
   if(surface)film+=grain(gl_FragCoord.xy*plateGrain.y+91.)*plateGrain.x*grainAmount;
-  float l=dot(film, vec3(.2126,.7152,.0722));
   float fine=seed+noise(gl_FragCoord.yx+79.)-1.;
   vec2 paper=radial*min(pixel.x,pixel.y)/pixel;
-  if(monochrome){
-    film=silverPrint(paper,l,fine);
-  }else if(historicalColour){
-    film=colourPrint(paper,film,l,fine);
-  }else{
-    film=mix(vec3(l),film,1.025);
-    film+=(1.-l)*(1.-l)*vec3(.013,.021,.029);
-    film+=fine*.014*grainAmount;
-  }
+  film=printStock(film,paper,fine);
+  if(archiveCondition>0.)film=archivePrint(film,paper,archiveCondition,monochrome);
   float grey=dot(film,vec3(.2126,.7152,.0722));
   film=mix(vec3(grey),film,saturation);
   gl_FragColor=vec4(((film-.5)*contrast+.5)*printTint,1.);
@@ -267,7 +224,8 @@ export function lens(
     contrast: { value: 1 },
     printTint: { value: new T.Color() },
     monochrome: { value: false },
-    historicalColour: { value: false },
+    stock: { value: 0 },
+    archiveCondition: { value: 0 },
     pixel: { value: new T.Vector2() },
   }
   const layer = new T.Scene(),
@@ -353,12 +311,13 @@ export function lens(
       uniforms.apertureScale.value *= sample.residual
       if (!software) uniforms.quality.value = Math.min(uniforms.quality.value, photo ? 8 : 5)
     }
-    uniforms.monochrome.value = filmStyle === 'mono'
-    uniforms.historicalColour.value = filmStyle === 'colour'
+    uniforms.monochrome.value = films[filmStyle].mono
+    uniforms.stock.value = filmStyles.indexOf(filmStyle)
+    uniforms.archiveCondition.value = state.archiveCondition
     uniforms.pixel.value.set(1 / w, 1 / h)
     if (airframe) heat.update(camera, airframe(), drag || inspect ? 0 : state.shimmer)
-    // Film style, exposure, aperture and focus can change without rendering
-    // the geometry, atmosphere or shadows. Record the actual view and crop.
+    // Print-only edits reuse the negative. The lighting key includes the
+    // two aerial processes that also change the terrain response.
     const key = [
       w,
       h,

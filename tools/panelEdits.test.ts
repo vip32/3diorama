@@ -8,7 +8,7 @@ test('Environment undoes a whole edit sequence without changing the photo or com
   const shot = { ...factory.il2, ...scenes.il2[1].conditions, cloud: 0, blur: false }
   const state = { ...shot }
   const environment = panelEdits<'time' | 'cloud' | 'blur' | 'bank'>(state)
-  const photo = panelEdits<'exposure' | 'aperture'>(state)
+  const photo = panelEdits<'exposure' | 'aperture' | 'archiveCondition'>(state)
   environment.set('cloud', 15)
   environment.set('cloud', 80)
   environment.set('blur', true)
@@ -16,10 +16,19 @@ test('Environment undoes a whole edit sequence without changing the photo or com
   environment.set('bank', -5)
   photo.set('exposure', 0.6)
   photo.set('aperture', 2.8)
+  photo.set('archiveCondition', 0.33)
+  photo.set('archiveCondition', 0.9)
   state.lens = 64
   state.film = 'colour'
   environment.reset()
-  assert.deepEqual(state, { ...shot, lens: 64, film: 'colour', exposure: 0.6, aperture: 2.8 })
+  assert.deepEqual(state, {
+    ...shot,
+    lens: 64,
+    film: 'colour',
+    exposure: 0.6,
+    aperture: 2.8,
+    archiveCondition: 0.9,
+  })
   photo.reset()
   assert.deepEqual(state, { ...shot, lens: 64, film: 'colour' })
 })

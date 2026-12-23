@@ -7,6 +7,7 @@ import { createServer } from 'vite'
 import { factory, shadowDefaults, weatheringDefaults, type AircraftId } from '../src/settings'
 import { maxBytes, parsePreset, preset, ranges, validateProject } from '../src/dev/presets'
 import { projectDefaults } from './projectDefaults'
+import { archiveLabel, films, filmStyles } from '../src/film'
 
 test('all factory presets round trip, including the fixed Spitfire pitch', () => {
   for (const id of Object.keys(factory) as AircraftId[]) {
@@ -16,6 +17,37 @@ test('all factory presets round trip, including the fixed Spitfire pitch', () =>
   }
   validateProject({})
   validateProject(factory)
+})
+
+test('all film processes round trip independently of archive condition and retain unique export names', () => {
+  const suffixes = new Set(filmStyles.map((id) => films[id].suffix))
+  assert.equal(suffixes.size, 10)
+  assert.equal(films.off.suffix, '')
+  assert.equal(films.mono.suffix, '-Historical')
+  assert.equal(films.colour.suffix, '-Historical-Colour')
+  for (const film of filmStyles)
+    for (const archiveCondition of [0, 0.33, 0.67, 1]) {
+      const saved = preset('p51', { ...factory.p51, film, archiveCondition })
+      assert.deepEqual(parsePreset(JSON.parse(JSON.stringify(saved))), saved)
+      assert.deepEqual(validateProject({ p51: saved.settings }).p51, saved.settings)
+    }
+})
+
+test('old photographs start pristine and invalid archive settings are rejected', () => {
+  const saved = preset('spitfire', { ...factory.spitfire, film: 'colour' })
+  const { archiveCondition, ...legacy } = saved.settings
+  assert.equal(archiveCondition, 0)
+  assert.deepEqual(parsePreset({ ...saved, settings: legacy }), saved)
+  assert.deepEqual(validateProject({ spitfire: legacy }).spitfire, saved.settings)
+  for (const amount of [-0.01, 0.005, 1.01, null, NaN, '0.5']) {
+    const settings = { ...legacy, archiveCondition: amount }
+    assert.throws(() => parsePreset({ ...saved, settings }))
+    assert.throws(() => validateProject({ spitfire: settings }))
+  }
+  assert.deepEqual(
+    [0, 0.33, 0.67, 1].map((age) => archiveLabel(age).split(' ')[0]),
+    ['Pristine', 'Preserved', 'Aged', 'Deteriorated'],
+  )
 })
 
 test('legacy presets gain surface water and exhaust shimmer while explicit zeros survive', () => {

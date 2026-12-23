@@ -1,3 +1,4 @@
+import { filmStyles } from '../film.ts'
 import {
   factory,
   shadowDefaults,
@@ -46,6 +47,7 @@ export const ranges = {
   bloom: [0, 4, 0.01],
   vignette: [0, 2, 0.01],
   grain: [0, 4, 0.01],
+  archiveCondition: [0, 1, 0.01],
   contrast: [0.25, 2, 0.01],
   saturation: [0, 2, 0.01],
   rotateSpeed: [0.05, 3, 0.01],
@@ -55,7 +57,7 @@ export const ranges = {
 export const options = {
   weather: [0, 1, 2, 3],
   shadowResolution: [0, 512, 1024, 2048, 4096],
-  film: ['off', 'mono', 'colour'],
+  film: filmStyles,
   shutter: [100, 125, 200, 320, 500, 800, 1250, 2000],
 } as const
 export const maxBytes = 16384
@@ -89,6 +91,7 @@ function readSettings(id: AircraftId, input: unknown): Settings {
     panelRelief: 1,
     shimmer: factory[id].shimmer,
     wetness: factory[id].wetness,
+    archiveCondition: factory[id].archiveCondition,
     bouncedLight: 1,
     ...input,
   }

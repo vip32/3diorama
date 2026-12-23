@@ -25,6 +25,7 @@ npm test
 npm run build
 node "$qa" "$shots/after" f4 profile cockpit instruments rearInstruments --baseline "$shots/before"
 node "$qa" "$shots/phone" spitfire pilot --mobile --ratio 4:5 --zoom 2
+node "$qa" "$shots/film" spitfire chase --ratio 4:3 --film gun --archive 67
 QA_ANGLE=vulkan node "$qa" "$shots/traced" p51 formation --trace
 node "$qa" "$shots/print" p51 formation --trace --resolution 3840 --cancel-on-back
 node "$qa" "$shots/smooth" p51 profile --raking --zoom 4 --relief 0
@@ -33,11 +34,12 @@ node "$qa" "$shots/worn" p51 profile --raking --zoom 4 --relief 200 --baseline "
 ```
 
 - Arguments are output directory, model ID and optional view names. Current IDs are `spitfire`, `stuka`, `il2`, `f4`, `mig21`, `bf109`, `fw190` and `p51`. Default view is `formation`. Also use `profile`, `nose`, `chase`, `underside`, `cockpit`, `pilot`, `instruments` and the F-4's `rearInstruments`.
-- Crops are `16:9` (default), `3:2`, `1:1` and `4:5`. Zoom is a signed count of keyboard steps. The mobile option changes viewport size to 390 × 844. Check touch separately for gesture changes.
+- Crops are `16:9` (default), `3:2`, `4:3`, `1:1` and `4:5`. Zoom is a signed count of keyboard steps. The mobile option changes viewport size to 390 × 844. Check touch separately for gesture changes.
+- `--film` accepts `off`, `mono`, `colour`, `kodachrome`, `ortho`, `gun`, `newsprint`, `ektachrome`, `recon` and `infrared`. `--archive` independently sets condition from 0 to 100 in whole percent.
 - Use `CHROMIUM_PATH` for another browser executable or `QA_ANGLE=vulkan` for a supported Vulkan backend. If the installed Playwright CLI's core package is outside the module search path, set `NODE_PATH` to its containing node_modules directory. Keep test tooling outside the shipped app.
 - Use `--trace` on an accelerated browser to compare a path-traced export with the same Standard view, or `--agx` to test the alternative tone curve. Use different output directories for each look. The UI screenshot always shows the regular live view.
 - `--resolution` selects 1920, 2560 or 3840 pixels on the long edge. Match it across comparisons. `--cancel-on-back` starts another export after the final capture and checks that returning to the collection cancels it without a download.
-- `--relief` sets the panel slider in percent. `--raking` uses Clear at 18:45, +110° sun rotation, 4° bank, level flight where adjustable and a 110 mm lens. Both options turn historical film off. Check the renderer reported by the viewer canvas before judging performance.
+- `--relief` sets the panel slider in percent. `--raking` uses Clear at 18:45, +110° sun rotation, 4° bank, level flight where adjustable and a 110 mm lens. Both options turn historical film off unless you specify `--film`. Check the renderer reported by the viewer canvas before judging performance.
 - A comparison reports mean absolute RGB error on a 0–255 scale and the percentage of pixels where any channel changed by more than 8. Only exported photographs are measured. Inspect the UI shots separately. Missing baselines, invalid crops or unsupported views must be resolved before claiming a comparison.
 
 ## Inspect the images

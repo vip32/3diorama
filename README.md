@@ -29,11 +29,25 @@ With a tab focused, **←** and **→** switch tabs. Press **↓** to enter the 
 
 Press **Tab** to hide the whole HUD. Press **Tab** again or **Esc** to restore it. This works from either mode, even with photo guides or aircraft information open. In photo mode the image expands within the selected crop. **Shift+Tab** still moves keyboard focus backwards.
 
-Select the filmstrip icon in the top bar to open the **Historical film** menu. **Off** keeps the original colours and is the default. **B&W** gives a warm monochrome print. **Colour** gives a vintage colour print with cooler shadows and warm highlights. Both historical looks have more visible grain than in 5.1.
-
-Press **F** for B&W or **C** for historical colour. Press the same key again to return to Off. Both shortcuts work with the HUD hidden. The look stays set across aircraft and camera changes and applies to saved photos. Monochrome filenames include `Historical` and historical colour filenames include `Historical-Colour`.
-
 The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of every aircraft except the Spitfire. The released bombs keep their positions relative to the aircraft as you adjust the pose. There is no timeline or flight simulation.
+
+## Historical film
+
+Open the filmstrip in the top bar in either mode. **Off** keeps the original colours and is the default. Press **F** for the warm **Historical B&W** print or **C** for **Historical colour** with cool shadows and warm highlights. Press the same key again to return to Off. Both shortcuts work with the HUD hidden.
+
+| Process | What to look for |
+| --- | --- |
+| Kodachrome · 1940s | Fine grain, strong reds and deep blues. Try the P-51’s nose against its polished aluminium. |
+| Orthochromatic B&W | Little sensitivity to red. The Spitfire’s red roundel centres go dark and the blue sky lightens. |
+| 16 mm gun camera | Coarse grain, bright highlights, darker corners and directional blur. Try **Chase** with the optional **4:3** crop. |
+| Wartime newsprint | A diagonal screen of ink dots on warm paper. Zoom into the saved PNG to see the dots. |
+| Ektachrome · 1960s | Cooler shadows and strong greens in the Phantom’s river valley. |
+| Aerial reconnaissance | A sharp monochrome photograph with a red-orange filter and reduced haze over the ground. |
+| Colour infrared | Crimson vegetation and dark water. Try the MiG-21 over the Red River or the F-4C over the jungle. |
+
+Press **P** and adjust **Archive condition** in Photo mode. It works independently with every process, including Off. At **Pristine** (0%) there is no ageing. Try **Preserved** (33%) for faint fading and dust, **Aged** (67%) for scratches and uneven colour, or **Deteriorated** (100%) for flaking emulsion and a light leak. Return the slider to zero for a fresh print.
+
+Your chosen process and condition follow you across aircraft, camera views and scene presets. Neither changes the crop. Both Standard and Path traced PNGs include the effects. Filenames identify the process, with `Historical` and `Historical-Colour` retained for the original two prints.
 
 ## Choose a scene preset
 
@@ -78,7 +92,7 @@ Most dioramas open in the afternoon. The Bf 109 starts in mid-morning. Select Cl
 
 Press **P** or select the camera icon at the top right to enter **Photo mode**. Compose the shot with orbit, pan and zoom, or choose **Formation**, **Cockpit**, **Instruments**, **Pilot**, **Profile**, **Head-on**, **Chase** or **Underside** under **View**. Each view sets a starting angle, distance and focal length. Full-aircraft views check the projected silhouette against the current crop and bank, allowing room for the wingtips. Manual zoom can still crop the aircraft. Orbiting switches to Free orbit. Choose a crop and use the optional grid.
 
-The circular arrow in **Photo mode** or **R** restores exposure and aperture to their values before your photo edits, clears tap focus, turns off the grid and restores Standard rendering, ACES and 4K. Your view, orbit, pan, zoom, aspect ratio and focal length stay exactly as framed. Environment, film and live tuning settings are preserved. Selecting a scene or aircraft starts a new set of photo edits.
+The circular arrow in **Photo mode** or **R** restores exposure, aperture and archive condition to their values before your photo edits, clears tap focus, turns off the grid and restores Standard rendering, ACES and 4K. Your view, orbit, pan, zoom, aspect ratio and focal length stay exactly as framed. Environment, film selection and live tuning settings are preserved. Selecting a scene or aircraft starts a new set of photo edits.
 
 Choose **Instruments** to look over the pilot’s hands at the dials. On the Phantom, **Rear instruments** moves you to the radar operator’s seat. The camera follows the aircraft’s bank. A taller crop includes more of the windscreen. Tap a gauge to focus on its glass.
 
@@ -213,7 +227,9 @@ The [lens](src/lens.ts) averages the exposures in linear light. Bloom preserves 
 
 [Showroom’s rendering guide](https://github.com/jeantimex/showroom#how-the-renderer-works) informed the reflection projection, layered paint and glass, contact shading and highlight filtering.
 
-The historical B&W filter converts the light to monochrome before tone mapping, then applies a print contrast curve and warm highlights. Historical colour uses overlapping dye responses, different contrast curves for each channel and a little warm glow around bright areas. Both add gentle edge falloff and stationary grain weighted toward midtones. The looks are artistic interpretations of period prints.
+The [film shader](src/filmShader.ts) combines spectral weighting in linear light with print and slide curves after tone mapping. These are artistic interpretations of period photographs. The [archive pass](src/archive.ts) applies wear once to the finished image. Dust and scratches stay fixed on the print during progressive sampling. Older presets open with a pristine archive condition.
+
+The two aerial processes reduce atmospheric attenuation over the ground without changing the light on the aircraft. Colour infrared estimates vegetation and water from the RGB terrain plates before adding clouds and the aircraft. It cannot measure near-infrared reflectance. Soil, smoke and buildings can have similar colours to water or foliage. Snow-covered and cloud-only views show much less red.
 
 ### Terrain, exhaust and rain
 

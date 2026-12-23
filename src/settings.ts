@@ -1,4 +1,4 @@
-import type { FilmStyle } from './lens'
+import type { FilmStyle } from './film'
 
 // Keep additions grouped so older presets can pick up each complete set.
 export const shadowDefaults = {
@@ -55,6 +55,7 @@ const channel = {
   wetness: 1,
   bouncedLight: 1,
   film: 'off' as FilmStyle,
+  archiveCondition: 0,
   bloom: 1,
   vignette: 1,
   grain: 1,

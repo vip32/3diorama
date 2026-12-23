@@ -20,6 +20,8 @@ const {
     agx: { type: 'boolean' },
     resolution: { type: 'string', default: '1920' },
     relief: { type: 'string' },
+    film: { type: 'string' },
+    archive: { type: 'string' },
     raking: { type: 'boolean' },
     'cancel-on-back': { type: 'boolean' },
     ratio: { type: 'string', default: '16:9' },
@@ -30,11 +32,14 @@ assert(out && /^[a-z0-9-]+$/.test(id ?? ''), 'Expected OUTPUT_DIRECTORY MODEL [V
 if (!views.length) views.push('formation')
 const zoom = Number(values.zoom)
 assert(Number.isInteger(zoom) && Math.abs(zoom) <= 30, 'Use an integer zoom step count from -30 to 30')
-assert(['16:9', '3:2', '1:1', '4:5'].includes(values.ratio), 'Unknown crop')
+assert(['16:9', '3:2', '4:3', '1:1', '4:5'].includes(values.ratio), 'Unknown crop')
 const [w, h] = values.ratio.split(':').map(Number)
 assert(['1920', '2560', '3840'].includes(values.resolution), 'Expected 1920, 2560 or 3840')
 const size = [w, h].map((n) => Math.round((Number(values.resolution) * n) / Math.max(w, h)))
 const relief = values.relief === undefined ? undefined : Number(values.relief)
+const archive = values.archive === undefined ? undefined : Number(values.archive)
+if (archive !== undefined)
+  assert(values.archive.trim() && Number.isInteger(archive) && archive >= 0 && archive <= 100, 'Use 0–100%')
 if (relief !== undefined)
   assert(values.relief.trim() && relief >= 0 && relief <= 200 && relief % 5 === 0, 'Use 0–200 in steps of 5')
 const viewport = values.mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
@@ -125,6 +130,16 @@ try {
   // Selecting Path traced resets the resolution to HD.
   await page.selectOption('#quality', values.resolution)
   if (values.agx) await page.selectOption('#tone', 'AgX')
+  if (values.film !== undefined) {
+    const styles = await page.locator('#filmStyle option').evaluateAll((items) => items.map((o) => o.value))
+    assert(styles.includes(values.film), 'Available films: ' + styles.join(', '))
+    await page.selectOption('#filmStyle', values.film)
+  }
+  if (archive !== undefined)
+    await page.locator('#archiveCondition').evaluate((input, age) => {
+      input.value = String(age / 100)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }, archive)
   const available = await page
     .locator('#preset option:enabled')
     .evaluateAll((options) => options.map((o) => o.value))
@@ -181,7 +196,7 @@ try {
         },
         { raking: values.raking, relief },
       )
-      await page.selectOption('#filmStyle', 'off')
+      if (!values.film) await page.selectOption('#filmStyle', 'off')
     }
     for (let i = 0; i < Math.abs(zoom); i++) await page.keyboard.press(zoom > 0 ? '=' : '-')
     await settled()
