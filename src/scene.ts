@@ -31,6 +31,8 @@ import kanal from '../assets/kanal.webp'
 import boulonnais from '../assets/boulonnais.webp'
 import weser from '../assets/weser.webp'
 import geest from '../assets/geest.webp'
+import dunkirk from '../assets/dunkirk.webp'
+import flotilla from '../assets/flotilla.webp'
 import river from '../assets/stalingrad.png'
 import streets from '../assets/volga.png'
 import channel from '../assets/channel.png'
@@ -404,6 +406,8 @@ export async function makeScene(
     hedges,
     lowerSaxony,
     farmland,
+    beach,
+    boats,
   ] = await Promise.all([
     loader.loadAsync(channel),
     loader.loadAsync(weather),
@@ -423,6 +427,8 @@ export async function makeScene(
     loader.loadAsync(boulonnais),
     loader.loadAsync(weser),
     loader.loadAsync(geest),
+    loader.loadAsync(dunkirk),
+    loader.loadAsync(flotilla),
   ])
   // A single panorama with a tiled vertical aerial beneath it.
   const plates = {
@@ -431,6 +437,7 @@ export async function makeScene(
     barbarossa: [russia, stripMap],
     kanal: [coast, hedges],
     weser: [lowerSaxony, farmland],
+    dunkirk: [beach, boats],
   }
   const air = daylight()
   const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map)

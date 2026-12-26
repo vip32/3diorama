@@ -181,7 +181,7 @@ function label(ctx: Pen, text: string, x: number, y: number, size: number, color
   ctx.fillText(text, x, y)
 }
 
-function face(ctx: Pen, [x, y, r, name, value, limit, kind = 'scale']: Dial, jet: boolean) {
+export function face(ctx: Pen, [x, y, r, name, value, limit, kind = 'scale']: Dial, jet: boolean) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(r / 40, r / 40)

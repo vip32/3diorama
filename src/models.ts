@@ -1,6 +1,7 @@
 import { buildIl2 } from './ilyushin'
 import { buildStuka } from './stuka'
 import { buildSpitfire } from './spitfire'
+import { buildHurricane } from './hurricane'
 import { buildPhantom } from './phantom'
 import { buildMig21 } from './mig21'
 import { buildBf109 } from './bf109'
@@ -37,7 +38,7 @@ export interface Model {
   build: () => Group
   file: string
   occlusion: string
-  terrain: 'river' | 'channel' | 'steppe' | 'jungle' | 'delta' | 'barbarossa' | 'kanal' | 'weser'
+  terrain: 'river' | 'channel' | 'steppe' | 'jungle' | 'delta' | 'barbarossa' | 'kanal' | 'weser' | 'dunkirk'
   defaults: Settings
   adjustableDive: boolean
   views: Record<string, View>
@@ -176,6 +177,46 @@ export const models: Model[] = [
       chase: [1.98, 0.193, 12.41, 7.68, 62],
       underside: [-1.024, -0.658, 12.41, 8.35, 57],
       nose: [-1.518, 0.045, 13.71, 7.78, 52],
+    },
+  },
+  {
+    id: 'hurricane',
+    collection: 'ww2',
+    name: 'Hurricane Mk I',
+    maker: 'Hawker',
+    service: 'Royal Air Force',
+    setting: 'Operation Dynamo · Dunkirk',
+    era: '31 May 1940',
+    badge: 'raf',
+    article:
+      'Pilot Officer Kenneth McGlashan flew P2902, DX-R of No. 245 Squadron, from Hawkinge to cover the evacuation at Dunkirk. After combat with a Bf 109 he brought the damaged Hurricane down on the beach at Leffrinckoucke.',
+    note: 'Shown before the damage. The pilot and beach scene are illustrative. National markings follow period practice. Code placement and the split Night and white undersides are reconstructed with reference to the restored P2902.',
+    reference: ['245 Squadron on 31 May 1940', 'https://martinaviationpages.com/31-may-1940/#:~:text=P2902'],
+    morePhotos: ['Hawker Hurricane', 'https://en.wikipedia.org/wiki/Hawker_Hurricane'],
+    span: 12.192,
+    length: 9.576,
+    engine: 'Rolls-Royce Merlin III',
+    configuration: 'Metal wings, eight .303 Brownings',
+    build: buildHurricane,
+    file: 'Hurricane-Mk-I',
+    occlusion: 'hurricane.bin',
+    terrain: 'dunkirk',
+    defaults: factory.hurricane,
+    adjustableDive: true,
+    target: [-0.06, -0.514, 0],
+    cockpit: [-1.045, 0.483, 0.07],
+    probe: [-1.075, 0.73, 0],
+    wingSurface: -0.35,
+    prop: { x: 0.354, radius: 1.638, blades: 3, yellowTips: true },
+    views: {
+      formation: [-0.705, 0.194, 11.18, 6.46, 57],
+      cockpit: [-0.48, 0.19, 2.52, 1.4, 81],
+      instruments: [Math.PI / 2, 0.435, 0.84, 0.475, 30],
+      pilot: [-0.74, -0.035, 0.97, 0.56, 84],
+      profile: [0.163, 0.064, 11.56, 6.32, 78],
+      nose: [-1.535, 0.058, 14.28, 7.72, 62],
+      chase: [2.54, 0.2, 12.12, 7.2, 57],
+      underside: [-0.93, -0.84, 13.3, 7.95, 55],
     },
   },
   {

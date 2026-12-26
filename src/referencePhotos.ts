@@ -6,6 +6,10 @@ import skis from '../assets/references/ju87-skis.jpg'
 import stalingrad from '../assets/references/ju87-stalingrad.jpg'
 import mh434 from '../assets/references/spitfire-mh434.jpg'
 import cockpit from '../assets/references/spitfire-cockpit.jpg'
+import p2902 from '../assets/references/hurricane-p2902.jpg'
+import underside from '../assets/references/hurricane-underside.jpg'
+import lille from '../assets/references/hurricane-lille.jpg'
+import dunkirk from '../assets/references/hurricane-dunkirk.jpg'
 import release from '../assets/references/f4-release.jpg'
 import formation from '../assets/references/f4-formation.jpg'
 import landing from '../assets/references/mig21-landing.jpg'
@@ -200,6 +204,50 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       license: 'Public domain',
       source:
         'https://commons.wikimedia.org/wiki/File:%D0%A1%D1%82%D0%B0%D0%BB%D0%B8%D0%BD%D0%B3%D1%80%D0%B0%D0%B4%D1%81%D0%BA%D0%B0%D1%8F_%D0%BE%D0%B1%D0%BB%D0%B0%D1%81%D1%82%D1%8C._%D0%97%D0%B0%D1%85%D0%B2%D0%B0%D1%87%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9_%D0%BD%D0%B5%D0%BC%D0%B5%D1%86%D0%BA%D0%B8%D0%B9_%D0%B0%D1%8D%D1%80%D0%BE%D0%B4%D1%80%D0%BE%D0%BC.jpg',
+    },
+  ],
+  hurricane: [
+    {
+      src: p2902,
+      alt: 'Starboard view of restored Hurricane P2902 with the canopy open and DX and R flanking the roundel.',
+      title: 'P2902 at Duxford · January 2018',
+      caption:
+        'The restored Hurricane wears the codes of No. 245 Squadron. On the starboard side DX sits aft of the roundel, with the individual letter R just below the hood. The restoration carries a longer spinner than the one modelled here.',
+      credit: 'Alan Wilson (resized)',
+      license: 'CC BY-SA 2.0',
+      source:
+        'https://commons.wikimedia.org/wiki/File:Hawker_Hurricane_I_%E2%80%98P2902_-_DX-R%E2%80%99_(G-ROBT)_(39464449474).jpg',
+    },
+    {
+      src: underside,
+      alt: 'P2902 banks overhead, showing a black port wing, white starboard wing and a roundel under each.',
+      title: 'P2902 from below · June 2018',
+      caption:
+        'On the restored aircraft, the black and white recognition scheme runs from the nose to the tail. Look closely at the radiator beneath the fuselage to see where the two colours meet.',
+      credit: 'Tony Hisgett (resized)',
+      license: 'CC BY 2.0',
+      source: 'https://commons.wikimedia.org/wiki/File:Hawker_Hurricane_MkI_P2902_3_(42707690812).jpg',
+    },
+    {
+      src: lille,
+      alt: 'RAF personnel greet a pilot in front of Hurricane N2319 while ground crew work on the wing.',
+      title: 'Lille-Seclin · 10 May 1940',
+      caption:
+        'Sergeant Geoffrey Allard returns to No. 85 Squadron. Behind him, the light catches the stringers beneath the fabric of his Hurricane Mk I, especially around the serial N2319.',
+      credit: 'H. Hensser / Royal Air Force / Imperial War Museums, C 1512',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:Hawker_Hurricane_at_Lille-Seclin_-_Royal_Air_Force_-_France_1939-1940_C1512.jpg',
+    },
+    {
+      src: dunkirk,
+      alt: 'An RAF aerial photograph shows groups of troops on a broad beach beside parallel lines of breaking surf.',
+      title: 'East of Dunkirk · 26–29 May 1940',
+      caption:
+        'Some 300 to 400 men wait for evacuation along the waterline, about four miles east of Dunkirk. This RAF photograph covers roughly 700 yards of beach during Operation Dynamo.',
+      credit: 'Royal Air Force official photographer / Imperial War Museums, C 1718',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:Dunkirk_26-29_May_1940_C1718.jpg',
     },
   ],
   spitfire: [

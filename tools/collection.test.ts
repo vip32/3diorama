@@ -4,15 +4,19 @@ import { matchesModel, modelsInCollection } from '../src/collection'
 import { collections, models } from '../src/models'
 import { cycleChoice } from '../src/variations'
 
-test('every model belongs to a named collection and the three aircraft are in WW2', () => {
+test('every model belongs to a named collection and the WW2 aircraft appear in catalogue order', () => {
   for (const model of models) assert(collections[model.collection]?.trim(), model.id)
   assert.equal(collections.ww2, 'WW2')
   const ww2 = modelsInCollection(models, 'ww2')
-  for (const id of ['il2', 'stuka', 'spitfire']) assert(ww2.some((model) => model.id === id))
+  assert.deepEqual(
+    ww2.map((model) => model.id),
+    ['il2', 'stuka', 'spitfire', 'hurricane', 'bf109', 'fw190', 'p51'],
+  )
 })
 
-test('the German and American fighters are found by name, maker and variant within WW2 only', () => {
+test('fighter searches by maker, name and variant stay within WW2', () => {
   for (const [queries, id] of [
+    [['Hurricane', 'Hurricane Mk I', 'Hawker'], 'hurricane'],
     [['Bf 109', 'bf109 f-2', 'Messerschmitt'], 'bf109'],
     [['Fw 190', 'FW190 A-1', 'Focke-Wulf', 'focke wulf'], 'fw190'],
     [['P-51', 'p51d', 'Mustang', 'North American'], 'p51'],

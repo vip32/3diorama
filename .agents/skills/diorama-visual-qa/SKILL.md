@@ -33,7 +33,7 @@ node "$qa" "$shots/stock" p51 profile --raking --zoom 4 --relief 100 --baseline 
 node "$qa" "$shots/worn" p51 profile --raking --zoom 4 --relief 200 --baseline "$shots/smooth"
 ```
 
-- Arguments are output directory, model ID and optional view names. Current IDs are `spitfire`, `stuka`, `il2`, `f4`, `mig21`, `bf109`, `fw190` and `p51`. Default view is `formation`. Also use `profile`, `nose`, `chase`, `underside`, `cockpit`, `pilot`, `instruments` and the F-4's `rearInstruments`.
+- Arguments are output directory, model ID and optional view names. Current IDs are `spitfire`, `hurricane`, `stuka`, `il2`, `f4`, `mig21`, `bf109`, `fw190` and `p51`. Default view is `formation`. Also use `profile`, `nose`, `chase`, `underside`, `cockpit`, `pilot`, `instruments` and the F-4's `rearInstruments`.
 - Crops are `16:9` (default), `3:2`, `4:3`, `1:1` and `4:5`. Zoom is a signed count of keyboard steps. The mobile option changes viewport size to 390 × 844. Check touch separately for gesture changes.
 - `--film` accepts `off`, `mono`, `colour`, `kodachrome`, `ortho`, `gun`, `newsprint`, `ektachrome`, `recon` and `infrared`. `--archive` independently sets condition from 0 to 100 in whole percent.
 - Use `CHROMIUM_PATH` for another browser executable or `QA_ANGLE=vulkan` for a supported Vulkan backend. If the installed Playwright CLI's core package is outside the module search path, set `NODE_PATH` to its containing node_modules directory. Keep test tooling outside the shipped app.

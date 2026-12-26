@@ -6,6 +6,7 @@ import { wing as bfWing } from '../src/bf109Details'
 import { bf109Fin, bf109Tail, bf109Wing } from '../src/bf109Paint'
 import { wing as fwWing } from '../src/fw190Details'
 import { fw190Fin, fw190Tail, fw190Wing } from '../src/fw190Paint'
+import { hurricaneWing } from '../src/hurricanePaint'
 import { sideV } from '../src/p51Details'
 import { p51Body } from '../src/p51Paint'
 import { section } from '../src/geometry'
@@ -46,6 +47,26 @@ test('fighter wing relief meets the painted spar and changes from metal flap to 
       if (trailing(z)[3] !== 128) polishedFlap = true
     }
     assert(polishedFlap)
+  }
+})
+
+test('Dunkirk Hurricane has Type A roundels over Night port and white starboard wings', () => {
+  for (const side of [1, -1]) {
+    const canvas = hurricaneWing(side, false).map!.image as HTMLCanvasElement
+    const ctx = canvas.getContext('2d')!
+    // Move outboard from the roundel centre, clear of the spar and rib seams.
+    const sample = (offset: number) => {
+      const x = Math.floor((1.385 / 3.3) * canvas.width)
+      const y = Math.floor(((4.064 + offset) / 6.1) * canvas.height)
+      return ctx.getImageData(x, y, 1, 1).data
+    }
+    const centre = sample(0)
+    const blue = sample(0.44)
+    assert(centre[0] > 2 * centre[2])
+    assert(sample(0.22)[1] > 190)
+    assert(blue[2] > 2 * blue[0])
+    const underside = sample(0.74)
+    assert(side > 0 ? underside[1] < 60 : underside[1] > 190)
   }
 })
 

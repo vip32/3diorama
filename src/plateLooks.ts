@@ -65,6 +65,14 @@ export const plateLooks = {
     noise: 0.00557,
     pxPerDegree: 26.31433,
   },
+  dunkirk: {
+    sun: [1.15119, 0.98186, 0.86696],
+    shade: [0.97331, 1.0402, 0.98649],
+    mid: 0.42347,
+    shoulder: 0.6013,
+    noise: 0.00455,
+    pxPerDegree: 26.31433,
+  },
 } satisfies Record<
   Model['terrain'],
   { sun: number[]; shade: number[]; mid: number; shoulder: number; noise: number; pxPerDegree: number }

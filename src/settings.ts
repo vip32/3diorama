@@ -98,6 +98,18 @@ export const factory = {
     shutter: 800,
   },
   spitfire: channel,
+  hurricane: {
+    ...channel,
+    time: 12.75,
+    azimuth: -43,
+    cloud: 9,
+    visibility: 36,
+    lens: 57,
+    bank: 12,
+    dive: 3,
+    exposure: -0.1,
+    shutter: 500,
+  },
   f4: {
     ...channel,
     time: 17.5,

@@ -5,6 +5,7 @@ import { Box3, Group, Mesh, SRGBColorSpace, Vector3 } from 'three'
 import { models } from '../src/models'
 import { crewStations } from '../src/phantomDetails'
 import { cockpit } from '../src/cockpit'
+import { cockpit as hurricaneCockpit } from '../src/hurricaneDetails'
 import { cockpit as migCockpit } from '../src/mig21Details'
 import { cockpit as bf109Cockpit } from '../src/bf109Details'
 import { cockpit as fw190Cockpit } from '../src/fw190Details'
@@ -18,6 +19,7 @@ for (const model of models) {
     const builders: Partial<Record<string, (parent: Group) => void>> = {
       f4: crewStations,
       spitfire: cockpit,
+      hurricane: hurricaneCockpit,
       mig21: migCockpit,
       bf109: bf109Cockpit,
       fw190: fw190Cockpit,
@@ -56,6 +58,9 @@ for (const model of models) {
       const bounds = new Box3().setFromObject(face, true).getSize(new Vector3())
       assert(bounds.z > 0.5 && bounds.z < span && bounds.y > 0.24)
       assert.equal(glass.material.map, face.material.map)
+      // This dial atlas carries live weathering. Its shader also samples
+      // the physical map on every surface sharing the colour atlas.
+      if (model.id === 'hurricane') assert.equal(glass.material.roughnessMap, face.material.roughnessMap)
       assert(glass.material.roughness < face.material.roughness)
       assert(face.material.map.image.width >= 1500)
     }

@@ -16,6 +16,7 @@ const plates: Record<Terrain, [string, number, number, number]> = {
   barbarossa: ['barbarossa.webp', 6, 0.89, 0.048],
   kanal: ['kanal.webp', 6, 0.89, 0.048],
   weser: ['weser.webp', 6, 0.89, 0.048],
+  dunkirk: ['dunkirk.webp', 6, 0.89, 0.048],
 }
 
 const round = (v: number) => Number(v.toFixed(5))
