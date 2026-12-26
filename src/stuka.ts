@@ -162,17 +162,94 @@ export function buildStuka() {
       ]
     return [le + span * t, y + thick * (face * profile(t) + 0.097 * Math.sin(Math.PI * t)) - 0.043 * t, z]
   }
+  // The D-series drawing puts the pitot 4.85 m to starboard, projecting
+  // 1.10 m from the wing. The port lamp is visible in Bundesarchiv 101I-392-1334-04.
+  const [le, height] = surface(4.85, 0, 1)
+  const pitot = (d: number): P => [le - d, height, -4.85]
+  rod(pitot(-0.035), pitot(0.055), 0.031, ash, 0.019)
+  rod(pitot(0.054), pitot(0.813), 0.018, green, 0.012).name = 'Starboard pitot boom'
+  rod(pitot(0.812), pitot(1.098), 0.008, steel, 0.006)
+
+  // Share the span stations and the first eight chord samples between the
+  // opening and its glazing so the cover follows the original airfoil.
+  const lampZ = 2.82
+  const inner = lampZ - 0.105
+  const outer = lampZ + 0.105
+  const chordAt = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * u)
+  const recessSteps = 8
+  const rim = (u: number, z: number) => surface(z, chordAt((recessSteps * u) / 53), u < 0 ? -1 : 1)
+  const glass = paint('#b9cbcf', 0.105, 0.1)
+  glass.transparent = true
+  glass.opacity = 0.2
+  glass.depthWrite = false
+  mesh(
+    grid(16, 4, (u, v) => [...rim(2 * u - 1, inner + (outer - inner) * v), u, v], true),
+    glass,
+  ).name = 'Landing lamp cover'
+  for (const z of [inner, outer]) {
+    tube(
+      Array.from({ length: 17 }, (_, i) => rim(i / 8 - 1, z)),
+      0.005,
+      green,
+    )
+    mesh(
+      grid(
+        8,
+        2,
+        (u, v) => {
+          const [x, low] = rim(-u, z)
+          return [x, low + (rim(u, z)[1] - low) * v, z, u, v]
+        },
+        z === outer,
+      ),
+      black,
+    )
+  }
+  mesh(
+    grid(
+      2,
+      4,
+      (u, v) => {
+        const z = inner + (outer - inner) * v
+        const [x, low] = rim(-1, z)
+        return [x, low + (rim(1, z)[1] - low) * u, z, u, v]
+      },
+      true,
+    ),
+    black,
+  )
+  const [lampX, lampY] = surface(lampZ, 0, 1)
+  mesh(
+    grid(
+      9,
+      32,
+      (u, v) => {
+        const r = 0.068 * u
+        return [
+          lampX + 0.107 - 0.042 * u * u,
+          lampY + r * Math.cos(tau * v),
+          lampZ + r * Math.sin(tau * v),
+          u,
+          v,
+        ]
+      },
+      true,
+    ),
+    paint('#d7d2bd', 0.2, 0.74),
+  ).name = 'Landing light reflector'
+  oval([lampX + 0.076, lampY, lampZ], [0.033, 0.018, 0.018], enamel)
   for (const s of sides) {
     const upperWing = stukaWing(s, true)
     for (const face of sides) {
       const skin = face > 0 ? upperWing : stukaWing(s, false)
-      function airfoil(lo: number, hi: number, flap: boolean) {
+      function airfoil(lo: number, hi: number, flap: boolean, rows = 23, skip = 0) {
+        const start = skip / 53
         mesh(
           grid(
-            flap ? 18 : 53,
-            flap ? 23 : 104,
+            flap ? 18 : 53 - skip,
+            rows,
             (u, v) => {
-              const [x, y, z] = surface(lo + v * (hi - lo), 0.5 - 0.5 * Math.cos(Math.PI * u), face, flap)
+              const [x, y, z] = surface(lo + v * (hi - lo), chordAt(start + u * (1 - start)), face, flap)
               return [x, y, z * s, (x - 2.7) / 4, z / 7]
             },
             s === face,
@@ -180,7 +257,11 @@ export function buildStuka() {
           skin,
         ).name = flap ? 'Slotted flap and aileron' : 'Inverted gull wing'
       }
-      airfoil(0.009, 6.9, false)
+      if (s > 0) {
+        airfoil(0.009, inner, false, 41)
+        airfoil(inner, outer, false, 4, recessSteps)
+        airfoil(outer, 6.9, false, 60)
+      } else airfoil(0.009, 6.9, false, 104)
       for (const [a, b] of [
         [0.562, 1.468],
         [1.51, 4.064],
@@ -287,8 +368,8 @@ export function buildStuka() {
     rod([2.949, -1.85, z - 0.09], [2.949, -1.85, z + 0.09], 0.19, iron, 0.19, 36)
     for (const d of sides) {
       rod([2.949, -1.85, z + d * 0.09], [2.949, -1.85, z + d * 0.106], 0.128, slate, 0.116, 28)
-      rod([10.026, -0.166, 0.066 * d], [10.193, -0.546, 0.067 * d], 0.038, steel)
     }
+    rod([10.026, -0.166, 0.066 * s], [10.193, -0.546, 0.067 * s], 0.038, steel)
   }
   mesh(new T.TorusGeometry(0.117, 0.052, 16, 36), rubber, [10.184, -0.559, 0])
   rod([10.184, -0.559, -0.079], [10.184, -0.559, 0.079], 0.073, slate, 0.073, 24)

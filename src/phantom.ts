@@ -361,6 +361,10 @@ function surfaces(root: T.Group) {
     const nav = paint(s > 0 ? '#ab211f' : '#16765b', 0.18, 0.27)
     nav.emissive.copy(nav.color).multiplyScalar(0.5)
     oval([12.166, -0.147, 5.824 * s], [0.111, 0.031, 0.029], nav)
+    // The aft-facing join-up lens repeats the colour of the forward position lamp.
+    const [, aft, height] = section(wing, 5.823)
+    oval([aft - 0.038, height, s * 5.823], [0.074, 0.019, 0.026], hinge)
+    oval([aft + 0.023, height, s * 5.823], [0.026, 0.015, 0.021], nav).name = 'Wingtip join-up light'
     for (const z of [5.13, 5.46, 5.7]) {
       const [, x, h] = section(wing, z)
       rod([x - 0.05, h, z * s], [x + 0.176, h, z * s], 0.006, hinge, 0.003, 6)
@@ -376,6 +380,7 @@ export function buildPhantom() {
   const black = paint('#1c2021', 0.58, 0.08),
     metal = paint('#898880', 0.42, 0.77),
     olive = paint('#50533b')
+  const white = paint('#dddcd0', 0.17, 0.19)
   const skins = sides.map(phantomBody)
   for (const [i, s] of sides.entries()) {
     const skin = skins[i]
@@ -402,6 +407,12 @@ export function buildPhantom() {
     }
     intake(root, s, skin)
     turbines(root, s)
+    // Semi-flush fuselage lights under the ducts, with a third behind the rear hood.
+    const [x, y, z] = duct(0.76, Math.PI - 0.21, s)
+    oval([x, y, z], [0.082, 0.015, 0.064], metal).rotation.x = -s * 0.3
+    const lens = oval([x, y - 0.009, z + s * 0.003], [0.069, 0.017, 0.052], white)
+    lens.rotation.x = -s * 0.3
+    lens.name = 'Intake underside light'
     rod([2.31, -0.117, s * 0.525], [2.084, -0.127, s * 0.65], 0.021, metal, 0.013)
     rod([2.084, -0.127, s * 0.65], [1.864, -0.127, s * 0.65], 0.012, metal, 0.008)
     oval([6.97, 0.8, s * 0.392], [0.48, 0.102, 0.164], olive)
@@ -410,6 +421,9 @@ export function buildPhantom() {
   rod([0.393, -0.704, 0], [1.726, -0.72, 0], 0.109, black, 0.158, 32)
   oval([0.396, -0.704, 0], [0.124, 0.111, 0.111], black)
   rod([0.504, -0.708, 0], [0.54, -0.711, 0], 0.123, metal, 0.125, 32)
+  const roof = section(fuselage, 6.449)[0]
+  oval([6.449, roof, 0], [0.094, 0.016, 0.076], metal)
+  oval([6.449, roof + 0.011, 0], [0.08, 0.018, 0.062], white).name = 'Dorsal fuselage light'
   oval([8.18, 1.144, 0], [0.39, 0.044, 0.229], olive)
   oval([10.08, 1.153, 0], [0.656, 0.021, 0.24], metal)
   oval([10.08, 1.16, 0], [0.568, 0.021, 0.197], olive)
@@ -420,6 +434,17 @@ export function buildPhantom() {
     rod([x - 0.49, y, 0], [x - 0.16, y, 0], 0.009, metal, 0.018)
     rod([x - 0.2, y, 0], [x + 0.18, y, 0], 0.036, olive, 0.058)
   }
+  // T.O. 1F-4C-1, exterior lighting. The red lens follows the fin sweep
+  // below both probes. The white position light faces aft at the fin tip.
+  const [leading] = section(fin, 1.687)
+  const slope = Math.atan2(0.02, section(fin, 1.697)[0] - section(fin, 1.677)[0])
+  oval([leading, 1.687, 0], [0.111, 0.039, 0.046], olive).rotation.z = slope
+  const beacon = oval([leading - 0.014, 1.715, 0], [0.082, 0.038, 0.036], paint('#ae1916', 0.19, 0.21))
+  beacon.rotation.z = slope
+  beacon.name = 'Fin anti-collision light'
+  const [, aft] = section(fin, 2.757)
+  oval([aft - 0.039, 2.757, 0], [0.087, 0.036, 0.033], olive)
+  oval([aft + 0.039, 2.757, 0], [0.032, 0.027, 0.025], white).name = 'Tail position light'
   rod([17.395, 0.805, 0], [17.73, 0.805, 0], 0.12, metal, 0.053, 28)
   rod([13.54, -0.292, 0], [15.99, 0.414, 0], 0.055, metal, 0.063)
   rod([15.964, 0.399, -0.14], [15.964, 0.399, 0.14], 0.072, black)

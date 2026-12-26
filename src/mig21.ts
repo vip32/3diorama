@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { grid, paint, section, workshop, type P } from './geometry'
 import { bodyUV, migBody, migFin, migTail, migWing } from './mig21Paint'
-import { cockpit, externalStores, hull, sill, surface } from './mig21Details'
+import { cockpit, externalStores, fuselage, hull, sill, surface } from './mig21Details'
 
 const tau = Math.PI * 2
 const sides = [1, -1]
@@ -138,6 +138,44 @@ function nozzle(parent: T.Group) {
   }
   rod([11.72, 0.005, 0], [11.76, 0.005, 0], 0.36, paint('#0f0d0c', 0.9), 0.36, 48)
   rod([11.76, 0.005, 0], [11.98, 0.005, 0], 0.08, soot, 0.03)
+}
+
+// The PF three-view shows two pairs of forward-facing cooling scoops.
+// The large ones sit just aft of the wing. The shorter pair sits higher
+// on the taper of the hot section, above the stabilator roots.
+function coolingScoops(root: T.Group, alloy: T.Material) {
+  const { mesh } = workshop(root)
+  const shadow = paint('#282926', 0.77, 0.14)
+  for (const [front, length, angle, radius] of [
+    [10.14, 0.74, 0.93, 0.074],
+    [11.69, 0.29, 0.6, 0.046],
+  ]) {
+    for (const s of sides) {
+      // Follow each local hull section so both edges run into the skin.
+      function arch(x: number, r: number, v: number): P {
+        const z = section(fuselage, x)[2] * Math.sin(angle)
+        const y = surface(x, z)
+        const a = angle + (v - 0.5) * Math.PI
+        return [
+          x,
+          y + r * Math.cos(a) - radius * 0.13 * Math.cos(angle),
+          s * (z + r * Math.sin(a) - radius * 0.13 * Math.sin(angle)),
+        ]
+      }
+      mesh(
+        grid(24, 18, (u, v) => [...arch(front + length * u, radius * Math.sqrt(1 - u ** 3), v), u, v], s > 0),
+        alloy,
+      ).name = 'Afterburner cooling scoop'
+      mesh(
+        grid(1, 18, (u, v) => [...arch(front, radius * (1 - 0.14 * u), v), u, v], s < 0),
+        alloy,
+      )
+      mesh(
+        grid(1, 18, (u, v) => [...arch(front + u * radius, radius * 0.86 * (1 - u), v), u, v], s < 0),
+        shadow,
+      ).name = 'Cooling inlet throat'
+    }
+  }
 }
 
 function surfaces(root: T.Group) {
@@ -311,14 +349,16 @@ export function buildMig21() {
         skins[i],
       ).name = 'Fuselage'
     }
-    // Starboard standby pitot and the blow-in door hinge strips.
+    // Standby pressure head on a short stand-off on the starboard cheek.
     if (s < 0) {
-      rod([2.1, 0.22, -0.49], [2.1, 0.22, -0.6], 0.012, steel)
-      rod([1.85, 0.22, -0.6], [2.12, 0.22, -0.6], 0.008, steel, 0.012)
+      oval([2.77, 0.22, -0.5], [0.087, 0.035, 0.023], steel).name = 'Standby pitot base'
+      rod([2.77, 0.22, -0.508], [2.77, 0.22, -0.6], 0.022, steel, 0.013)
+      rod([2.55, 0.22, -0.6], [2.786, 0.22, -0.6], 0.008, steel, 0.013).name = 'Standby pitot'
     }
   }
   intake(root)
   nozzle(root)
+  coolingScoops(root, steel)
   // PVD-5 pitot boom with its yaw and pitch vanes, offset above the intake.
   rod([-0.42, 0.42, 0], [-0.12, 0.437, 0], 0.005, steel, 0.008, 10)
   rod([-0.12, 0.437, 0], [1.3, 0.522, 0], 0.012, steel, 0.026, 14)

@@ -508,6 +508,21 @@ function fittings(root: T.Group) {
   rod([x, y + 0.01, 4.35], [x - 0.048, y - 0.316, 4.35], 0.018, dark, 0.012)
   rod([x - 0.297, y - 0.316, 4.35], [x + 0.024, y - 0.316, 4.35], 0.007, alloy, 0.012, 16).name = 'Pitot'
   rod([x - 0.373, y - 0.315, 4.35], [x - 0.292, y - 0.315, 4.35], 0.004, alloy)
+  // P2902's downward identification lamp straddles the recognition
+  // colours just behind the radiator. Seat its bezel against the keel.
+  const lampX = 4.86
+  const keelAt = (x: number) => section(body, x)[1]
+  const angle = Math.atan((keelAt(lampX + 0.08) - keelAt(lampX - 0.08)) / 0.16)
+  const lamp = new T.Group()
+  lamp.name = 'Downward identification lamp'
+  lamp.position.set(lampX, keelAt(lampX), 0)
+  lamp.rotation.z = angle
+  root.add(lamp)
+  const fitting = workshop(lamp)
+  fitting.rod([0, 0.008, 0], [0, -0.006, 0], 0.079, dark, 0.075, 36)
+  fitting.rod([0, -0.006, 0], [0, -0.008, 0], 0.068, alloy, 0.066, 36)
+  fitting.oval([0, -0.008, 0], [0.062, 0.009, 0.062], paint('#d48421', 0.16, 0.19)).name = 'Amber lens'
+
   const mast = paint('#815536', 0.69, 0.06)
   const post = rod([5.268, 0.614, 0], [5.29, 1.446, 0], 0.036, mast, 0.012)
   post.scale.z = 0.55

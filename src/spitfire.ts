@@ -292,8 +292,37 @@ export function buildSpitfire() {
     for (let i = 0; i < 7; i++) fastener(2.778 + i * 0.18, -0.008)
     for (let i = 0; i < 4; i++) fastener(1.953 + 0.173 * i, 0.127)
     for (let i = 0; i < 3; i++) fastener(1.958 + 0.173 * i, 0.079)
-    oval([1.205, -0.118, 0.395 * s], [0.112, 0.026, 0.036], ocean)
-    oval([1.305, -0.119, 0.41 * s], [0.004, 0.016, 0.018], dull)
+    // MH434 has the generator scoop below the port stacks and a longer
+    // intake above the rear of the starboard bank. Both open forward.
+    const [start, length, centre, radius, depth] =
+      s > 0 ? [1.097, 0.216, -0.118, 0.031, 0.042] : [1.862, 0.313, 0.271, 0.037, 0.047]
+    const scoop = (u: number, v: number, scale = 1): P => {
+      const x = start + length * u
+      const y = centre + radius * Math.cos(Math.PI * v) * (1 - 0.58 * u * u)
+      const rise = depth * Math.sin(Math.PI * v) * (1 - u * u) * scale
+      return [x, y, skinPoint(x, y).z + s * (rise - 0.0015)]
+    }
+    mesh(
+      grid(
+        20,
+        20,
+        (u, v) => {
+          const [x, y, z] = scoop(u, v)
+          return [x, y, z, x / 9.6, (1.5 - y) / 2.4]
+        },
+        s > 0,
+      ),
+      skin,
+    ).name = s > 0 ? 'Port generator scoop' : 'Starboard upper cowl scoop'
+    mesh(
+      grid(1, 20, (u, v) => [...scoop(0.022, v, u), u, v], s > 0),
+      black,
+    )
+    tube(
+      Array.from({ length: 25 }, (_, i) => scoop(0, i / 24)),
+      0.0025,
+      ocean,
+    )
   }
 
   const lid = (x: number, y: number, r: number, m: T.Material) => {
@@ -440,12 +469,20 @@ export function buildSpitfire() {
   mesh(new T.TorusGeometry(0.098, 0.044, 16, 42), rubber, [8.817, -0.499, 0])
   rod([8.817, -0.499, -0.055], [8.817, -0.499, 0.055], 0.064, rim)
   rod([8.817, -0.499, -0.061], [8.817, -0.499, 0.061], 0.024, dull)
-  oval([9.431, 0.219, 0], [0.038, 0.029, 0.016], rim)
+  // The white tail lamp projects from a streamlined rudder fairing.
+  oval([9.398, 0.219, 0], [0.063, 0.029, 0.032], ocean)
+  rod([9.44, 0.219, 0], [9.457, 0.219, 0], 0.024, rim, 0.022, 24)
+  oval([9.453, 0.219, 0], [0.017, 0.021, 0.021], paint('#ebe4ce', 0.15, 0.18)).name = 'Tail light'
 
   cockpit(model)
   rod([5.19, 0.565, 0], [5.225, 1.343, 0], 0.042, frame, 0.012)
   oval([5.189, 0.624, 0], [0.106, 0.027, 0.063], frame)
-  rod([5.25, 1.295, 0], [5.237, 1.246, 0], 0.01, dull)
+  // Two eyelets remain on the mast of the restored aircraft, without a tail wire.
+  for (const y of [1.177, 1.222]) {
+    const x = 5.19 + ((y - 0.565) * 0.035) / 0.778
+    block([x + 0.023, y, 0], [0.024, 0.017, 0.01], frame, 0.003)
+    mesh(new T.TorusGeometry(0.006, 0.004, 7, 16), frame, [x + 0.04, y, 0])
+  }
   rod([5.62, 0.592, 0], [5.64, 1.065, 0], 0.0042, dull, 0.0021, 8)
   for (const s of sides) {
     for (let i = 0; i < 8; i++) {

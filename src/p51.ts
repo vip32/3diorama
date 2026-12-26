@@ -17,7 +17,7 @@ const fin = [
   [-0.1, 9.1, 9.55, 0, 0.025],
   [-0.03, 9.0, 9.7, 0, 0.035],
   [0, 8.9, 9.78, 0, 0.04],
-  [0.2, 8.5, 9.83, 0, 0.05],
+  [0.2, 8.5, 9.801, 0, 0.05],
   [0.37, 8.0, 9.8, 0, 0.055],
   [0.547, 7.23, 9.78, 0, 0.06],
   [0.627, 8.21, 9.76, 0, 0.06],
@@ -125,7 +125,9 @@ function surfaces(root: T.Group) {
     // Wingtip lights: red to port, green to starboard.
     const nav = paint(s > 0 ? '#b02520' : '#178060', 0.18, 0.27)
     nav.emissive.copy(nav.color).multiplyScalar(0.4)
-    oval([3.47, -0.025, s * 5.615], [0.06, 0.013, 0.014], nav)
+    // The lens sits on the rim, clear of the rounded tip on both sides.
+    oval([3.39, -0.027, s * 5.616], [0.076, 0.025, 0.017], steel)
+    oval([3.39, -0.027, s * 5.624], [0.057, 0.019, 0.016], nav).name = 'Wingtip position light'
     // Three .50 in. muzzles per wing, staggered in the leading edge.
     for (const [k, z] of [2.2, 2.4, 2.6].entries()) {
       const [lead] = section(wing, z)
@@ -137,6 +139,40 @@ function surfaces(root: T.Group) {
     block([3.56, low - 0.03, s * 1.65], [0.86, 0.07, 0.07], steel, 0.015).name = 'Wing rack'
     for (const x of [3.26, 3.86]) rod([x, low - 0.06, s * 1.65], [x, low - 0.09, s * 1.65], 0.008, steel)
   }
+  // Three flush recognition lamps outboard of the star and bars. The
+  // coloured filters sit level with the metal rim under shallow clear glass.
+  const glass = new T.MeshPhysicalMaterial({
+    color: '#e8f4fa',
+    roughness: 0.11,
+    transparent: true,
+    opacity: 0.13,
+    depthWrite: false,
+  })
+  for (const [i, [name, colour]] of [
+    ['red', '#b32319'],
+    ['green', '#077458'],
+    ['amber', '#d08010'],
+  ].entries()) {
+    const cx = 3.49 + i * 0.18
+    const ring = (inner: number, outer: number, base: number, rise: number) =>
+      grid(32, 4, (u, v) => {
+        const radius = inner + (outer - inner) * v
+        const x = cx + radius * cos(TAU * u)
+        const z = 5.23 + radius * sin(TAU * u)
+        const [le, te] = section(wing, z)
+        const chord = Math.acos(1 - (2 * (x - le)) / (te - le)) / Math.PI
+        const [, y] = wingSurface(chord, z, -1)
+        return [x, y - base - rise * (1 - v * v), -z, u, v]
+      })
+    mesh(ring(0.046, 0.061, -0.0002, 0.0013), steel)
+    mesh(ring(0, 0.047, 0.001, 0), paint(colour, 0.19, 0.12)).name = 'Recognition light ' + name
+    mesh(ring(0, 0.046, 0.0011, 0.003), glass)
+  }
+  // White aft position light on the widest part of the rudder.
+  const aft = section(fin, 0.2)[1]
+  oval([aft - 0.043, 0.2, 0], [0.054, 0.035, 0.026], steel)
+  oval([aft + 0.005, 0.2, 0], [0.024, 0.026, 0.022], paint('#e8e5d7', 0.17, 0.12)).name =
+    'Rudder position light'
   // L-shaped pitot mast under the starboard wing.
   const z = -4.6
   const [, y] = wingSurface(0.25, -z, -1)

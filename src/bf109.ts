@@ -104,11 +104,15 @@ function surfaces(root: T.Group) {
     nav.emissive.copy(nav.color).multiplyScalar(0.4)
     oval([2.56, -0.066, s * 4.93], [0.05, 0.012, 0.014], nav)
   }
-  // Pitot tube under the port wing, ahead of the leading edge.
+  // On the F-2 plan the straight pitot projects 0.39 m from the
+  // leading edge, just outboard of the port slat.
   const steel = paint('#8a8d88', 0.36, 0.74)
-  const [, low] = wingSurface(0.18, 4, -1)
-  rod([2.42, low + 0.01, 4], [2.38, low - 0.07, 4], 0.008, steel)
-  rod([2.42, low - 0.07, 4], [1.98, low - 0.07, 4], 0.007, steel, 0.009, 10)
+  const probeZ = 4.5
+  const [le, y] = wingSurface(0, probeZ, 1)
+  const pitot = (d: number): P => [le - d, y, probeZ]
+  rod(pitot(-0.027), pitot(0.016), 0.017, steel, 0.013)
+  rod(pitot(0.015), pitot(0.297), 0.011, paint('#828774'), 0.009).name = 'Port pitot tube'
+  rod(pitot(0.297), pitot(0.394), 0.006, steel, 0.005)
 }
 
 // DB 601N installation: chin oil cooler, shallow wing radiators, the port
@@ -204,7 +208,7 @@ export function buildBf109() {
   const root = new T.Group()
   root.name = 'Messerschmitt Bf 109 F-2 • White 10'
   root.position.x = -4.45
-  const { mesh, rod, oval, tube } = workshop(root)
+  const { mesh, rod, oval } = workshop(root)
   const steel = paint('#8a8d88', 0.36, 0.74),
     black = paint('#101112', 0.85, 0.2)
   const rubber = paint('#1a1918', 0.8, 0.04),
@@ -298,10 +302,26 @@ export function buildBf109() {
   prop.name = 'Propeller'
   prop.add(...root.children.slice(bladeStart))
   root.add(prop)
-  // Antenna mast on the canopy's rear apex with the wire to the fin tip.
-  const mast = (u: number): P => [4.24 + 0.05 * u, 0.775 + 0.42 * u, 0]
-  rod(mast(0), mast(1), 0.016, paint('#3b463a', 0.66, 0.1), 0.006, 10)
-  tube([mast(0.97), [6.2, 1.31, 0], [8.14, 1.41, 0]], 0.0012, black)
+  // The F-2 aerial terminates at the fin's leading corner. The separate
+  // FuG VII lead runs down and forward to a porcelain fitting just to port.
+  const enamel = paint('#3b463a', 0.66, 0.1)
+  const ceramic = paint('#d7d1b9', 0.27, 0.05)
+  const front: P = [4.24, 1.21, 0]
+  const aft: P = [7.903, 1.39, 0]
+  oval([4.24, 0.79, 0], [0.049, 0.015, 0.027], enamel)
+  rod([4.24, 0.786, 0], front, 0.02, enamel, 0.009)
+  rod([7.98, 1.357, 0], aft, 0.017, enamel, 0.009)
+  rod(front, aft, 0.0016, black, 0.0016, 8).name = 'Aerial wire'
+  const wireAt = (t: number): P => [front[0] + (aft[0] - front[0]) * t, front[1] + (aft[1] - front[1]) * t, 0]
+  for (const t of [0.012, 0.979]) rod(wireAt(t), wireAt(t + 0.01), 0.007, ceramic)
+  const [foot] = hull(5.89, 0.038, 1)
+  const socket: P = [foot[0], foot[1] + 0.029, foot[2]]
+  oval(foot, [0.026, 0.012, 0.021], steel)
+  rod(foot, socket, 0.015, ceramic, 0.011)
+  rod(socket, wireAt(0.514), 0.0016, black, 0.0016, 8).name = 'FuG VII downlead'
+  // White tail position light immediately above the rudder's lower bevel.
+  oval([8.823, 0.391, 0], [0.042, 0.017, 0.018], paint('#859a9a'))
+  oval([8.86, 0.391, 0], [0.012, 0.015, 0.014], paint('#e8e4d3', 0.13, 0.2)).name = 'Tail light'
   // Semi-retractable tail wheel, here locked down.
   rod([8.12, 0.2, 0], [8.2, 0.12, 0], 0.016, steel)
   const wheel = rod([8.2, 0.12, -0.03], [8.2, 0.12, 0.03], 0.085, rubber, 0.085, 28)

@@ -32,7 +32,7 @@ const body = [
   [10.021, 0.603, 0.162, 0.213, 0.987],
   [10.763, 0.468, 0.214, 0.127, 1],
   [11.397, 0.374, 0.279, 0.062, 1],
-  [11.6, 0.318, 0.312, 0.004, 1],
+  [11.555, 0.337, 0.293, 0.022, 1],
 ]
 const fin = [
   [8.699, 0.581, 0.412, 0.101],
@@ -140,7 +140,13 @@ export function buildIl2() {
     const m = armouredShell(s)
     loft(body, s, m, 'Armour shell and rear fuselage', 254)
     loft(fin, s, m, 'Fin and fabric rudder', 89)
-    for (const y of [0.758, 1.317, 1.963]) block([10.36, y, 0.132 * s], [0.064, 0.047, 0.021], metal, 0.006)
+    // Seat all three hinges on the taper of the fin, including the thin cap.
+    const [top, bottom, width] = section(fin, 10.36)
+    for (const y of [0.758, 1.317, 1.963]) {
+      const t = (2 * y - top - bottom) / (top - bottom)
+      const z = width * (1 - Math.abs(t) ** (2 / 0.857)) ** (0.857 / 2)
+      block([10.36, y, z * s], [0.064, 0.047, 0.021], metal, 0.006).name = 'Rudder hinge'
+    }
     // Undercarriage retracted into the projecting centre-section fairings.
     const z = 1.727 * s
     for (const side of sides) {
@@ -170,10 +176,16 @@ export function buildIl2() {
       const [hi, lo, w] = section(pod, x)
       block([x, (hi + lo) * 0.5 - 0.105, z + s * (w - 0.027)], [0.085, 0.024, 0.024], grey, 0.008)
     }
-    rod([11.002, 0.232, 0.088 * s], [11.183, -0.058, 0.064 * s], 0.032, grey, 0.021)
-    rod([10.667, 0.196, 0.035 * s], [11.043, 0.161, 0.084 * s], 0.021, metal)
-    rod([10.834, 0.184, 0.073 * s], [11.155, -0.061, 0.069 * s], 0.017, steel)
+    // The fixed tailwheel fork emerges from a short fairing below the elevators.
+    const pivot: P = [11.002, 0.184, 0.081 * s]
+    const elbow: P = [11.06, 0.035, 0.081 * s]
+    rod(pivot, elbow, 0.032, grey, 0.026)
+    rod([10.818, 0.201, 0.064 * s], elbow, 0.021, metal, 0.016)
+    rod(elbow, [11.166, -0.062, 0.076 * s], 0.025, grey, 0.022)
+    oval(elbow, [0.031, 0.032, 0.027], steel)
   }
+  oval([10.771, 0.256, 0], [0.358, 0.104, 0.127], blue).name = 'Tailwheel fairing'
+  rod([11.002, 0.184, -0.101], [11.002, 0.184, 0.101], 0.033, metal)
   mesh(new T.TorusGeometry(0.149, 0.061, 16, 40), rubber, [11.166, -0.062, 0])
   rod([11.166, -0.062, -0.074], [11.166, -0.062, 0.074], 0.097, green, 0.097, 32)
   rod([11.166, -0.062, -0.09], [11.166, -0.062, 0.09], 0.041, steel)
@@ -474,9 +486,20 @@ export function buildIl2() {
   rod([5.838, 0.76, -0.044], [5.844, 0.861, -0.093], 0.006, metal)
   mesh(new T.TorusGeometry(0.051, 0.003, 6, 36), metal, [5.844, 0.87, -0.093]).rotation.y = Math.PI / 2
   rod([5.159, 1.065, 0], [5.142, 1.554, 0], 0.035, green, 0.012)
-  rod([5.142, 1.553, 0], [10.363, 2.185, 0], 0.0035, metal, 0.0035, 6)
-  rod([7.184, 1.801, 0], [7.255, 0.638, 0], 0.0028, dark, 0.0028, 6)
-  for (const x of [5.326, 10.072]) oval([x, 1.553 + 0.121 * (x - 5.142), 0], [0.043, 0.009, 0.009], white)
+  // The aerial ends on the fixed fin, below the forward-projecting weight
+  // on the rudder. Keep the two separate even when viewed in profile.
+  const wire = (x: number): P => [x, 1.553 + 0.121 * (x - 5.142), 0]
+  rod(wire(5.142), wire(10.143), 0.0035, metal, 0.0035, 6)
+  oval(wire(10.143), [0.029, 0.016, 0.016], metal)
+  rod(wire(7.184), [7.255, 0.666, 0], 0.0028, dark, 0.0028, 6)
+  oval([7.255, 0.663, 0], [0.033, 0.023, 0.023], metal)
+  for (const x of [5.326, 10.035]) oval(wire(x), [0.043, 0.009, 0.009], white).rotation.z = Math.atan(0.121)
+  rod([10.36, 2.19, 0], [10.36, 2.244, 0], 0.018, metal, 0.012)
+  rod([10.36, 2.244, 0], [10.12, 2.244, 0], 0.012, white, 0.01)
+  oval([10.105, 2.244, 0], [0.073, 0.029, 0.031], white).name = 'Rudder mass balance'
+  rod([11.49, 0.315, 0], [11.572, 0.315, 0], 0.031, blue, 0.023)
+  oval([11.573, 0.315, 0], [0.018, 0.016, 0.016], white)
+  oval([11.572, 0.315, 0], [0.028, 0.022, 0.022], lampCover).name = 'Tail position light'
 
   const spinner = [
     [0, 0.002],

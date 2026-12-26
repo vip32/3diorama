@@ -199,6 +199,13 @@ export function buildFreedomFighter() {
   root.position.x = -length / 2
   const { mesh, oval, rod, block } = workshop(root)
   const skins: T.Material[] = sides.map(freedomBody)
+  const redLens = paint('#a4211c', 0.19, 0.21)
+  const clearLens = paint('#e4e6d6', 0.17, 0.26)
+  // Mount the fin fittings on the curved skin at the painted panel stations.
+  const finSide = (x: number, y: number) => {
+    const [le, te] = section(fin, y)
+    return foil(fin, y, Math.acos(1 - (2 * (x - le)) / (te - le)) / PI, 1)[1]
+  }
   const steel = paint('#929593', 0.35, 0.78),
     gunmetal = paint('#393c3c', 0.42, 0.61),
     black = paint('#111310', 0.84)
@@ -244,10 +251,18 @@ export function buildFreedomFighter() {
     const light = paint(s > 0 ? '#ab3020' : '#287c57', 0.19, 0.25)
     light.emissive.copy(light.color).multiplyScalar(0.42)
     oval([7.841, -0.153, 3.815 * s], [0.062, 0.027, 0.021], light)
-    oval([12.324, 1.97, s * 0.053], [0.068, 0.022, 0.021], light)
+    // The 69131 port profile and the 10515 starboard photo both show
+    // a red fin lens. Only the lights on the tip tanks change colour.
+    const zRed = s * finSide(12.223, 1.923)
+    block([12.223, 1.923, zRed], [0.183, 0.081, 0.024], gunmetal, 0.011)
+    block([12.223, 1.923, zRed + s * 0.012], [0.16, 0.063, 0.028], redLens, 0.013).name = 'Red fin lens'
+    const zClear = s * finSide(12.67, 2.112)
+    oval([12.67, 2.112, zClear], [0.049, 0.034, 0.016], steel)
+    oval([12.677, 2.112, zClear + s * 0.012], [0.031, 0.027, 0.02], clearLens).name = 'Clear fin lens'
     // Small outboard fences on the rear fuselage just ahead of the pivots.
     block([11.64, -0.182, s * 0.754], [0.238, 0.066, 0.044], sage, 0.015)
   }
+  block([12.666, 2.585, 0], [0.788, 0.025, 0.082], gunmetal, 0.011).name = 'Fin cap'
   rod([0, -0.215, 0], [0.193, -0.215, 0], 0.0045, steel, 0.008)
   rod([0.192, -0.215, 0], [0.631, -0.215, 0], 0.009, gunmetal, 0.018)
   rod([0.594, -0.215, 0], [0.62, -0.215, 0], 0.019, steel)

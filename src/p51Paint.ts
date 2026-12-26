@@ -388,9 +388,13 @@ export function p51Wing(s: number, upper: boolean) {
     outlineBox(p, lead(0.5) + 0.3, 0.06, 0.95, 0.88)
     outlineBox(p, lead(1.4) + 0.5, 0.95, 0.32, 0.9)
     outlineBox(p, lead(1.2) + 1.35, 0.9, 0.7, 0.75)
-    for (const z of [2.2, 2.4, 2.6]) coat(p, '#151617', box(lead(z) + 0.95, z - 0.012, 0.12, 0.024))
     for (let k = 0; k < 5; k++) coat(p, k % 2 ? black : white, box(0, 1.35 + 0.457 * k, 3, 0.457))
-    if (s < 0) star(p, (lead(4.5) + trail(4.5)) / 2, 4.5, 0.36, -Math.PI / 2)
+    // The bands cross the doors but leave the case and link chutes open.
+    for (const z of [2.2, 2.4, 2.6]) {
+      coat(p, '#151617', box(lead(z) + 0.95, z - 0.024, 0.145, 0.048))
+      coat(p, '#1e2022', box(lead(z) + 0.845, z - 0.018, 0.056, 0.036))
+    }
+    if (s < 0) star(p, (lead(4.42) + trail(4.42)) / 2, 4.42, 0.345, -Math.PI / 2)
     for (let i = 0; i < 6; i++) runback(p, 1.2 + random() * 0.6, 0.3 + random() * 1.4, 0.8, 0.04)
   }
   for (const z of [2.2, 2.4, 2.6]) gunResidue(p, s, lead(z) + 0.02, z, 0.025, upper ? 0.35 : 0.5)

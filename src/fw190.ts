@@ -121,9 +121,11 @@ function surfaces(root: T.Group) {
   const steel = paint('#8a8d88', 0.36, 0.74)
   const z = -2.58,
     [lead] = section(wing, -z)
-  const [, y] = wingSurface(0.02, -z, 1)
-  rod([lead + 0.08, y - 0.01, z], [lead - 0.05, y - 0.01, z], 0.012, steel, 0.009, 12)
-  rod([lead - 0.05, y - 0.01, z], [0.8, y - 0.01, z], 0.008, steel, 0.008, 10)
+  const [, y] = wingSurface(0, -z, 1)
+  const pitot = (d: number): P => [lead - d, y, z]
+  rod(pitot(-0.03), pitot(0.024), 0.021, steel, 0.012)
+  rod(pitot(0.022), pitot(0.746), 0.011, paint('#616761'), 0.009).name = 'Starboard pitot boom'
+  rod(pitot(0.745), pitot(1.11), 0.0055, steel, 0.0045)
 }
 
 // BMW 801 C installation: the cowl lip rolled into the annular intake, the
@@ -199,7 +201,7 @@ export function buildFw190() {
   const root = new T.Group()
   root.name = 'Focke-Wulf Fw 190 A-1 • Hptm. Walter Adolph'
   root.position.x = -4.4
-  const { mesh, rod, oval, tube, block } = workshop(root)
+  const { mesh, rod, oval, block } = workshop(root)
   const steel = paint('#8a8d88', 0.36, 0.74),
     black = paint('#101112', 0.85, 0.2)
   const rubber = paint('#1a1918', 0.8, 0.04),
@@ -297,18 +299,33 @@ export function buildFw190() {
   prop.name = 'Propeller'
   prop.add(...root.children.slice(bladeStart))
   root.add(prop)
-  // Antenna wire from the pulley on the hood to the top of the fin.
-  rod([3.96, 0.944, 0], [3.96, 0.968, 0], 0.006, black)
-  oval([3.96, 0.968, 0], [0.012, 0.008, 0.006], black)
-  tube(
-    [
-      [3.96, 0.968, 0],
-      [5.9, 1.21, 0],
-      [7.86, 1.445, 0],
-    ],
-    0.0012,
-    black,
-  )
+  // A-1 hood pulley and the low sloping fin fitting, before the
+  // upright mast introduced on the A-4. Keep the two end insulators
+  // and their tapered fittings on the taut line between them.
+  const porcelain = paint('#d5cebb', 0.3, 0.07)
+  const grey = paint('#596061', 0.59, 0.21)
+  const axle = 0.949
+  rod([3.96, axle, -0.009], [3.96, axle, 0.009], 0.027, black, 0.027, 24)
+  for (const s of sides) {
+    rod([3.96, axle, s * 0.008], [3.96, axle, s * 0.013], 0.031, grey, 0.031, 24)
+    oval([3.96, axle, s * 0.014], [0.006, 0.006, 0.003], steel)
+  }
+  const front: P = [3.957, axle + 0.027, 0]
+  const aft: P = [7.823, 1.445, 0]
+  rod(aft, [7.971, 1.466, 0], 0.012, grey, 0.024)
+  rod(front, aft, 0.0016, black, 0.0016, 8).name = 'Aerial wire'
+  const wireAt = (t: number): P => [front[0] + (aft[0] - front[0]) * t, front[1] + (aft[1] - front[1]) * t, 0]
+  for (const [t, direction] of [
+    [0.013, 1],
+    [0.978, -1],
+  ]) {
+    rod(wireAt(t), wireAt(t + direction * 0.0045), 0.003, grey, 0.009)
+    rod(wireAt(t + direction * 0.006), wireAt(t + direction * 0.012), 0.005, porcelain)
+  }
+  // The aft position light sits just below the trim tab, level with the stabiliser.
+  oval([8.746, 0.26, 0], [0.05, 0.02, 0.019], paint('#93a7aa'))
+  rod([8.769, 0.26, 0], [8.788, 0.26, 0], 0.02, steel)
+  oval([8.788, 0.26, 0], [0.012, 0.017, 0.017], paint('#e8e4d3', 0.13, 0.2)).name = 'Tail light'
   // Semi-retracted tail wheel in its fork.
   for (const z of [-0.045, 0.045]) rod([7.92, -0.12, z], [8.0, -0.27, z], 0.012, steel)
   const wheel = rod([8, -0.27, -0.035], [8, -0.27, 0.035], 0.175, rubber, 0.175, 32)
