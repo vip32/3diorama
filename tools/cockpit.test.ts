@@ -6,6 +6,8 @@ import { models } from '../src/models'
 import { crewStations } from '../src/phantomDetails'
 import { cockpit } from '../src/cockpit'
 import { cockpit as hurricaneCockpit } from '../src/hurricaneDetails'
+import { cockpit as freedomCockpit } from '../src/f5aDetails'
+import { cockpit as skyraiderCockpit } from '../src/a1hDetails'
 import { cockpit as migCockpit } from '../src/mig21Details'
 import { cockpit as bf109Cockpit } from '../src/bf109Details'
 import { cockpit as fw190Cockpit } from '../src/fw190Details'
@@ -21,6 +23,8 @@ for (const model of models) {
       spitfire: cockpit,
       hurricane: hurricaneCockpit,
       mig21: migCockpit,
+      f5a: freedomCockpit,
+      a1h: skyraiderCockpit,
       bf109: bf109Cockpit,
       fw190: fw190Cockpit,
       p51: p51Cockpit,

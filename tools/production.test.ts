@@ -26,6 +26,10 @@ test('the offline viewer embeds the collection, photo gallery and opt-in tuning 
     'geest.webp',
     'dunkirk.webp',
     'flotilla.webp',
+    'dongnai.webp',
+    'lowlands.webp',
+    'tonkin.webp',
+    'offshore.webp',
     'collection/valley.webp',
     ...models.map((model) => 'collection/models/' + model.id + '.webp'),
   ]

@@ -12,6 +12,7 @@ function propellerDisc(prop: Propeller) {
     uniforms: {
       period: { value: (2 * Math.PI) / prop.blades },
       yellow: { value: prop.yellowTips ? 1 : 0 },
+      navy: { value: prop.navyBands ? 1 : 0 },
       size: { value: scale },
       sweep: { value: 0.29 },
       illumination: { value: 1 },
@@ -28,7 +29,7 @@ function propellerDisc(prop: Propeller) {
       }`,
     fragmentShader: `
       varying vec3 entry,localEye;
-      uniform float illumination,warmth,sweep,period,yellow;
+      uniform float illumination,warmth,sweep,period,yellow,navy;
       vec4 shutter(vec2 plane){
         float r=length(plane);
         if(r>1.65||r<.28)return vec4(0.);
@@ -45,6 +46,12 @@ function propellerDisc(prop: Propeller) {
         alpha+=.57*(1.-smoothstep(.306,.365,r));
         float tip=yellow*smoothstep(1.53,1.549,r);
         vec3 paint=mix(vec3(.016,.018,.02)+.028*pow(max(0.,cos(a*2.-.74)),4.),vec3(.98,.56,.03),tip);
+        // Match the A-1H's white, red and white blade tips in the exposure.
+        if(navy>.5){
+          float stripe=smoothstep(1.514,1.53,r)-smoothstep(1.576,1.592,r);
+          vec3 bands=mix(vec3(.84,.83,.78),vec3(.54,.038,.019),stripe);
+          paint=mix(paint,bands,smoothstep(1.453,1.469,r));
+        }
         paint*=illumination*mix(vec3(1.),vec3(1.1,.89,.76),warmth);
         alpha=min(alpha,1.);
         return vec4(paint*alpha,alpha);

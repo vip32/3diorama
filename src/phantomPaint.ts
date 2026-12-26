@@ -17,7 +17,7 @@ export function bodyUV(x: number, y: number, z: number): [number, number] {
   return [x / 17.8, (1.75 - y + across) / 3.85]
 }
 
-function insignia(p: Sheet, x: number, y: number, r: number, angle = 0) {
+export function insignia(p: Sheet, x: number, y: number, r: number, angle = 0) {
   const { c, rect, disk } = p
   c.save()
   c.translate(x, y)

@@ -14,6 +14,12 @@ import release from '../assets/references/f4-release.jpg'
 import formation from '../assets/references/f4-formation.jpg'
 import landing from '../assets/references/mig21-landing.jpg'
 import museum4324 from '../assets/references/mig21-4324.jpg'
+import bienHoa from '../assets/references/f5a-bienhoa.jpg'
+import revetment from '../assets/references/f5a-revetment.jpg'
+import freedomFighter from '../assets/references/f5a-flight.jpg'
+import intrepid from '../assets/references/a1h-deck.jpg'
+import recovery from '../assets/references/a1h-landing.jpg'
+import ordnance from '../assets/references/a1h-ordnance.jpg'
 import jg54 from '../assets/references/bf109-jg54.jpg'
 import ottawa from '../assets/references/bf109-ottawa.jpg'
 import farnborough from '../assets/references/fw190-farnborough.jpg'
@@ -82,6 +88,73 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       credit: 'kitmasterbloke',
       license: 'CC BY 2.0',
       source: 'https://commons.wikimedia.org/wiki/File:4324_MiG21_with_15_kill_stars.jpg',
+    },
+  ],
+  f5a: [
+    {
+      src: bienHoa,
+      alt: 'Two airmen support a silver canister below the wing of a South Vietnamese F-5.',
+      title: 'Biên Hòa · 1968',
+      caption:
+        'The silver napalm canister hangs outboard of an olive bomb. Farther along the wing, the black nose cap distinguishes the larger wingtip fuel tank.',
+      credit: 'MSgt Manuel A. Collaso / U.S. Air Force, 342-C-KE-48560',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:South_Vietnamese_Northrop_F-5_is_armed_at_Bien_Hoa_Air_Base,_Vietnam,_in_1968_(176246940).jpg',
+    },
+    {
+      src: revetment,
+      alt: 'South Vietnamese F-5 10515 with its canopy open in a metal revetment at Biên Hòa.',
+      title: 'Squadron markings · September 1971',
+      caption:
+        'The yellow and black checks of the 522nd Fighter Squadron wrap around the rear fuselage. The white serial 10515 sits just below the South Vietnamese flag on the fin.',
+      credit: 'Sgt Jack E. Cavner Jr. / U.S. Air Force, 342-C-K-44799',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:RVNAF_F-5C_at_Bien_Hoa_Air_Base.jpg',
+    },
+    {
+      src: freedomFighter,
+      alt: 'A South Vietnamese F-5A banks overhead, exposing its underside, centreline tank and loaded wing pylons.',
+      title: 'F-5A in flight · circa 1972',
+      caption:
+        'The view from below shows the short, tapered wings of South Vietnamese F-5A 64-13314. The tip tanks extend well past the leading and trailing edges.',
+      credit: 'U.S. Air Force / Office of Air Force History',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:F-5A_VNAF_in_flight_over_Vietnam.jpg',
+    },
+  ],
+  a1h: [
+    {
+      src: intrepid,
+      alt: 'Skyraider 409 seen from above with a painted bee on the fuselage and large black AK letters on the wing.',
+      title: 'USS Intrepid · October–November 1966',
+      caption:
+        'VA-176’s Skyraider 137543 carries the number 409 on its nose and wing. The small aircraft silhouette below the cockpit commemorates Lt (jg) William T. Patton’s victory over a MiG-17 in October.',
+      credit: 'U.S. Navy / Dictionary of American Naval Aviation Squadrons, vol. 1, p. 256',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:Douglas_A-1H_Skyraider_of_VA-176_aboard_USS_Intrepid_(CVS-11),_circa_in_October_1966.jpg',
+    },
+    {
+      src: recovery,
+      alt: 'Two deck crew run towards a Skyraider landing on USS Intrepid with a tank beneath each wing.',
+      title: 'Carrier landing · 1966',
+      caption:
+        'A-1H 137543 returns to Intrepid during the carrier’s 1966 Vietnam deployment. The tapered tanks sit close to the fuselage, leaving a row of smaller pylons visible under each outer wing.',
+      credit: 'U.S. Navy / USS Intrepid 1966 cruise book',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:A-1H_of_VA-176_lands_on_USS_Intrepid_(CVS-11)_in_1966.jpg',
+    },
+    {
+      src: ordnance,
+      alt: 'A grey and white Skyraider taxis with bombs on its folded wings. Two F-4 Phantoms stand behind it.',
+      title: 'Bomb load · USS Kitty Hawk, 1966',
+      caption:
+        'The folded wings of VA-115’s Skyraider 135263 give a close view of the outer pylons. This aircraft carried six 750-pound M117 bombs.',
+      credit: 'U.S. Navy / USS Kitty Hawk',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:A-1H_VA-115_CVA-63_1966.jpg',
     },
   ],
   il2: [

@@ -16,6 +16,8 @@ const plates: Record<Terrain, [string, number, number, number]> = {
   barbarossa: ['barbarossa.webp', 6, 0.89, 0.048],
   kanal: ['kanal.webp', 6, 0.89, 0.048],
   weser: ['weser.webp', 6, 0.89, 0.048],
+  dongnai: ['dongnai.webp', 6, 0.89, 0.048],
+  tonkin: ['tonkin.webp', 6, 0.89, 0.048],
   dunkirk: ['dunkirk.webp', 6, 0.89, 0.048],
 }
 
@@ -53,8 +55,10 @@ for (const [terrain, [file, sectors, widthUsed, horizon]] of Object.entries(plat
   const pixels: number[][] = [],
     noise: number[] = [],
     values: number[] = []
-  for (let y = Math.ceil((horizon + 0.09) * h); y < h * 0.92; y += 2)
-    for (let x = Math.ceil(w * 0.12); x < w * 0.88; x += 2) {
+  // The carrier and wake are the only neutral features on the Gulf plate.
+  const step = terrain === 'tonkin' ? 1 : 2
+  for (let y = Math.ceil((horizon + 0.09) * h); y < h * 0.92; y += step)
+    for (let x = Math.ceil(w * 0.12); x < w * 0.88; x += step) {
       const i = 4 * (x + y * w)
       const rgb = [data[i], data[i + 1], data[i + 2]]
       const lo = Math.min(...rgb),

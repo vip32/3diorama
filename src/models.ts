@@ -3,6 +3,8 @@ import { buildStuka } from './stuka'
 import { buildSpitfire } from './spitfire'
 import { buildHurricane } from './hurricane'
 import { buildPhantom } from './phantom'
+import { buildFreedomFighter } from './f5a'
+import { buildSkyraider } from './a1h'
 import { buildMig21 } from './mig21'
 import { buildBf109 } from './bf109'
 import { buildFw190 } from './fw190'
@@ -16,7 +18,13 @@ export const collections = {
   ww2: 'WW2',
   vietnam: 'Vietnam War',
 }
-export type Propeller = { x: number; radius: number; blades: number; yellowTips: boolean }
+export type Propeller = {
+  x: number
+  radius: number
+  blades: number
+  yellowTips: boolean
+  navyBands?: boolean
+}
 type View = [bearing: number, elevation: number, span: number, extent: number, lens: number]
 export interface Model {
   id: AircraftId
@@ -38,7 +46,18 @@ export interface Model {
   build: () => Group
   file: string
   occlusion: string
-  terrain: 'river' | 'channel' | 'steppe' | 'jungle' | 'delta' | 'barbarossa' | 'kanal' | 'weser' | 'dunkirk'
+  terrain:
+    | 'river'
+    | 'channel'
+    | 'steppe'
+    | 'jungle'
+    | 'delta'
+    | 'barbarossa'
+    | 'kanal'
+    | 'weser'
+    | 'dunkirk'
+    | 'dongnai'
+    | 'tonkin'
   defaults: Settings
   adjustableDive: boolean
   views: Record<string, View>
@@ -306,6 +325,93 @@ export const models: Model[] = [
       nose: [-1.46, -0.107, 11.5, 7, 57],
       chase: [2.26, 0.786, 14.1, 8.4, 56],
       underside: [-0.615, -0.612, 14.7, 8.5, 49],
+    },
+  },
+  {
+    id: 'f5a',
+    collection: 'vietnam',
+    name: 'F-5A Freedom Fighter',
+    maker: 'Northrop',
+    service: 'Republic of Vietnam Air Force',
+    setting: 'Biên Hòa',
+    era: '1968',
+    badge: 'vnaf',
+    article:
+      'An F-5A of the 522nd Fighter Squadron banks over the rice fields near Biên Hòa. The black and yellow checks wrap around the rear fuselage. Painted fuel tanks cap the wings, with a silver napalm canister and an olive-drab bomb under each wing.',
+    note: 'The markings follow a profile of 66-9131. The stores are based on a 1968 loading photograph at Biên Hòa. The flight and the pairing of the load with this serial are illustrative.',
+    reference: [
+      'F-5A at Pearl Harbor Aviation Museum',
+      'https://www.pearlharboraviationmuseum.org/visit/experiences/our-collection/northrop-f-5a/',
+    ],
+    morePhotos: [
+      'F-5A 69131 in 522nd Squadron colours',
+      'https://www.wings-aviation.ch/72-Vietnam/2-Aircraft/Northrop-FreedomFighter/VIE-522-1968-01.png',
+    ],
+    span: 7.87,
+    length: 14.308,
+    engine: '2 × General Electric J85-GE-13',
+    configuration: 'Single seat, wingtip tanks',
+    build: buildFreedomFighter,
+    file: 'F-5A-Freedom-Fighter',
+    occlusion: 'f5a.bin',
+    terrain: 'dongnai',
+    defaults: factory.f5a,
+    adjustableDive: true,
+    target: [0, 0.17, 0],
+    cockpit: [-1.654, 0.725, 0.02],
+    probe: [-1.474, 1.055, 0],
+    wingSurface: -0.1,
+    views: {
+      formation: [-0.88, 0.139, 12.45, 7.13, 56],
+      cockpit: [-0.33, 0.16, 3.1, 1.63, 81],
+      pilot: [-0.45, 0.055, 1.04, 0.59, 90],
+      instruments: [Math.PI / 2, 0.335, 0.777, 0.444, 28],
+      profile: [0.02, 0.054, 15.86, 8.5, 65],
+      nose: [-1.553, -0.09, 9.32, 5.51, 65],
+      chase: [2.196, 0.491, 12.62, 7.28, 62],
+      underside: [-0.674, -0.8, 14.68, 8.6, 55],
+    },
+  },
+  {
+    id: 'a1h',
+    collection: 'vietnam',
+    name: 'A-1H Skyraider',
+    maker: 'Douglas',
+    service: 'U.S. Navy',
+    setting: 'Gulf of Tonkin',
+    era: 'October 1966',
+    badge: 'usaf',
+    article:
+      'Skyraider 409 of VA-176, the Thunderbolts, flies over the Gulf of Tonkin from USS Intrepid. A red lightning bolt sweeps up the fin from the squadron’s yellow bee. The broad folding wings carry six bombs and a pair of fuel tanks, and the eighteen-cylinder radial leaves dark exhaust trails along the fuselage.',
+    note: 'The markings depict BuNo 137543 before the squadron’s air combat of 9 October. The load, distant carrier and flight are illustrative.',
+    reference: [
+      'Skyraider at the National Naval Aviation Museum',
+      'https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/a/a-1h-skyraider0.html',
+    ],
+    span: 15.24,
+    length: 11.938,
+    engine: 'Wright R-3350-26WD',
+    configuration: 'Single seat, four-bladed propeller',
+    build: buildSkyraider,
+    file: 'A-1H-Skyraider',
+    occlusion: 'a1h.bin',
+    terrain: 'tonkin',
+    defaults: factory.a1h,
+    adjustableDive: true,
+    target: [-0.05, 0.02, 0],
+    cockpit: [-2.7, 1.015, 0.07],
+    probe: [-2.7, 1.35, 0],
+    wingSurface: -0.32,
+    prop: { x: 0.16, radius: 2.057, blades: 4, yellowTips: false, navyBands: true },
+    views: {
+      formation: [-0.745, 0.12, 14.4, 8.48, 58],
+      cockpit: [-0.49, 0.208, 3.98, 2.24, 79],
+      pilot: [-0.22, 0.052, 1.08, 0.62, 88],
+      instruments: [Math.PI / 2, 0.325, 0.782, 0.449, 29],
+      profile: [0.073, 0.17, 14.3, 8.13, 71],
+      nose: [-1.511, -0.058, 17.92, 10.48, 62],
+      chase: [2.514, 0.231, 15.9, 9.1, 57],
+      underside: [-0.89, -0.854, 17.3, 9.92, 55],
     },
   },
   {

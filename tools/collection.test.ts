@@ -32,15 +32,17 @@ test('fighter searches by maker, name and variant stay within WW2', () => {
   }
 })
 
-test('Vietnam War pairs the Phantom with the MiG and keeps keyboard selection in its collection', () => {
+test('Vietnam War includes jets and propeller aircraft and keeps keyboard selection in its collection', () => {
   assert.equal(collections.vietnam, 'Vietnam War')
-  const jets = modelsInCollection(models, 'vietnam')
+  const planes = modelsInCollection(models, 'vietnam')
   assert.deepEqual(
-    jets.map((m) => m.id),
-    ['f4', 'mig21'],
+    planes.map((m) => m.id),
+    ['f4', 'mig21', 'f5a', 'a1h'],
   )
   for (const [queries, id] of [
     [['F-4', 'F4', 'Phantom II', 'McDonnell'], 'f4'],
+    [['F-5A', 'f5a', 'Freedom Fighter', 'Northrop'], 'f5a'],
+    [['A-1H', 'a1h', 'Skyraider', 'Douglas'], 'a1h'],
     [['MiG-21', 'mig 21pf', 'Fishbed', 'Mikoyan'], 'mig21'],
   ] as const) {
     for (const q of queries) {
@@ -51,10 +53,11 @@ test('Vietnam War pairs the Phantom with the MiG and keeps keyboard selection in
       assert.deepEqual(modelsInCollection(models, 'ww2', q), [])
     }
   }
-  assert.equal(cycleChoice(jets, jets[0], 1), jets[1])
-  assert.equal(cycleChoice(jets, jets[1], 1), jets[0])
-  assert.equal(cycleChoice(jets, jets[0], -1), jets[1])
-  for (const jet of jets) assert.equal(jet.prop, undefined)
+  assert.equal(cycleChoice(planes, planes[0], 1), planes[1])
+  assert.equal(cycleChoice(planes, planes[3], 1), planes[0])
+  assert.equal(cycleChoice(planes, planes[0], -1), planes[3])
+  for (const jet of planes.slice(0, 3)) assert.equal(jet.prop, undefined)
+  assert.equal(planes[3].prop?.blades, 4)
 })
 
 test('browsing and searching require a collection and stay within it', () => {

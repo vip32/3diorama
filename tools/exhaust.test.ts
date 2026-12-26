@@ -54,12 +54,16 @@ test('model switches reset nozzle spacing and widening, and piston streams stay 
   assert(angle > 0)
   assert.equal(wakeCone.value.x, 0)
   assert(wakeCone.value.z > 6)
+  wake.update(camera, { id: 'f5a', root }, 1)
+  assert.equal(wakeCone.value.x, 0.308)
+  assert.equal(wakeSplay.value, 0)
+  assert.equal(wakeCone.value.z, 6)
   for (const id of Object.keys(factory) as AircraftId[]) {
-    if (id === 'mig21' || id === 'f4') continue
+    if (id === 'mig21' || id === 'f4' || id === 'f5a') continue
     wake.update(camera, { id, root }, 1)
     assert(wakeAngle.value > 0 && wakeAngle.value < angle * 0.5)
     assert(wakeCone.value.x > 0 && wakeCone.value.y > 0)
-    assert(wakeCone.value.z > 0 && wakeCone.value.z < 2)
+    assert(wakeCone.value.z > 0 && wakeCone.value.z < (id === 'a1h' ? 2.5 : 2))
     assert(wakeCone.value.w > 0)
     assert(wakeSplay.value > 0 && wakeSplay.value < wakeCone.value.w)
   }

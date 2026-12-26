@@ -10,6 +10,8 @@ const wakes: Record<
   [x: number, y: number, halfSpacing: number, radius: number, length: number, spread: number, angle: number]
 > = {
   f4: [13.815, -0.213, 0.612, 0.415, 8.6, 0.09, 0.0027],
+  f5a: [14.308, 0, 0.308, 0.237, 6, 0.09, 0.0022],
+  a1h: [1.86, 0.072, 0.738, 0.097, 2.43, 0.153, 0.0011],
   mig21: [13.02, 0.005, 0, 0.432, 7.8, 0.095, 0.0029],
   p51: [2.115, 0.075, 0.49, 0.052, 1.68, 0.119, 0.00095],
   hurricane: [1.875, 0.088, 0.554, 0.058, 1.61, 0.12, 0.001],
@@ -42,7 +44,7 @@ export function exhaust() {
     const [x, y, spacing, radius, length, spread, angle] = wakes[id]
     // The short side stacks eject outboard before the slipstream draws
     // the hot gas aft. Parallel cones would run inside the wider cowling.
-    const splay = id === 'f4' || id === 'mig21' ? 0 : 0.095
+    const splay = id === 'f4' || id === 'mig21' || id === 'f5a' ? 0 : 0.095
     root.updateWorldMatrix(true, false)
     local.copy(root.matrixWorld).invert().multiply(camera.matrixWorld)
     clip.copy(local).invert().premultiply(camera.projectionMatrix)

@@ -65,6 +65,22 @@ export const plateLooks = {
     noise: 0.00557,
     pxPerDegree: 26.31433,
   },
+  dongnai: {
+    sun: [0.89221, 1.09604, 1.01176],
+    shade: [0.86568, 1.18134, 0.95298],
+    mid: 0.48147,
+    shoulder: 0.58315,
+    noise: 0.00381,
+    pxPerDegree: 26.31433,
+  },
+  tonkin: {
+    sun: [0.88086, 0.98714, 1.132],
+    shade: [0.8589, 0.99627, 1.14483],
+    mid: 0.37894,
+    shoulder: 0.53272,
+    noise: 0.00381,
+    pxPerDegree: 26.31433,
+  },
   dunkirk: {
     sun: [1.15119, 0.98186, 0.86696],
     shade: [0.97331, 1.0402, 0.98649],

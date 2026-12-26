@@ -42,7 +42,14 @@ export function mountCollection(entries: readonly Entry[], collections: Record<s
     import: 'default',
   })
 
+  const storageKey = '3diorama.collection'
   for (const [id, name] of Object.entries(collections)) choice.add(new Option(name, id))
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (saved && Object.hasOwn(collections, saved)) choice.value = saved
+  } catch {
+    // Offline files and browsers with storage disabled can still use the first option.
+  }
 
   const cards = entries.map((entry) => {
     const link = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement
@@ -68,10 +75,18 @@ export function mountCollection(entries: readonly Entry[], collections: Record<s
         : 'No models found'
     status.classList.toggle('empty', !!choice.value && count === 0)
   }
-  function changeCollection() {
+  function showCollection() {
     search.disabled = !choice.value
     search.value = ''
     filter()
+  }
+  function changeCollection() {
+    showCollection()
+    try {
+      localStorage.setItem(storageKey, choice.value)
+    } catch {
+      // Keep the selection for this session even when the browser refuses writes.
+    }
   }
   // Direct links and history can enter a collection without using the menu.
   function select(id: string) {
@@ -89,7 +104,7 @@ export function mountCollection(entries: readonly Entry[], collections: Record<s
   choice.onchange = changeCollection
   search.oninput = filter
   clear.onclick = reset
-  changeCollection()
+  showCollection()
 
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return

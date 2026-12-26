@@ -13,6 +13,8 @@ export const flights = {
   barbarossa: { height: 800, speed: 118 },
   kanal: { height: 900, speed: 130 },
   weser: { height: 1500, speed: 111 },
+  dongnai: { height: 1100, speed: 190 },
+  tonkin: { height: 850, speed: 105 },
   dunkirk: { height: 430, speed: 112 },
 } satisfies Record<Model['terrain'], { height: number; speed: number }>
 

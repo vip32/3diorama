@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, Path2D } from '@napi-rs/canvas'
 import {
   Group,
   Mesh,
@@ -10,13 +10,14 @@ import {
   type WebGLProgramParametersWithUniforms,
   type WebGLRenderer,
 } from 'three'
+import { fuselage, wingSkin } from '../src/a1hPaint'
 import { aircraftFinish, buildFinish } from '../src/finish'
 import { workshop } from '../src/geometry'
 import { cannonCover, sheet } from '../src/paint'
 import { weatheringDefaults } from '../src/settings'
 import { deposit, footTraffic, gunResidue } from '../src/weathering'
 
-Object.assign(globalThis, { document: { createElement: () => createCanvas(1, 1) } })
+Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
 test('raised gun covers follow the wing paint on both sides without remapping other fittings', () => {
   const { oval, fairing } = workshop(new Group())
@@ -148,6 +149,33 @@ test('exhaust, guns, foot traffic and grime occupy independent channels in the d
     )
   }
   assert.deepEqual(at(mask, 0.9, 0.12), [0, 0, 0, 0])
+})
+
+test('the Skyraider lower exhaust crosses the wing joint and only wraps under the lip', () => {
+  for (const side of [-1, 1]) {
+    const mask = (build: () => MeshStandardMaterial) =>
+      mounted(buildFinish(true, build)).uniforms.deposits.value.image
+    const body = mask(() => fuselage(side))
+    const upper = mask(() => wingSkin(side, true))
+    const lower = mask(() => wingSkin(side, false))
+    // Compare the soot channel on the two UV sheets at the same physical seams.
+    for (const [x, v, z] of [
+      [2.75, 2.045, 0.68],
+      [3.25, 1.85, 0.735],
+      [4, 1.857, 0.748],
+    ]) {
+      const u = (x - 2.36) / 3.84
+      const hull = at(body, x / 12, v / 3.38)[0]
+      const root = at(upper, u, z / 7.66)[0]
+      assert(root > 100 && Math.abs(root - hull) < 40, 'Soot discontinuity at station ' + x)
+      assert(at(upper, u, (z + 0.1) / 7.66)[0] > 0)
+      assert.equal(at(upper, u, (z + 0.6) / 7.66)[0], 0)
+      assert.equal(at(lower, u, z / 7.66)[0], 0)
+    }
+    const lip = (2.602 - 2.36) / 3.84
+    const underneath = at(lower, lip, 0.62 / 7.66)[0]
+    assert(underneath > 0 && Math.abs(underneath - at(upper, lip, 0.62 / 7.66)[0]) < 15)
+  }
 })
 
 test('the master scales every effect on the already mounted material and restores neutral values', () => {

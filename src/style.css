@@ -686,7 +686,8 @@ dialog a:hover,
     display: none;
   }
 }
-.badge.usaf {
+.badge.usaf,
+.badge.vnaf {
   display: inline-block;
   width: 35px;
   height: 20px;
@@ -703,7 +704,13 @@ dialog a:hover,
       transparent 15px
     );
 }
-.badge.usaf::after {
+.badge.vnaf {
+  background:
+    radial-gradient(circle, #142c50 0 8px, #b82220 8.5px 9.5px, transparent 10px),
+    linear-gradient(transparent 6px, #b82220 6px 9px, #fec333 9px 11px, #b82220 11px 14px, transparent 14px);
+}
+.badge.usaf::after,
+.badge.vnaf::after {
   content: '';
   position: absolute;
   inset: 2px 9px;

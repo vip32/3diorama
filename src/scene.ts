@@ -31,6 +31,10 @@ import kanal from '../assets/kanal.webp'
 import boulonnais from '../assets/boulonnais.webp'
 import weser from '../assets/weser.webp'
 import geest from '../assets/geest.webp'
+import dongnai from '../assets/dongnai.webp'
+import lowlands from '../assets/lowlands.webp'
+import tonkin from '../assets/tonkin.webp'
+import offshore from '../assets/offshore.webp'
 import dunkirk from '../assets/dunkirk.webp'
 import flotilla from '../assets/flotilla.webp'
 import river from '../assets/stalingrad.png'
@@ -408,6 +412,10 @@ export async function makeScene(
     farmland,
     beach,
     boats,
+    fieldsSouth,
+    rice,
+    gulf,
+    openSea,
   ] = await Promise.all([
     loader.loadAsync(channel),
     loader.loadAsync(weather),
@@ -429,6 +437,10 @@ export async function makeScene(
     loader.loadAsync(geest),
     loader.loadAsync(dunkirk),
     loader.loadAsync(flotilla),
+    loader.loadAsync(dongnai),
+    loader.loadAsync(lowlands),
+    loader.loadAsync(tonkin),
+    loader.loadAsync(offshore),
   ])
   // A single panorama with a tiled vertical aerial beneath it.
   const plates = {
@@ -438,6 +450,8 @@ export async function makeScene(
     kanal: [coast, hedges],
     weser: [lowerSaxony, farmland],
     dunkirk: [beach, boats],
+    dongnai: [fieldsSouth, rice],
+    tonkin: [gulf, openSea],
   }
   const air = daylight()
   const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map)
