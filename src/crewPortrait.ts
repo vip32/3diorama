@@ -1,5 +1,5 @@
 import { Group, MathUtils, Vector3 } from 'three'
-import { stationsFor, hardHelmet, type CrewPose, type CrewStation } from './crew'
+import { stationsFor, hardHelmet, helicopterCrew, type CrewPose, type CrewStation } from './crew'
 import { updateAviator } from './pilot'
 import { updateCrewBody } from './uh1hCrew'
 
@@ -8,6 +8,10 @@ import { updateCrewBody } from './uh1hCrew'
 // Aft stations use their own local axes.
 type SightLine = [azimuth: number, rise: number]
 const bearings: Record<string, SightLine[]> = {
+  ah1g: [
+    [0.613, -0.035],
+    [-0.586, -0.095],
+  ],
   bf110: [
     [1.06, -0.096],
     [-0.45, 0.26],
@@ -36,9 +40,11 @@ const bearings: Record<string, SightLine[]> = {
 // Keep all station coordinates relative to the person. The cabin seats
 // face outboard, and both the cockpit and airframe have their own offsets.
 export function aircraftCrew(root: Group, id: string) {
-  const helicopter = id === 'uh1h'
+  const helicopter = helicopterCrew(id)
   const headName = helicopter
-    ? 'SPH-4 and boom microphone'
+    ? id === 'ch47a'
+      ? 'APH-5A and boom microphone'
+      : 'SPH-4 and boom microphone'
     : hardHelmet(id)
       ? 'Flight helmet and sun visor'
       : 'Flying helmet and goggles'
@@ -68,7 +74,14 @@ export function aircraftCrew(root: Group, id: string) {
       const up = new Vector3(0, 1, 0).transformDirection(person.matrixWorld)
       const dip = head.getWorldPosition(new Vector3()).sub(centre).dot(up)
       centre.addScaledVector(up, Math.max(-0.048, dip - 0.054))
-      if (!helicopter) {
+      if (station === 'Flight engineer') {
+        // Look up through the forward half of the cargo hatch, clear of
+        // the curved hook carriage. Local -X points down to the load.
+        const axis = new Vector3(-1, 0.29, 0.04).transformDirection(person.matrixWorld)
+        centre.addScaledVector(up, 0.036)
+        return { centre, axis, span: 0.52, height: 0.43, lens: 78 }
+      }
+      if (!helicopter || id === 'ah1g') {
         const [angle, rise] = bearings[id]?.[station === 'Pilot' ? 0 : 1] ?? [0.92, 0.17]
         const axis = new Vector3(-Math.cos(angle), rise, Math.sin(angle)).transformDirection(
           person.matrixWorld,

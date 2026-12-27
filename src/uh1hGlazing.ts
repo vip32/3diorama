@@ -21,7 +21,7 @@ import { bowPaint, doorPaint, drab, enamel, lacquer } from './uh1hPaint'
 const { sin, PI, abs } = Math
 const strip = (path: (t: number) => P, n = 28) => Array.from({ length: n + 1 }, (_, i) => path(i / n))
 
-export function windows(root: T.Group, kit: FlightKit) {
+export function windows(root: T.Group, kit: FlightKit, identified = true) {
   const seal = paint('#201f1b', 0.84, 0.06)
   const frame = paint(drab, 0.69, 0.19)
   const rail = paint('#959485', 0.47, 0.66)
@@ -37,7 +37,7 @@ export function windows(root: T.Group, kit: FlightKit) {
     depthWrite: false,
     side: T.DoubleSide,
   })
-  hood.name = 'Perspex hood'
+  hood.name = identified ? 'Perspex hood' : 'Recovery airframe glazing'
   const green = new T.MeshPhysicalMaterial({
     color: '#0d604d',
     roughness: 0.14,
@@ -48,7 +48,7 @@ export function windows(root: T.Group, kit: FlightKit) {
     clearcoat: 0.77,
   })
   green.name = 'Green overhead sun panels'
-  const nose = bowPaint()
+  const nose = bowPaint(identified)
   const top = lacquer(3.12, 2.4, 524, 4823)
   for (const x of [0.21, 0.946, 1.52, 2.14, 2.74]) top.joint(x, 0, x, 2.4)
   for (const y of [0.22, 0.794, 1.2, 1.606, 2.18]) top.joint(0.15, y, 3.11, y)
@@ -173,7 +173,7 @@ export function windows(root: T.Group, kit: FlightKit) {
     rod(blade(0.5, 0.068), blade(0.5, 0.072), 0.008, rail, 0.008, 6)
     // Front doors retain the triangular vent panes. Outer cargo panels
     // run along the rails aft of the entirely open troop doorway.
-    const a = doorPaint(false, s)
+    const a = doorPaint(false, s, identified)
     const side = (x: number, y: number, d = 0): P => [x, y, s * (doorWidth(y) + d)]
     const back = 2.132
     function crewDoor(y0: number, y1: number, m: T.Material) {
@@ -226,7 +226,7 @@ export function windows(root: T.Group, kit: FlightKit) {
       rod([x - 0.026, y, s * (z + 0.042)], [x + 0.106, y + 0.012, s * (z + 0.042)], 0.014, rail, 0.009)
       rod([x, y, s * z], [x, y, s * (z + 0.049)], 0.014, rail)
     }
-    const b = doorPaint(true, s)
+    const b = doorPaint(true, s, identified)
     const slider = (u: number, v: number): P => [
       4.126 + 1.99 * u,
       0.705 + 1.422 * v,

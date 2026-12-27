@@ -48,7 +48,7 @@ test('All occupied seats have distinct heads and independent defaults', () => {
   assert.match(identityName(aviatorIdentity('f4', true)), /Illustrative/)
 })
 
-test('All fixed-wing heads leave both pupils clear and close both eyes at full squint', () => {
+test('Roster faces leave both pupils clear and close both eyes at full squint', () => {
   const kit = flightKit('usaf')
   const noses = new Set<number>()
   for (let id = 4; id < people.length; id++) {

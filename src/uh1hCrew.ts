@@ -2,7 +2,7 @@ import * as T from 'three'
 import { assemble, flightKit, type FlightKit } from './flightKit'
 import { helmet, setHeadgear } from './uh1hHelmet'
 import { seatedBody } from './seatedBody'
-import { crewStations, defaultCrewPose, type CrewPose, type HueyStation } from './crew'
+import { crewIdentity, defaultCrewPose, type CrewPose, type CrewStation } from './crew'
 import { assembleSkin, type Grip } from './crewContacts'
 import { doorStation } from './uh1hDoors'
 import { grid, section, workshop, type P } from './geometry'
@@ -31,18 +31,19 @@ function mm([x, y, z]: P): P {
   return [x * 1000, y * 1000, z * 1000]
 }
 
-function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, RigSide]) {
+function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, RigSide], prone: boolean) {
   const { cloth, leather, rubber } = k
   const parts = new T.Group()
   const { block, rod, tube, mesh } = workshop(parts)
   // Rotate each sole about its heel until it lies tangent to the pedal
   // or the doorway cross tube. Both soles now have two physical supports.
   const support = cabin ? doorStation.foot : pedal
-  const heel = cabin ? -310 : -532
-  const floor = cabin ? 740 - doorStation.position(1)[1] * 1000 : ground
+  const extended = cabin && k.aircraft === 'ch47a'
+  const heel = extended ? 78 : cabin ? -310 : -532
+  const floor = extended ? -930 : cabin ? 740 - doorStation.position(1)[1] * 1000 : ground
   const dx = heel - support.x * 1000,
     dy = floor - support.y * 1000
-  const tilt = Math.atan2(dy, dx) - Math.asin((support.radius * 1000) / Math.hypot(dx, dy))
+  const tilt = extended ? 0 : Math.atan2(dy, dx) - Math.asin((support.radius * 1000) / Math.hypot(dx, dy))
   for (const s of sides) {
     const z = 122 * s
     const shoe = (forward: number, up: number, across = 0): P => [
@@ -51,7 +52,7 @@ function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, Ri
       z + across,
     ]
     const ankle = new T.Vector3(...shoe(64, 82))
-    const knee = new T.Vector3(-345, 44, z)
+    const knee = extended ? new T.Vector3(prone ? -87 : -137 + 30 * s, -389, z) : new T.Vector3(-345, 44, z)
     const limb = limbs[s < 0 ? 0 : 1]
     limb.hip.set(-0.007, 0.066, 0.089 * s)
     limb.knee.copy(knee).multiplyScalar(0.001)
@@ -64,6 +65,15 @@ function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, Ri
       const t = 2 * PI * v
       const crease = 3.1 * sin(30 * u + 3 * sin(t + s)) + 1.8 * sin(55 * u + 2 * cos(t))
       const radius = 77 - 14 * u + crease + extra
+      if (extended) {
+        const slope = Math.atan2(knee.x + 7, 66 - knee.y)
+        const r = radius * cos(t)
+        return [
+          lerp(-7, knee.x, u) - r * cos(slope),
+          lerp(66, knee.y, u) - r * sin(slope),
+          s * (89 + 33 * u + radius * sin(t)),
+        ]
+      }
       return [-7 - 328 * u, Math.max(-6, 66 - 7 * u + radius * cos(t)), s * (89 + 33 * u + radius * sin(t))]
     }
     mesh(
@@ -76,7 +86,7 @@ function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, Ri
       k.lining,
     )
     trouserPocket(parts, k, thigh, s)
-    block([-346, 57, z], [130, 138, 122], cloth, 49)
+    block(extended ? knee.toArray() : [-346, 57, z], [130, 138, 122], cloth, 49)
     const axis = ankle.clone().sub(knee).normalize()
     const leg = (u: number, angle: number, radius: number): P => {
       const [x, y] = shin(u)
@@ -197,7 +207,11 @@ function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, Ri
 // control point is the SPH-4 pigtail socket. The last is fixed to the seat.
 function intercom(person: T.Group, head: T.Group, k: FlightKit, rig: CharacterRig) {
   const cable = () => {
-    const socket = new T.Vector3(0.042, -0.097, 0.06).applyQuaternion(head.quaternion).add(head.position)
+    const socket = (
+      k.aircraft === 'ch47a' ? new T.Vector3(0.127, -0.041, 0.046) : new T.Vector3(0.042, -0.097, 0.06)
+    )
+      .applyQuaternion(head.quaternion)
+      .add(head.position)
     const shoulder = new T.Vector3(0.105, 0.346, 0.18).applyMatrix4(rig.matrices[trunk.chest])
     const path = new T.CatmullRomCurve3([
       socket,
@@ -263,18 +277,23 @@ export function updateCrewBody(person: T.Group, pose: CrewPose) {
   poses.get(person)!(pose)
 }
 
-function airman(station: T.Group, kit: FlightKit, cabin: boolean, name: HueyStation) {
+export function airman(
+  station: T.Group,
+  kit: FlightKit,
+  cabin: boolean,
+  name: CrewStation,
+  grip?: (side: number) => Grip,
+) {
   const pilot = new T.Group()
   pilot.name = name
   pilot.userData.crew = true
   station.add(pilot)
-  const identity = crewStations.indexOf(name)
-  const k = personalKit(kit, identity)
-  const { limbs, shirt, cuffs } = seatedBody(pilot, k, identity, cabin, (side) =>
-    cabin ? doorStation.grip(side) : side < 0 ? cyclic : collective,
-  )
+  const identity = crewIdentity(kit.aircraft, name)
+  const k = personalKit(kit, identity, name)
+  const grips = grip ?? ((side: number) => (cabin ? doorStation.grip(side) : side < 0 ? cyclic : collective))
+  const { limbs, shirt, cuffs } = seatedBody(pilot, k, identity, name, cabin, grips)
   const head = helmet(pilot, k, identity)
-  const trousers = legs(pilot, k, cabin, limbs)
+  const trousers = legs(pilot, k, cabin, limbs, name === 'Flight engineer')
   const rig: CharacterRig = createCharacterRig({
     pelvis: new T.Vector3(0, 0.067, 0),
     lumbar: new T.Vector3(0, 0.161, 0),
@@ -284,9 +303,14 @@ function airman(station: T.Group, kit: FlightKit, cabin: boolean, name: HueyStat
     sides: limbs,
     clearance(joints) {
       const helmet = joints[trunk.head]
-      const seatY = cabin ? doorStation.position(1)[1] : height
+      const clearance =
+        k.aircraft === 'uh1h'
+          ? 2.025 - (cabin ? doorStation.position(1)[1] : height)
+          : k.aircraft === 'ah1g'
+            ? 0.8
+            : 1.04
       // Helmet envelope below the overhead rail, clear of the headrest.
-      if (helmet.y + seatY + 0.168 > 2.025 || (!cabin && helmet.x + 0.139 > 0.17)) return false
+      if (helmet.y + 0.168 > clearance || (!cabin && helmet.x + 0.139 > 0.17)) return false
       // The forward stick and door handles have to stay outside the
       // chest, and each elbow has to stay inside the seat's working room.
       if (joints[trunk.chest].x - 0.173 < (cabin ? -0.258 : -0.238)) return false
@@ -294,7 +318,7 @@ function airman(station: T.Group, kit: FlightKit, cabin: boolean, name: HueyStat
     },
   })
   const deform = [...shirt(rig), ...cuffs(rig), ...trousers(rig)]
-  let last = defaultCrewPose(name, 'Transit')
+  let last = defaultCrewPose(name, 'Transit', kit.aircraft)
   rig.solve(last)
   setHeadgear(head, last, rig.matrices[trunk.head])
   for (const part of deform) part(last, false)
@@ -327,7 +351,7 @@ export function crewman(parent: T.Group, k: FlightKit, side: number) {
 
 // Armoured seat and outboard sliding wing, TM 55-1520-210-10 fig. 2-3.
 // All the fittings here use mm relative to the top of the cushion.
-function seat(station: T.Group, k: FlightKit, side: number) {
+export function armouredSeat(station: T.Group, k: FlightKit, side: number) {
   const parts = new T.Group()
   const { rod, block, mesh, tube } = workshop(parts)
   const { steel, dark, web } = k
@@ -409,11 +433,12 @@ function seat(station: T.Group, k: FlightKit, side: number) {
       ),
       web,
     )
-    const b = s === side ? 299 : 253
+    const shield = s === side || k.aircraft === 'ah1g'
+    const b = shield ? 299 : 253
     const wing = (u: number, v: number, thickness: number): P => {
-      const x = 217 - u * (s === side ? 306 : 109)
+      const x = 217 - u * (shield ? 306 : 109)
       const upper = 560 - 24 * u - 43 * T.MathUtils.smoothstep(u, 0.79, 1)
-      const lower = s === side ? 144 + 56 * u : 134
+      const lower = shield ? 144 + 56 * u : 134
       return [x, lerp(lower, upper, v), s * (226 + thickness + (b - 226) * Math.min(u * 3, 1))]
     }
     for (const d of [0, 10])
@@ -440,11 +465,11 @@ function seat(station: T.Group, k: FlightKit, side: number) {
   assemble(station, parts)
 }
 
-function controls(station: T.Group, k: FlightKit, legend: T.Material) {
+export function flightControls(station: T.Group, k: FlightKit, legend?: T.Material) {
   const parts = new T.Group()
   const { rod, block, tube } = workshop(parts)
   const { rubber, dark, steel } = k
-  // Torque pedals have short pivoting risers. The boots rest on the bars.
+  // Directional pedals have short pivoting risers. The boots rest on the bars.
   for (const s of sides) {
     const z = 122 * s
     rod([-842, ground, z], [-801, -303, z], 13, dark)
@@ -455,6 +480,11 @@ function controls(station: T.Group, k: FlightKit, legend: T.Material) {
     rod(bar(-50), bar(50), pedal.radius * 1000, rubber)
   }
   // Dog-legged cyclic and the collapsible boot at its friction collar.
+  if (!legend) {
+    // The front Cobra station has side controls instead of a centre stick.
+    assemble(station, parts)
+    return
+  }
   block([-374, ground + 20, 0], [135, 43, 123], dark, 12)
   for (let i = 0; i < 5; i++) {
     const y = ground + 39 + 16 * i
@@ -478,13 +508,14 @@ function controls(station: T.Group, k: FlightKit, legend: T.Material) {
   rod([-282, 236, -31], [-281, 248, -31], 9, dark, 11, 10)
   rod([-273, 222, -52], [-272, 222, -62], 6, k.stripe)
   rod([-303, 214, -32], [-319, 193, -32], 5, steel, 3)
-  // Collective with twist throttle to the left of each seat. The control
+  // Collective, or the Chinook thrust rod, to the left of each seat. The control
   // box is canted toward the occupant, just beyond the gripping fingers.
   block([79, -217, 224], [147, 399, 63], dark, 12)
   rod(lever(105), lever(-173), 18, dark, 14, 16)
   rod(lever(-147), lever(-177), 24, steel, 21, 16)
   rod(mm(collective.start), mm(collective.end), collective.radius * 1000, rubber, 18, 20)
-  for (const x of [-178, -186, -192, -321, -329]) rod(lever(x), lever(x - 5), 21, dark, 21, 12)
+  const chinook = k.aircraft === 'ch47a'
+  if (!chinook) for (const x of [-178, -186, -192, -321, -329]) rod(lever(x), lever(x - 5), 21, dark, 21, 12)
   const tilt = -0.389
   block(lever(-352), [60, 64, 96], dark, 6).rotation.z = tilt
   const onBox = (u: number, v: number, h: number): P => {
@@ -495,6 +526,19 @@ function controls(station: T.Group, k: FlightKit, legend: T.Material) {
     grid(2, 2, (u, v) => [...onBox(u * 88, v * 52, 32.4), u, v], true),
     legend,
   )
+  if (chinook) {
+    for (const x of [11, 23, 72]) {
+      block(onBox(x, 26, 36), [13, 9, 10], rubber, 1.8).rotation.z = tilt
+      for (let i = -2; i <= 2; i++)
+        rod(onBox(x - 4, 26 + i * 2.35, 41), onBox(x + 4, 26 + i * 2.35, 41), 0.7, dark, 0.7, 6)
+    }
+    for (let i = 0; i < 5; i++)
+      rod(onBox(46, 26, 32 + 2 * i), onBox(46, 26, 34 + 2 * i), 9 - i, rubber, 8 - i, 12)
+    rod(onBox(46, 26, 41), onBox(46, 21, 51), 4, dark, 6, 12)
+    rod([-348, 102, 224], [-299, 84, 224], 6, dark, 5, 10)
+    assemble(station, parts)
+    return
+  }
   for (const u of [15, 44, 73]) {
     rod(onBox(u, 23, 32), onBox(u, 23, 36), 6, steel, 5.6, 6)
     if (u === 44) rod(onBox(u, 23, 36), onBox(u, 23, 47), 7, rubber, 6.6, 9)
@@ -507,8 +551,8 @@ function controls(station: T.Group, k: FlightKit, legend: T.Material) {
   assemble(station, parts)
 }
 
-export function flightDeck(root: T.Group) {
-  const k = flightKit('usaf', 'usaf', false, 'uh1h')
+export function armyKit(id: 'uh1h' | 'ah1g' | 'ch47a') {
+  const k = flightKit('usaf', 'usaf', false, id)
   k.badge = undefined
   k.helmet.name = 'Olive fibreglass'
   k.helmet.color.set('#636845')
@@ -520,14 +564,19 @@ export function flightDeck(root: T.Group) {
   k.edge.color.set('#35342e')
   k.visor.color.set('#252c2c')
   k.visor.metalness = 0.47
+  return k
+}
+
+export function flightDeck(root: T.Group) {
+  const k = armyKit('uh1h')
   const legend = collectivePlate()
   for (const s of sides) {
     const station = new T.Group()
     station.name = s < 0 ? 'Pilot station' : 'Copilot station'
     root.add(station)
     station.position.set(seatX, height, offset * s)
-    seat(station, k, s)
-    controls(station, k, legend)
+    armouredSeat(station, k, s)
+    flightControls(station, k, legend)
     airman(station, k, false, s < 0 ? 'Pilot' : 'Copilot')
     if (s < 0) {
       switches(station, k, false)

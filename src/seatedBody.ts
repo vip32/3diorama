@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { neckColour } from './crewFace'
+import { helicopterCrew, type CrewStation } from './crew'
 import { flightSuit } from './flightSuit'
-import type { FlightKit } from './flightKit'
+import { isJet, type FlightKit } from './flightKit'
 import { assembleSkin, fitTorso, grasp, type Grip } from './crewContacts'
 import type { RigSide } from './characterRig'
 
@@ -11,10 +12,11 @@ export function seatedBody(
   pilot: T.Group,
   k: FlightKit,
   identity: number,
+  station: CrewStation,
   rear: boolean,
   grip: (side: number) => Grip,
 ) {
-  const upright = k.aircraft === 'uh1h'
+  const upright = helicopterCrew(k.aircraft)
   const suit = new T.Group(),
     sleeves = new T.Group()
   // The US summer glove has a hide palm and a knit back. Earlier
@@ -41,7 +43,7 @@ export function seatedBody(
       toe: new T.Vector3(),
     }
   }
-  flightSuit(suit, sleeves, { ...k, skin }, rear, (side, elbow) => {
+  flightSuit(suit, sleeves, { ...k, skin }, rear, station, (side, elbow) => {
     const handle = grip(side)
     const index = side < 0 ? 0 : 1
     const arm = limbs[index]
@@ -63,7 +65,8 @@ export function seatedBody(
   const shirt = assembleSkin(torso, suit, ({ material, userData }) => {
     if (userData.upperSleeve) return 'sleeve'
     if (material === skin) return 'neck'
-    if (material === k.web || material === k.steel) return 'harness'
+    if (material === k.web && isJet(k.service) && !(upright && rear)) return 'restraint'
+    if (userData.harness || material === k.web || material === k.steel) return 'harness'
     return 'body'
   })
   if (upright) fitTorso(torso)

@@ -1,4 +1,4 @@
-import type { CrewAppearance } from './crew'
+import type { CrewAppearance, CrewStation } from './crew'
 
 // The identity key selects the same head and default appearance in the
 // cockpit, portrait and GLB. The first four IDs belong to the Huey.
@@ -15,7 +15,7 @@ type Hair = { brow: string; arch: number; hairs: number; stubble: number }
 type Colours = { neck: string; tan: string; iris: string }
 interface Identity {
   aircraft: string
-  rear?: boolean
+  station?: CrewStation
   name: string
   appearance: CrewAppearance
   shape: Shape
@@ -60,7 +60,7 @@ const roster: Identity[] = [
   },
   {
     aircraft: 'bf110',
-    rear: true,
+    station: 'Radio operator',
     name: 'Walter Kubisch',
     appearance: appearance(21, 0.25, 0.23, 0.17),
     shape: shape(0.11, 0.945, 1.023, 0.94, 1.002, 2.4, 0.74),
@@ -85,7 +85,7 @@ const roster: Identity[] = [
   },
   {
     aircraft: 'f4',
-    rear: true,
+    station: 'Backseater',
     name: 'Illustrative backseater',
     appearance: appearance(26, 0.29, 0.45, 0.08),
     shape: shape(0.14, 0.968, 0.979, 0.964, 1.01, 2.3, -0.88),
@@ -102,7 +102,7 @@ const roster: Identity[] = [
   },
   {
     aircraft: 'il2',
-    rear: true,
+    station: 'Rear gunner',
     name: 'Illustrative rear gunner',
     appearance: appearance(22, 0.47, 0.44, 0.49),
     shape: shape(0.02, 0.936, 0.975, 1.021, 1.009, 2.8, 0.66),
@@ -119,7 +119,7 @@ const roster: Identity[] = [
   },
   {
     aircraft: 'stuka',
-    rear: true,
+    station: 'Radio operator',
     name: 'Illustrative radio operator',
     appearance: appearance(23, 0.32, 0.17, 0.22),
     shape: shape(0.05, 0.987, 1.054, 0.994, 0.989, -1.4, -0.79),
@@ -206,6 +206,67 @@ const roster: Identity[] = [
     hair: hair('#4b382d', 4, 326, 22),
     colours: colours('#bf845e', '#e7bea0', '#63543d'),
   },
+  {
+    aircraft: 'ah1g',
+    name: 'Illustrative pilot',
+    appearance: appearance(28, 0.37, 0.51, 0.14),
+    shape: shape(0.18, 1.048, 0.982, 1.038, 1.012, 1.96, -0.46),
+    hair: hair('#513523', 5, 340, 24),
+    colours: colours('#ba7b57', '#e8b993', '#576c67'),
+  },
+  {
+    aircraft: 'ah1g',
+    station: 'Gunner',
+    name: 'Illustrative gunner',
+    appearance: appearance(23, 0.23, 0.48, 0.12),
+    shape: shape(0.062, 0.954, 1.033, 0.975, 1.007, -1.6, 0.73),
+    hair: hair('#443229', 8, 297, 18),
+    colours: colours('#ca8e6a', '#ebc6a9', '#65462e'),
+  },
+  {
+    aircraft: 'ch47a',
+    name: 'Illustrative pilot',
+    appearance: appearance(32, 0.33, 0.42, 0.13),
+    shape: shape(0.107, 1.084, 1.045, 1.056, 1.008, 1.85, 0.59),
+    hair: hair('#644537', 4, 351, 27),
+    colours: colours('#bf8165', '#e5c1ac', '#426072'),
+  },
+  {
+    aircraft: 'ch47a',
+    station: 'Copilot',
+    name: 'Illustrative copilot',
+    appearance: appearance(24, 0.28, 0.38, 0.08),
+    shape: shape(0.74, 0.977, 1.062, 1.08, 0.989, -1.68, -0.65),
+    hair: hair('#251913', 6, 310, 14),
+    colours: colours('#7b4c37', '#fff2e8', '#40291b'),
+  },
+  {
+    aircraft: 'ch47a',
+    station: 'Door gunner',
+    name: 'Illustrative door gunner',
+    appearance: appearance(21, 0.37, 0.57, 0.34),
+    shape: shape(0.29, 0.94, 1.017, 1.029, 1.005, -1.14, 0.24),
+    hair: hair('#3e281b', 8, 283, 17),
+    colours: colours('#a26b4e', '#e3b18d', '#564329'),
+  },
+  {
+    aircraft: 'ch47a',
+    station: 'Crew chief',
+    name: 'Illustrative crew chief',
+    appearance: appearance(26, 0.44, 0.49, 0.36),
+    shape: shape(0.101, 1.015, 0.97, 0.965, 0.997, 2.4, -0.33),
+    hair: hair('#774e35', 5, 326, 26),
+    colours: colours('#be8058', '#eab89b', '#60706c'),
+  },
+  {
+    aircraft: 'ch47a',
+    station: 'Flight engineer',
+    name: 'Illustrative flight engineer',
+    appearance: appearance(30, 0.41, 0.53, 0.29),
+    shape: shape(0.156, 1.066, 1.024, 1.049, 1.01, 0.35, -0.62),
+    hair: hair('#51332c', 4, 385, 25),
+    colours: colours('#ba7b54', '#efc39d', '#655238'),
+  },
 ]
 // Each profile defines a sculpt and corresponding skin, iris and brow colours.
 const huey = [
@@ -270,9 +331,15 @@ export const people = [
   ...roster.map(({ shape, hair, colours }) => ({ ...shape, ...hair, ...colours })),
 ]
 
-export function aviatorIdentity(aircraft: string, rear = false): number {
-  const index = roster.findIndex((person) => person.aircraft === aircraft && !!person.rear === rear)
-  if (index < 0) throw new RangeError('Missing crew assignment for ' + aircraft + (rear ? ' rear' : ' pilot'))
+export function aviatorIdentity(aircraft: string, station: CrewStation | boolean = 'Pilot'): number {
+  // Fixed-wing builders still pass a rear-seat flag. Helicopters have
+  // several distinct stations and the Cobra's gunner sits in front.
+  const index = roster.findIndex(
+    (person) =>
+      person.aircraft === aircraft &&
+      (typeof station === 'boolean' ? !!person.station === station : (person.station ?? 'Pilot') === station),
+  )
+  if (index < 0) throw new RangeError('Missing crew assignment for ' + aircraft + ' ' + station)
   return index + huey.length
 }
 

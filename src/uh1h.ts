@@ -11,7 +11,7 @@ import { windows } from './uh1hGlazing'
 import { doorMounts } from './uh1hDoors'
 import { cargo } from './uh1hCabin'
 
-function shell(root: T.Group) {
+export function shell(root: T.Group) {
   const skin = shellPaint()
   const parts = new T.Group()
   const { mesh, block, rod, oval, tube } = workshop(parts)

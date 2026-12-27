@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { CrewPose } from './crew'
 import { assemble, type FlightKit } from './flightKit'
 import { createCrewFace } from './crewFace'
+import { people } from './crewIdentities'
 import { grid, section, workshop, type P } from './geometry'
 
 const sides = [-1, 1]
@@ -23,10 +24,16 @@ export function setHeadgear(head: T.Object3D, pose: CrewPose, transform: T.Matri
 export function helmet(parent: T.Group, k: FlightKit, identity: number) {
   const head = new T.Group()
   parent.add(head)
-  head.name = 'SPH-4 and boom microphone'
+  const early = k.aircraft === 'ch47a'
+  head.name = early ? 'APH-5A and boom microphone' : 'SPH-4 and boom microphone'
   const parts = new T.Group()
   const { mesh, rod, tube, block, oval } = workshop(parts)
   const { helmet, steel, rubber, dark } = k
+  const tape = early ? k.web.clone() : k.web
+  if (early) {
+    tape.name = 'Cotton chin strap'
+    tape.color.set('#d7d1bb')
+  }
   function patch(mat: T.Material, n: number, m: number, fn: (u: number, v: number) => P, reverse = false) {
     mesh(
       grid(n, m, (u, v) => [...fn(u, v), u, v], reverse),
@@ -74,7 +81,7 @@ export function helmet(parent: T.Group, k: FlightKit, identity: number) {
     oval([7, -25, s * 87], [60, 66, 24], rubber)
     // The chin cup follows the lower jaw. The outer webbing runs
     // outboard of the cheek and under the ear pad at the retention point.
-    const jaw = [0, 4, 2, -6][identity]
+    const jaw = [0, 4, 2, -6][identity] ?? people[identity].chin + 43 * (people[identity].jaw - 1)
     const strap = new T.CatmullRomCurve3([
       new T.Vector3(-74, -123, 0),
       new T.Vector3(-72, -120, s * 19),
@@ -90,7 +97,7 @@ export function helmet(parent: T.Group, k: FlightKit, identity: number) {
       const lift = sin(PI * v)
       return [p.x + 21 * spread, p.y - 1.65 * lift - 3.2 * spread, p.z + s * lift * u * 1.6]
     }
-    patch(k.web, 32, 5, belt, s < 0)
+    patch(tape, 32, 5, belt, s < 0)
     for (const edge of [0, 1])
       tube(
         line(18, (u) => belt(u, edge)),
@@ -114,6 +121,16 @@ export function helmet(parent: T.Group, k: FlightKit, identity: number) {
     }
     for (const t of [0.6, 0.69]) rod(adjust(t, -0.12), adjust(t, 1.12), 1.25, steel)
     for (const v of [-0.12, 1.12]) rod(adjust(0.6, v), adjust(0.69, v), 1.35, dark)
+    if (early) {
+      // Earlier APH-5A. AWM REL35286.001 has a pale strap, press stud
+      // and the small oxygen-clip fittings ahead of both earphones.
+      rod([-20, -64, 77 * s], [-20, -64, 87 * s], 6.6, steel, 6.3, 16)
+      block([-42, -17, 111 * s], [16, 49, 7], dark, 2).rotation.z = 0.21
+      for (const y of [-32, -24, -16, -8, 0]) {
+        const x = -42 - (y + 17) * 0.21
+        rod([x - 6, y, 115 * s], [x + 6, y + 2, 115 * s], 1.3, steel, 1.3, 6)
+      }
+    }
     for (const [a, b] of [
       [1.39, -56],
       [1.78, -63],
@@ -150,7 +167,7 @@ export function helmet(parent: T.Group, k: FlightKit, identity: number) {
   function fairing(u: number, v: number, d = 0): P {
     const f = u * 2 - 1,
       a = f * 1.384,
-      y = lerp(33 - 21 * f * f, 145 - 98 * f * f, v)
+      y = early ? lerp(34 - 18 * f * f, 141 - 77 * f * f, v) : lerp(33 - 21 * f * f, 145 - 98 * f * f, v)
     const [x, , z] = shell(a, y)
     const q = 1 - T.MathUtils.smoothstep(y, 35, 147)
     return [x - (38 * q + 3 + d) * cos(a), y, z + (9 * q + 3 + d) * sin(a)]
@@ -207,8 +224,33 @@ export function helmet(parent: T.Group, k: FlightKit, identity: number) {
       2,
       dark,
     )
-  block([-140, -74, 1], [29, 30, 53], rubber, 10)
-  for (let i = -1; i <= 1; i++) rod([-154, -74 + i * 5, -14], [-154, -74 + i * 5, 14], 1.2, dark, 1.2, 6)
+  if (early) {
+    // M-33 type microphone with an oval grille and a rear earphone jack.
+    oval([-143, -74, 1], [14, 18, 31], dark)
+    for (let i = -3; i <= 3; i++)
+      rod(
+        [-155, -74 + i * 3, -15 + Math.abs(i) * 2],
+        [-155, -74 + i * 3, 15 - Math.abs(i) * 2],
+        0.85,
+        rubber,
+        0.85,
+        6,
+      )
+    rod([116, -39, 41], [131, -41, 47], 9, dark, 7, 12)
+    tube(
+      [
+        [42, -97, 60],
+        [76, -83, 87],
+        [112, -54, 65],
+        [127, -41, 46],
+      ],
+      2.8,
+      rubber,
+    )
+  } else {
+    block([-140, -74, 1], [29, 30, 53], rubber, 10)
+    for (let i = -1; i <= 1; i++) rod([-154, -74 + i * 5, -14], [-154, -74 + i * 5, 14], 1.2, dark, 1.2, 6)
+  }
   tube(
     [
       [6, -29, 126],

@@ -9,6 +9,8 @@ import { addF105Tanks } from './f105dTanks'
 import { addP51Tanks } from './p51Tanks'
 import { addHueyGunship } from './uh1hGunship'
 import { addTwinDoorGuns } from './uh1hTwins'
+import { inboardLaunchers } from './ah1gStores'
+import { supplyLoad, jeepLoad, recoveryLoad, coralLoad } from './ch47aCargo'
 import type { AircraftId } from './settings'
 
 type StoreBuilder = (group: Group, aircraft: Group) => void
@@ -60,6 +62,23 @@ export const loadouts: Partial<Record<AircraftId, Loadout[]>> = {
     { id: 'tanks', label: '2 fuel tanks', hide: named('500 lb GP bomb') },
     { id: 'bombs', label: '6 bombs', hide: named('Auxiliary fuel tank') },
     { id: 'empty', label: 'Empty racks', hide: named('500 lb GP bomb', 'Auxiliary fuel tank') },
+  ],
+  ah1g: [
+    { id: 'mixed', label: '38 rockets + 2 gun pods' },
+    {
+      id: 'rockets',
+      label: '76 rockets · 4 pods',
+      hide: named('M18A1 · minigun pod'),
+      add: inboardLaunchers,
+    },
+    { id: 'empty', label: 'Turret only', hide: named('M18A1 · minigun pod', 'M159 · 19 tubes') },
+  ],
+  ch47a: [
+    { id: 'coral', label: '105 mm howitzer + ammunition' },
+    { id: 'supplies', label: 'Netted supplies', hide: named(coralLoad), add: supplyLoad },
+    { id: 'jeep', label: 'M151A1 utility truck', hide: named(coralLoad), add: jeepLoad },
+    { id: 'recovery', label: 'UH-1 recovery', hide: named(coralLoad), add: recoveryLoad },
+    { id: 'empty', label: 'Empty hook', hide: named(coralLoad) },
   ],
   uh1h: [
     { id: 'slick', label: 'Slick · 2 door guns' },

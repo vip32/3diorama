@@ -12,6 +12,8 @@ const wakes: Record<
 > = {
   f4: [13.815, -0.213, 0.612, 0.415, 8.6, 0.09, 0.0027],
   uh1h: [6.097, 2.348, 0, 0.273, 2.25, 0.108, 0.0012],
+  ah1g: [6.82, 1.976, 0, 0.242, 2.1, 0.108, 0.0012],
+  ch47a: [13.69, 3.54, 1.345, 0.267, 2.4, 0.103, 0.0012],
   f105d: [19.634, 0, 0, 0.433, 9.1, 0.098, 0.003],
   f8e: [16.01, 0.2135, 0, 0.445, 8.2, 0.091, 0.0028],
   f5a: [14.308, 0, 0.308, 0.237, 6, 0.09, 0.0022],
@@ -52,7 +54,7 @@ export function exhaust() {
     // The short side stacks eject outboard before the slipstream draws
     // the hot gas aft. Parallel cones would run inside the wider cowling.
     // The Lightning’s two wakes follow the boom axes in the slipstream.
-    const splay = spacing === 0 || id === 'f4' || id === 'f5a' || id === 'p38' ? 0 : 0.095
+    const splay = spacing === 0 || id === 'f4' || id === 'f5a' || id === 'p38' || id === 'ch47a' ? 0 : 0.095
     root.updateWorldMatrix(true, false)
     local.copy(root.matrixWorld).invert().multiply(camera.matrixWorld)
     clip.copy(local).invert().premultiply(camera.projectionMatrix)

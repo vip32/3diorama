@@ -22,6 +22,8 @@ const plates: Record<Terrain, [string, number, number, number]> = {
   tonkin: ['tonkin.webp', 6, 0.89, 0.048],
   karst: ['karst.webp', 6, 0.89, 0.048],
   tayninh: ['tayninh.webp', 6, 0.89, 0.107],
+  vamco: ['vamco.webp', 6, 0.89, 0.036],
+  coral: ['coral.webp', 6, 0.89, 0.034],
   yankee: ['yankee.webp', 6, 0.89, 0.048],
   dunkirk: ['dunkirk.webp', 6, 0.89, 0.048],
 }

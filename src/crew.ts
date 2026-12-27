@@ -5,23 +5,26 @@ import { aviatorAppearance, aviatorIdentity } from './crewIdentities'
 export const crewStations = ['Door gunner', 'Crew chief', 'Pilot', 'Copilot'] as const
 export const crewPresets = ['Transit', 'Approaching landing zone', 'Banking turn'] as const
 export type HueyStation = (typeof crewStations)[number]
-export type CrewStation = HueyStation | 'Radio operator' | 'Rear gunner' | 'Backseater'
+export type CrewStation =
+  HueyStation | 'Gunner' | 'Flight engineer' | 'Radio operator' | 'Rear gunner' | 'Backseater'
 const flightPresets = ['Transit', 'Scan the sky', 'Instrument check', 'Banking turn'] as const
 export type CrewPreset = (typeof crewPresets)[number] | (typeof flightPresets)[number]
 
-export const presetsFor = (id: string) => (id === 'uh1h' ? crewPresets : flightPresets)
-export const hardHelmet = (id: string) => ['f4', 'f8e', 'f5a', 'f105d', 'mig21', 'a1h', 'uh1h'].includes(id)
+export const helicopterCrew = (id: string) => id === 'uh1h' || id === 'ah1g' || id === 'ch47a'
+export const presetsFor = (id: string) => (helicopterCrew(id) ? crewPresets : flightPresets)
+export const hardHelmet = (id: string) =>
+  helicopterCrew(id) || ['f4', 'f8e', 'f5a', 'f105d', 'mig21', 'a1h'].includes(id)
 export function stationsFor(id: string): readonly CrewStation[] {
   if (id === 'uh1h') return crewStations
+  if (id === 'ah1g') return ['Pilot', 'Gunner']
+  if (id === 'ch47a') return ['Pilot', 'Copilot', 'Door gunner', 'Crew chief', 'Flight engineer']
   if (id === 'bf110' || id === 'stuka') return ['Pilot', 'Radio operator']
   if (id === 'il2') return ['Pilot', 'Rear gunner']
   if (id === 'f4') return ['Pilot', 'Backseater']
   return ['Pilot']
 }
 export function crewIdentity(id: string, station: CrewStation) {
-  return id === 'uh1h'
-    ? crewStations.indexOf(station as HueyStation)
-    : aviatorIdentity(id, station !== 'Pilot')
+  return id === 'uh1h' ? crewStations.indexOf(station as HueyStation) : aviatorIdentity(id, station)
 }
 
 export interface CrewAppearance {
@@ -87,7 +90,9 @@ const stationPose: Record<HueyStation, { yaw: number; waist: number }> = {
 // Movement envelopes are in degrees in each seat frame. A gunner's
 // shoulders can turn further than a pilot restrained by the armoured seat.
 function limitsFor(station: CrewStation, id: string) {
-  if (id === 'uh1h') {
+  if (station === 'Flight engineer') return { twist: 0, lean: 2, sideLean: 3, yaw: 39, pitch: 18 }
+  if (id === 'ah1g') return { twist: 0, lean: 6, sideLean: 3, yaw: 53, pitch: 20 }
+  if (id === 'uh1h' || id === 'ch47a') {
     const twist = stationPose[station as HueyStation].waist
     return { twist, lean: twist ? 15 : 7, sideLean: twist ? 6 : 3, yaw: 60, pitch: 25 }
   }
@@ -125,19 +130,26 @@ const flightTurns: Record<string, number> = {
   p38: 21,
 }
 export function defaultCrewPose(station: CrewStation, preset: CrewPreset, id = 'uh1h'): CrewPose {
-  const huey = id === 'uh1h'
+  const helicopter = helicopterCrew(id)
   const rear = station !== 'Pilot'
-  const yaw = huey
-    ? stationPose[station as HueyStation].yaw
-    : rear
-      ? id === 'f4'
-        ? -17
-        : -32
-      : (flightTurns[id] ?? 19)
+  const yaw =
+    station === 'Flight engineer'
+      ? 0
+      : id === 'ah1g'
+        ? rear
+          ? -19
+          : 14
+        : helicopter
+          ? stationPose[station as HueyStation].yaw
+          : rear
+            ? id === 'f4'
+              ? -17
+              : -32
+            : (flightTurns[id] ?? 19)
   const waist = limitsFor(station, id).twist
   const pose: CrewPose = {
     ...defaultAppearance(crewIdentity(id, station)),
-    mask: huey ? 'removed' : 'fitted',
+    mask: helicopter ? 'removed' : 'fitted',
     lean: 0,
     sideLean: 0,
     visible: true,
@@ -151,7 +163,35 @@ export function defaultCrewPose(station: CrewStation, preset: CrewPreset, id = '
     intensity: 0.7,
   }
   const side = Math.sign(yaw)
-  if (!huey) {
+  if (station === 'Flight engineer') {
+    pose.visorUp = preset !== 'Transit'
+    pose.expression = 'focused'
+    pose.yaw = preset === 'Banking turn' ? -16 : 8
+    pose.pitch = preset === 'Approaching landing zone' ? 8 : 11
+    pose.eyePitch = -7
+    return pose
+  }
+  if (id === 'ah1g') {
+    // The pilot watches the turn from the high seat. The gunner checks
+    // the low side through the chin glazing, still holding the sight.
+    pose.pitch = rear ? -9 : -3
+    if (preset === 'Approaching landing zone') {
+      pose.yaw = rear ? -7 : 6
+      pose.lean = rear ? 5 : 2
+      pose.pitch = rear ? -13 : -4
+      pose.eyePitch = rear ? -7 : -3
+      pose.visorUp = true
+      pose.expression = 'focused'
+    } else if (preset === 'Banking turn') {
+      pose.yaw = rear ? -31 : -43
+      pose.eyeYaw = -5
+      pose.pitch = rear ? -12 : 7
+      pose.sideLean = -2
+      pose.expression = rear ? 'squint' : 'focused'
+    }
+    return pose
+  }
+  if (!helicopter) {
     const bounds = limitsFor(station, id)
     pose.pitch = rear ? (id === 'f4' ? -10 : 3) : hardHelmet(id) ? -5 : -2
     if (preset === 'Scan the sky' || preset === 'Banking turn') {
@@ -235,7 +275,7 @@ export function crewSession(id = 'uh1h') {
       const { min, max } = crewRange(station, key, id)
       next[key] = clamp(next[key], min, max)
     }
-    if (id === 'uh1h') next.mask = 'removed'
+    if (helicopterCrew(id)) next.mask = 'removed'
     overrides.set(station, next)
   }
   function select(name: CrewPreset) {

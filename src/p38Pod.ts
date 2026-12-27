@@ -4,7 +4,7 @@ import { assemble } from './flightKit'
 import { cockpit } from './p38Details'
 import { podPaint } from './p38PodPaint'
 import { gray } from './p38Paint'
-import { hull, podSections, skin } from './p38Shape'
+import { bow, hinge, hull, podSections, quarterX, skin, windshieldX } from './p38Shape'
 
 const tau = Math.PI * 2
 const keel = (x: number) => section(podSections, x)[1]
@@ -151,8 +151,12 @@ export function pod(root: T.Group) {
         272,
         72,
         (u, v) => {
-          // Cluster stations at the small-radius nose cap.
-          const x = 0.063 + (5.96 - 0.063) * u ** 1.32
+          // Retain the close nose stations outside the cockpit cutout.
+          const i = Math.round(u * 272)
+          let x = 0.063 + (5.96 - 0.063) * u ** 1.32
+          if (i >= 140 && i <= 172) x = windshieldX((i - 140) / 32)
+          else if (i > 172 && i < 196) x = bow + ((hinge - bow) * (i - 172)) / 24
+          else if (i >= 196 && i <= 228) x = quarterX((i - 196) / 32)
           const [p, t] = hull(x, v, s)
           return [...p, x / 6, t / 2.5]
         },

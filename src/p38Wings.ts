@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { assemble } from './flightKit'
 import { grid, paint, workshop, type P } from './geometry'
 import { skin } from './p38Shape'
-import { gray } from './p38Paint'
+import { gray, od } from './p38Paint'
 import {
   aileron,
   boomJoint,
@@ -18,7 +19,6 @@ import {
   tailLeading,
   tailMiddle,
   tailSpan,
-  tailTrim,
   tailWidth,
   tipJoint,
 } from './p38WingShape'
@@ -212,6 +212,70 @@ function fittings(root: T.Group) {
   }
 }
 
+// The pair moves with the elevator. Scale the plan views against its
+// 45-inch combined chord with the stabilizer. The arm height is estimated
+// from photographs. The trim pushrod runs inside the hinge gap.
+function elevatorBalances(root: T.Group) {
+  const parts = new T.Group()
+  const { mesh, block, rod } = workshop(parts)
+  const hardware = paint('#77796e', 0.49, 0.53)
+  hardware.name = 'Elevator balance fasteners'
+  const foot = tailHinge + 0.089
+  const weight = tailHinge - 0.1524
+  const axis = tailHeight(0, 0, 1)
+  for (const face of [1, -1]) {
+    const finish = paint(face > 0 ? od : gray, 0.56, 0.23)
+    finish.name = face > 0 ? 'Upper elevator mass balance' : 'Lower elevator mass balance'
+    const skin = (x: number) => tailHeight((x - tailLeading) / tailChord, 0, face)
+    // The saddle follows the slope of the elevator, clear of the hinge.
+    const base = skin(foot)
+    const slope = (skin(foot + 0.08) - skin(foot - 0.08)) / 0.16
+    block([foot, base, 0], [0.166, 0.012, 0.14], finish, 0.005).rotation.z = Math.atan(slope)
+    for (const dx of [-0.064, 0.064]) {
+      const x = foot + dx
+      const y = base + slope * dx
+      for (const z of [-0.052, 0.052]) {
+        rod([x, y + face * 0.005, z], [x, y + face * 0.0075, z], 0.007, hardware, 0.005, 10)
+      }
+    }
+
+    // Forward-raked, streamlined arm with a flared root and a narrow
+    // trailing edge. Its outer end seats inside the weight.
+    const height = axis + face * 0.33
+    mesh(
+      grid(
+        14,
+        20,
+        (u, v) => {
+          const c = cos(angle * v)
+          const flare = (1 - u) ** 14
+          const x = foot + (weight - foot) * u - (0.055 - 0.011 * u + 0.012 * flare) * c
+          const y = base + (height - base) * u
+          const z = (0.018 - 0.005 * u + 0.016 * flare) * sin(angle * v) * (1 + 0.29 * c)
+          return [x, y, z, u, v]
+        },
+        face > 0,
+      ),
+      finish,
+    )
+    // Rounded nose, maximum girth ahead of the arm, tapering aft.
+    mesh(
+      grid(
+        30,
+        20,
+        (u, v) => {
+          const x = weight - 0.2032 * cos(PI * u)
+          const r = 0.033 * sin(PI * u) * (1 + 0.3 * cos(PI * u))
+          return [x, height + r * cos(angle * v), r * sin(angle * v), u, v]
+        },
+        true,
+      ),
+      finish,
+    )
+  }
+  assemble(root, parts, 1)
+}
+
 function stabilizer(root: T.Group) {
   const { mesh } = workshop(root)
   const spanwise = [
@@ -240,13 +304,7 @@ function stabilizer(root: T.Group) {
       ).name = 'Horizontal stabilizer and elevator'
     }
   }
-  const { rod, oval } = workshop(root)
-  const alloy = paint('#777869', 0.52, 0.45)
-  // Teardrop fairing for the central trim drive.
-  const h = tailHeight((tailHinge - tailLeading) / tailChord, 0, 1)
-  oval([tailHinge, h, 0], [0.18, 0.032, 0.037], paint('#52523a', 0.6))
-  rod([tailHinge + 0.1, h + 0.012, 0], [tailTrim, 0.535, 0], 0.009, alloy)
-  rod([tailTrim, 0.535, 0], [tailTrim + 0.028, 0.506, 0], 0.012, alloy)
+  elevatorBalances(root)
 }
 
 export function wings(root: T.Group) {

@@ -8,6 +8,8 @@ import { buildThunderchief } from './f105d'
 import { buildCrusader } from './f8e'
 import { rotorExposure } from './uh1hRotors'
 import { buildHuey } from './uh1h'
+import { buildCobra } from './ah1g'
+import { buildChinook, rotorExposure as chinookExposure } from './ch47a'
 import { buildSkyraider } from './a1h'
 import { buildMig21 } from './mig21'
 import { buildBf110 } from './bf110'
@@ -74,6 +76,8 @@ export interface Model {
     | 'yankee'
     | 'karst'
     | 'tayninh'
+    | 'vamco'
+    | 'coral'
   defaults: Settings
   adjustableDive: boolean
   views: Record<string, View>
@@ -562,6 +566,89 @@ export const models: Model[] = [
       nose: [-1.52, -0.003, 8.1, 4.59, 77],
       chase: [2.306, 0.252, 12.58, 7.12, 66],
       underside: [-0.384, -0.69, 14.3, 8.09, 67],
+    },
+  },
+  {
+    id: 'ah1g',
+    collection: 'vietnam',
+    name: 'AH-1G Cobra',
+    maker: 'Bell',
+    service: 'U.S. Army',
+    setting: 'Tây Ninh',
+    era: 'Late 1969',
+    badge: 'usaf',
+    article:
+      '“Kentucky Woman” banks over the Vàm Cỏ Đông. In the front seat the gunner looks out below the pilot’s line of sight. The shark mouth and light-coloured chin turret identify D Troop’s 68-17040.',
+    note: 'Jack Nemeyer photographed the mixed load on the ground. The flight, crew, side markings and alternate loads are interpretations. Army markings follow wartime photographs.',
+    reference: [
+      'D Troop · Kentucky Woman',
+      'https://www.centaursinvietnam.org/WarStories/WarDiscussions/D_CentaurAircraftPhotos.html#ah1g040Kentucky',
+    ],
+    morePhotos: ['Bell AH-1 Cobra', 'https://en.wikipedia.org/wiki/Bell_AH-1_Cobra'],
+    span: 8.15934,
+    length: 15.131,
+    rotors: { diameter: 13.4112, exposure: (root) => rotorExposure(root, 1677) },
+    engine: 'Lycoming T53-L-13 turboshaft',
+    configuration: 'Pilot and gunner in tandem',
+    build: buildCobra,
+    file: 'Bell-AH-1G-Cobra',
+    occlusion: 'ah1g.bin',
+    terrain: 'vamco',
+    defaults: factory.ah1g,
+    adjustableDive: true,
+    target: [-1.25, 0.036, 0],
+    cockpit: [-4.14, -0.047, 0],
+    probe: [-3.34, 0.39, 0],
+    wingSurface: -0.6,
+    views: {
+      formation: [-0.687, 0.108, 12.22, 6.84, 69],
+      cockpit: [-0.47, 0.12, 3.54, 1.99, 85],
+      pilot: [-0.62, 0.073, 0.94, 0.644, 81],
+      instruments: [1.525, 0.304, 0.748, 0.449, 26],
+      profile: [3.11, 0.026, 14.8, 8.32, 93],
+      nose: [-1.52, -0.048, 8.1, 4.59, 78],
+      chase: [2.26, 0.209, 12.8, 7.24, 72],
+      underside: [-0.453, -0.723, 14, 7.9, 64],
+    },
+  },
+  {
+    id: 'ch47a',
+    collection: 'vietnam',
+    name: 'CH-47A Chinook',
+    maker: 'Boeing Vertol',
+    service: 'U.S. Army',
+    setting: 'Fire Support Base Coral',
+    era: '12 May 1968',
+    badge: 'usaf',
+    article:
+      'As Australian gunners establish Fire Support Base Coral, a Chinook approaches with a 105 mm howitzer and a net of supplies slung below it. A flight engineer watches the hook through the cargo floor.',
+    note: 'Keith Foster photographed the delivery for 102 Field Battery. The A variant, crew, sling lengths and alternative loads are illustrative. Army markings follow period photographs. The serial is unknown.',
+    reference: ['Australian War Memorial · Coral', 'https://www.awm.gov.au/collection/C270405'],
+    morePhotos: ['Boeing CH-47 Chinook', 'https://en.wikipedia.org/wiki/Boeing_CH-47_Chinook'],
+    span: 17.83857,
+    length: 27.463,
+    rotors: { diameter: 18.015, exposure: chinookExposure },
+    engine: '2 × Lycoming T55-L-7 turboshafts',
+    configuration: 'Five crew, tandem rotors',
+    build: buildChinook,
+    file: 'Boeing-Vertol-CH-47A-Chinook',
+    occlusion: 'ch47a.bin',
+    terrain: 'coral',
+    defaults: factory.ch47a,
+    adjustableDive: true,
+    target: [-0.6, 0, 0],
+    cockpit: [-6.24, -0.05, 0],
+    probe: [-6.15, 0.65, 0],
+    wingSurface: -1.32,
+    views: {
+      formation: [-0.54, -0.084, 21, 11.84, 73],
+      cockpit: [-0.99, 0.032, 5.2, 2.92, 81],
+      pilot: [-2.27, 0.072, 1.19, 0.77, 81],
+      instruments: [1.23, 0.45, 0.99, 0.63, 24],
+      profile: [3.102, 0.023, 25.8, 14.6, 91],
+      nose: [-1.44, -0.058, 18.5, 10.4, 79],
+      chase: [2.39, 0.255, 22.87, 12.75, 66],
+      underside: [-0.26, -0.79, 25.2, 14.17, 74],
     },
   },
   {

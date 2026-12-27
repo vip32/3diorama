@@ -81,7 +81,7 @@
       <div id="view" aria-busy="true">
         <canvas
           tabindex="0"
-          aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+          aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight"
           aria-label="Interactive aircraft diorama. Drag to orbit, scroll or use plus and minus to zoom, right drag to pan."
         ></canvas>
         <div id="grid" hidden></div>
@@ -104,27 +104,18 @@
           >
             <i data-lucide="layout-grid"></i>
           </a>
-          <div id="modelSwitch" class="glass" role="group" aria-label="Aircraft in this collection">
-            <button
-              id="prevModel"
-              class="icon"
-              aria-label="Previous aircraft"
-              aria-keyshortcuts="Shift+ArrowLeft"
-              title="Previous aircraft (Shift + ←)"
-            >
-              <i data-lucide="chevron-left"></i>
-            </button>
-            <span id="switchLabel"><b id="switchName"></b><small id="switchCount"></small></span>
-            <button
-              id="nextModel"
-              class="icon"
-              aria-label="Next aircraft"
-              aria-keyshortcuts="Shift+ArrowRight"
-              title="Next aircraft (Shift + →)"
-            >
-              <i data-lucide="chevron-right"></i>
-            </button>
-          </div>
+          <label id="modelSwitch" class="glass picker" for="modelSelect">
+            <span id="switchName" aria-hidden="true"></span>
+            <small id="switchCount" aria-hidden="true"></small>
+            <i data-lucide="chevron-down"></i>
+            <select
+              id="modelSelect"
+              aria-label="Aircraft in this collection"
+              aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+              title="Switch aircraft (Shift + ← / →)"
+              disabled
+            ></select>
+          </label>
         </div>
         <div class="bar-end">
           <div id="sceneChoices" class="glass" role="group" aria-label="Scene variations">
@@ -660,7 +651,7 @@
             <dd>
               <i data-lucide="layers" role="img" aria-label="Layers menu"></i> or <kbd>←</kbd><kbd>→</kbd>
             </dd>
-            <dt>Switch models</dt>
+            <dt>Switch aircraft</dt>
             <dd><kbd>Shift</kbd> + <kbd>←</kbd><kbd>→</kbd></dd>
             <dt>Random scene</dt>
             <dd><i data-lucide="shuffle" role="img" aria-label="Shuffle button"></i></dd>

@@ -213,5 +213,24 @@ export function tailplane(upper: boolean) {
       wear((tailChord - tailWidth(z)) / 2 + random() * 0.064, y(z), 0.47)
     p.stain(0.37, y(2.429), 0.5, 0.17, '#372e251f')
   }
+  if (!upper) {
+    // Underside access covers ahead of the balance and along the
+    // control runs. Only the port side carries the two aft covers.
+    p.panel(0.408, centre - 0.067, 0.154, 0.134)
+    for (const [x, z] of [
+      [0.227, -0.406],
+      [0.227, 0.406],
+      [0.529, 0.673],
+      [0.529, 1.203],
+    ]) {
+      p.panel(x - 0.044, centre + z - 0.14, 0.088, 0.28)
+      for (const side of [-1, 1]) {
+        const row = x + side * 0.027
+        rivets(row, centre + z - 0.083, row, centre + z + 0.083, 0.041, 0.005)
+      }
+    }
+    p.disk('#ab3528', 0.098, centre + 0.112, 0.031)
+    p.disk(gray, 0.098, centre + 0.112, 0.018)
+  }
   return p.finish(0.46)
 }

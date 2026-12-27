@@ -1,50 +1,15 @@
 import * as T from 'three'
-import { canopyFrames } from './canopy'
+import { hood, hatchHardware } from './p38Canopy'
 import { assemble, flightKit } from './flightKit'
 import { grid, paint, workshop, type P } from './geometry'
 import { crewStation, instruments } from './instruments'
-import { back, front, pane, skin } from './p38Shape'
+import { back, front, pane } from './p38Shape'
 
 export const seatAt: P = [3.51, 0.115, 0]
 const sides = [1, -1]
 const floor = -0.2
 const wall = 2.67
 const bulkhead = 3.885
-
-// With the canopy closed the curved roof hatch sits between two
-// transverse bows. Both roll-down side lights have diagonal stiffeners.
-function hood(parent: T.Group, kit: ReturnType<typeof flightKit>) {
-  const { mesh } = workshop(parent)
-  const glass = new T.MeshPhysicalMaterial({
-    color: '#a7bcc0',
-    roughness: 0.065,
-    metalness: 0.21,
-    transparent: true,
-    opacity: 0.178,
-    clearcoat: 1,
-    depthWrite: false,
-  })
-  mesh(
-    grid(140, 72, (u, v) => [...pane(front + (back - front) * u, v), u, v]),
-    glass,
-  ).name = 'Perspex hood'
-  canopyFrames(parent, kit, pane, (bar) => {
-    for (const v of [0, 1]) {
-      const inward = v ? -1 : 1
-      bar((u) => [front + 0.003 + (back - front - 0.006) * u, v], 0.016)
-      bar((u) => [front + 0.012 + (3.2 - front - 0.012) * u, v + 0.246 * inward], 0.014)
-      bar((u) => [3.2 + 0.717 * u, v + 0.246 * inward], 0.012)
-      for (const q of [0, 1]) {
-        bar((u) => [3.254 + 0.615 * u, v + inward * (0.011 + 0.224 * (q ? u : 1 - u))], 0.0065, '#746e53')
-      }
-    }
-    for (const x of [3.2, 3.239, 3.89, 3.927]) bar((u) => [x, u], 0.014)
-    // Narrow retaining strip across the top hatch, then the metal spine
-    // supporting the feed-through insulator on the fixed rear hood.
-    bar((u) => [3.55, 0.246 + 0.508 * u], 0.007, '#6d704d')
-    bar((u) => [3.927 + 0.797 * u, 0.5], 0.017)
-  })
-}
 
 export function cockpit(parent: T.Group) {
   const kit = flightKit('usaaf', 'p38', true)
@@ -108,11 +73,6 @@ export function cockpit(parent: T.Group) {
       block([x, y - 0.025, z - 0.012 * s], [0.064, 0.042, 0.024], interior, 0.005)
       rod([x, y - 0.024, z - 0.022 * s], [x, y - 0.024, z - 0.027 * s], 0.007, metal, 0.007, 6)
     }
-    for (const x of [3.275, 3.823]) {
-      const [a, b, c] = pane(x, s > 0 ? 0.245 : 0.755)
-      rod([a - 0.029, b, c], [a + 0.029, b, c], 0.015, frame)
-      rod([a - 0.017, b, c], [a + 0.017, b, c], 0.016, metal)
-    }
   }
   mesh(
     grid(18, 1, (u, v) => {
@@ -135,11 +95,12 @@ export function cockpit(parent: T.Group) {
   )
   // Coaming reaches beneath the sight, but stops short of the panel face.
   mesh(
-    grid(28, 6, (u, v) => {
+    grid(28, 24, (u, v) => {
       const x = front + 0.008 + 0.558 * u
       const y = 0.454 + 0.025 * u
-      const z = Math.min(skin(x, Math.min(y, 0.444)), pane(x, 0.053)[2])
-      return [x, y, z * (1 - 2 * v), u, v]
+      const [, sill, width] = rail(x, 1)
+      const side = 1 - 2 * v
+      return [x, y - (y - sill) * Math.abs(side) ** 5, width * side, u, v]
     }),
     black,
   )
@@ -195,7 +156,15 @@ export function cockpit(parent: T.Group) {
   )
   // Rear equipment shelf. Paired transmitters alongside a bank of three
   // receivers with terminal blocks, top access covers and connecting leads.
-  for (const s of sides) block([4.107, 0.449, 0.13 * s], [0.466, 0.034, 0.025], metal, 0.003)
+  block([4.11, 0.421, 0], [0.486, 0.027, 0.39], interior, 0.005)
+  for (const s of sides) {
+    block([4.107, 0.449, 0.13 * s], [0.466, 0.034, 0.025], metal, 0.003)
+    for (const x of [3.925, 4.12, 4.305]) {
+      const y = rail(x, s)[1]
+      block([x, (0.418 + y) / 2, 0.168 * s], [0.025, 0.418 - y, 0.024], interior, 0.003)
+      rod([x - 0.012, y, 0.235 * s], [x, 0.412, 0.17 * s], 0.006, frame)
+    }
+  }
   for (const [x, count, width, length, height] of [
     [4.005, 2, 0.157, 0.211, 0.184],
     [4.228, 3, 0.104, 0.196, 0.146],
@@ -218,7 +187,7 @@ export function cockpit(parent: T.Group) {
             [face + 0.012, top - 0.064, z],
             [4.378, top - 0.06, z],
             [4.415, 0.478, z],
-            [4.37, 0.424, z],
+            [4.339, 0.424, z],
           ],
           0.004,
           pad,
@@ -231,11 +200,8 @@ export function cockpit(parent: T.Group) {
       rod([x, 0.541, 0.16 * s], [x, 0.541, 0.171 * s], 0.006, brass, 0.006, 6)
     }
   }
-  // Mirror fairing on the hatch, silvered face towards the pilot.
-  const hoodY = pane(3.432, 0.5)[1]
-  oval([3.43, hoodY + 0.017, 0], [0.077, 0.059, 0.095], frame)
-  oval([3.474, hoodY + 0.033, 0], [0.033, 0.043, 0.081], black)
-  oval([3.483, hoodY + 0.034, 0], [0.026, 0.038, 0.073], metal)
+
+  hatchHardware(parts, frame, metal, black)
   // Tension tube behind the hinge, porcelain IN-88, lead-in through
   // the centre spine of the two-piece fixed hood and down to the set.
   const y = pane(3.96, 0.5)[1]
@@ -253,7 +219,7 @@ export function cockpit(parent: T.Group) {
       [4.427, 0.804, 0],
       [4.39, gland + 0.024, 0],
       [4.39, gland - 0.012, 0],
-      [4.296, 0.602, 0],
+      [4.341, 0.547, 0],
     ],
     0.002,
     black,

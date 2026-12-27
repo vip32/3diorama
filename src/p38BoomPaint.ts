@@ -49,12 +49,53 @@ function jaw(p: Sheet) {
   c.lineWidth = 0.009
   c.stroke(mouth)
   c.save()
-  c.translate(2.245, sideV(2.245, 0.107))
+  c.translate(2.35, sideV(2.35, 0.115))
   c.rotate(-0.179)
   p.path('#24221e', 'M-.24 -.023 Q-.055 .02 .255 -.028 Q-.013 .118 -.24 -.023')
   p.path('#bfbbb0', 'M-.18 .006 Q-.077 .095 .166 .002 Q-.025 .038 -.18 .006')
   p.disk(black, -0.089, 0.027, 0.02)
   c.restore()
+}
+
+// Polished patches on the two faces visible from the cockpit let the
+// pilot check the nose wheel. Preserve the curvature of the parent sheet.
+function wheelMirror(p: Sheet) {
+  const y = sideV(2.7, -0.193)
+  for (const ctx of [p.c, p.metal]) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(2.7, y, 0.2, 0.124, 0, 0, Math.PI * 2)
+    ctx.fillStyle = ctx === p.c ? '#d2d1c7' : '#8035c4'
+    ctx.fill()
+    ctx.lineWidth = 0.006
+    ctx.strokeStyle = ctx === p.c ? '#686650' : '#80537c'
+    ctx.stroke()
+    ctx.restore()
+  }
+}
+
+// Oval drain cover beneath the oil cooler, with a retained centre plug.
+function drainCover(p: Sheet) {
+  const x = 2.24,
+    y = sideV(x, -0.755)
+  for (const ctx of [p.c, p.metal]) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(x, y, 0.086, 0.053, 0.18, 0, Math.PI * 2)
+    ctx.strokeStyle = ctx === p.c ? '#282725c7' : '#408137'
+    ctx.lineWidth = 0.005
+    ctx.stroke()
+    ctx.restore()
+  }
+  for (const i of [-1, 0, 1]) {
+    const cx = x + 0.062 * i,
+      cy = y + 0.011 * i
+    const radius = i ? 0.006 : 0.018
+    p.profile.fastener(cx, cy, radius)
+    p.disk(black, cx, cy, radius)
+    p.disk('#909086', cx, cy - 0.001, radius * 0.76)
+    p.line(black, cx, cy - radius * 0.55, cx, cy + radius * 0.55, 0.003)
+  }
 }
 
 // Outer sheets differ in the direction of their lettering. Inner
@@ -86,9 +127,14 @@ export function boomPaint(s: number) {
   for (const [i, x] of rings.entries()) {
     const top = crownV(x)
     const bottom = keelV(x)
-    joint(x, top - 0.009, x, bottom + 0.009, i < 6 ? 0.0046 : 0.003)
+    // The shroud scoop and its mounting plate cross this frame station.
+    if (i === 1) {
+      joint(x, top - 0.009, x, 0.86)
+      joint(x, 1.095, x, bottom + 0.009)
+    } else joint(x, top - 0.009, x, bottom + 0.009, i < 6 ? 0.0046 : 0.003)
     if (i < 6) {
       for (let v = top + 0.045; v < bottom; v += 0.145) {
+        if (i === 1 && v > 0.86 && v < 1.095) continue
         const cx = x + 0.017
         p.profile.fastener(cx, v, 0.009)
         p.disk('#272823c9', cx, v, 0.009)
@@ -108,13 +154,24 @@ export function boomPaint(s: number) {
       )
     }
   }
-  for (const v of [0.574, 0.782, 1.477, 1.84]) joint(1.88, v, 3.918, v)
+  for (const v of [0.574, 1.477, 1.84]) joint(1.88, v, 3.918, v)
+  for (const v of [0.86, 1.095]) {
+    joint(2.025, v, 2.98, v)
+    for (let i = 0; i < 9; i++) {
+      const x = 2.047 + 0.114 * i
+      const y = v + (v < 1 ? 0.014 : -0.014)
+      p.profile.fastener(x, y, 0.006)
+      p.disk('#26271edb', x, y, 0.006)
+      p.disk('#b8b6a5af', x - 0.001, y - 0.001, 0.004)
+    }
+  }
+  joint(2.025, 0.86, 2.025, 1.095)
   for (const x of [2.171, 2.759, 3.27]) {
     panel(x - 0.106, 0.372, 0.216, 0.145, 0.024)
-    panel(x - 0.098, 1.893, 0.196, 0.137, 0.018)
+    if (x > 2.4) panel(x - 0.098, 1.893, 0.196, 0.137, 0.018)
     rivets(x - 0.104, 0.694, x + 0.1, 0.694, 0.052)
   }
-  panel(2.52, 0.829, 0.345, 0.157, 0.037)
+  panel(1.96, 0.827, 0.058, 0.111, 0.01)
   panel(3.393, 1.039, 0.245, 0.37, 0.017)
   text('OIL', 2.176, 0.464, 0.03, black, 0.82, s < 0)
   text('CAUTION', 3.508, 1.164, 0.02, black, 0.86, s < 0)
@@ -144,6 +201,7 @@ export function boomPaint(s: number) {
   // The chin scoop spans the two sheets. Its forward edge runs through
   // the broad part of the mouth at the same girth on both sides.
   jaw(p)
+  drainCover(p)
   if (s) {
     starBars(p, 6.059, sideV(6.059, 0.063), 0.268)
     text('R', 7.111, sideV(7.111, 0.16) + 0.235, 0.47, white, 0.813, s < 0)
@@ -162,13 +220,15 @@ export function boomPaint(s: number) {
   deposit(p, s, smoke(1, 1))
   deposit(p, s, smoke(0.74, 0.83), { colour: [187, 174, 144] })
   for (const x of [2.364, 2.966, 3.904, 4.251, 6.12]) {
-    for (const h of [-0.35, -0.18, 0.06]) runback(p, x, sideV(x, h), 0.419 + random() * 0.417, 0.031)
+    for (const h of [-0.35, -0.18, x < 2.4 ? -0.016 : 0.06])
+      runback(p, x, sideV(x, h), 0.419 + random() * 0.417, 0.031)
     for (let j = 0; j < 20; j++) wear(x + 0.015 * random(), 0.6 + random() * 0.933, 0.31)
   }
   for (let i = 0; i < 64; i++) {
     const x = 1.9 + random() * 3.73
     stain(x, keelV(x) - random() * 0.331, 0.078 + 0.213 * random(), 0.008 + 0.029 * random(), '#31271e28')
   }
+  if (!s) wheelMirror(p)
   return p.finish(0.49)
 }
 

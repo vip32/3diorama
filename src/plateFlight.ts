@@ -19,6 +19,8 @@ export const flights = {
   tonkin: { height: 850, speed: 105 },
   karst: { height: 3200, speed: 218 },
   tayninh: { height: 150, speed: 46 },
+  vamco: { height: 350, speed: 54 },
+  coral: { height: 180, speed: 26 },
   yankee: { height: 2100, speed: 225 },
   dunkirk: { height: 430, speed: 112 },
 } satisfies Record<Model['terrain'], { height: number; speed: number }>

@@ -142,7 +142,27 @@ Square seamless photorealistic aerial texture for a historic aviation diorama. V
 
 The opening landscape in `collection/valley.webp` is an original AI-generated illustration of a mountain valley at sunrise. The custom SVG in `collection/mark.svg` echoes its peaks and winding river on a miniature base. Both belong to the collection as a whole.
 
-The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`. The Hurricane, MiG-21PF, F-5A, F-8E, F-105D, A-1H, UH-1H, P-51D, P-38J and Bf 110 C cards come from 1920-pixel Formation exports.
+The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`. The Hurricane, MiG-21PF, F-5A, F-8E, F-105D, A-1H, UH-1H, AH-1G, CH-47A, P-51D, P-38J and Bf 110 C cards come from 1920-pixel Formation exports.
+
+## AH-1G along the Vàm Cỏ Đông
+
+Built-in image generator, oblique panorama [vamco.webp](vamco.webp)
+
+Wide 2:1 full bleed panorama for use as a 3D terrain texture. Photorealistic aerial photograph looking obliquely down over the flat low country along the Vàm Cỏ Đông river in Tây Ninh, South Vietnam, 1969. Very high straight horizon at 5 percent below top edge, just a sliver of pale humid sky. Hazy low contrast pale blue distance, middle distance a single thin winding silty jade river snaking sideways between forested banks, filling only a little of the picture. Ground is a soft patchwork of small pale grassy olive rice plots, scattered tropical tree clusters, coconut palms, light earthen paths. A quiet rural expanse seen from 350 metres altitude. Quiet matched edges left and right, soft diffused daylight, authentic natural colours, very fine photographic detail. Absolutely no aircraft or aircraft parts, no human subjects, no smoke, no boats or roads, no modern buildings, no text, no borders.
+
+Vertical aerial [riverplots.webp](riverplots.webp)
+
+Square full bleed orthographic aerial survey photo texture. Look directly vertically down on Tây Ninh lowlands near the Vàm Cỏ Đông, South Vietnam as in 1969. True nadir photograph showing a 520 metre by 520 metre area. Small irregular rice plots of mixed pale grass, olive green, ochre, narrow muddy dikes, scattered dark tree groves, fine strips of coconut palms and small footpaths. Quiet and rural, continuous equal pattern density on all sides for seamless tiling. Gentle natural diffuse light, muted colours like real aerial photography, no long shadows. No sky, horizon, aircraft, rivers, vehicles, buildings, smoke or text.
+
+## CH-47A approaching Coral
+
+Built-in image generator, oblique panorama [coral.webp](coral.webp)
+
+Wide panoramic 2:1 full bleed oblique aerial photograph for terrain texture. Historic Bình Dương province near the Bien Hoa border north of Saigon, South Vietnam in May 1968. Rural flat and gently undulating land with low patchy semi-evergreen tropical forest, little open clearings of tawny yellow elephant grass and reddish dusty soil, a few distant rows of rubber trees, thin meandering dirt track disappearing into forest. At an altitude of 180m facing a level horizon just 5% below the top, only a very narrow sliver of humid pale blue sky. Middle and far ground fading into light tropical haze, quiet and uncluttered on all sides, a low foreground of dry grass and sparse brush, no major landmarks. Natural warm colours, diffuse daylight and short shadows. Genuine sharp natural photographic detail, no aircraft, people, vehicles, structures, smoke, text or borders.
+
+Vertical aerial [grassland.webp](grassland.webp)
+
+Square seamless texture. Ultra realistic vertical aerial survey photograph directly down at a clearing in the humid southern Vietnam lowlands north of Bien Hoa in May 1968, large field of dry golden olive elephant grass and muted ochre earth mixed with irregular low scrub and scattered small bushes in loose sparse clusters. Cover 300 metres by 300 metres edge to edge, high altitude fine grain natural detail. Even pattern across the entire square, no visible focus point, slight irregular worn patches of bare reddish soil, diffuse warm daylight, very short shadows. No sky, perspective, horizon, aircraft, military, vehicles, buildings, modern roads, people, smoke or text.
 
 ## UH-1H over the Tây Ninh plain
 

@@ -6,6 +6,7 @@ import { createCharacterRig, trunk, type CharacterRig } from './characterRig'
 import { defaultCrewPose, stationsFor, type CrewPose } from './crew'
 import { aviatorIdentity } from './crewIdentities'
 import { seatedBody } from './seatedBody'
+import { aviatorClothing } from './crewUniform'
 import { isJet, type FlightKit } from './flightKit'
 
 // Route the flexible oxygen hose from the *posed* mask to the chest.
@@ -152,8 +153,16 @@ export function aviator(parent: T.Group, kit: FlightKit, rear = false) {
   parent.add(pilot)
   pilot.add(head)
   const helmet = aviatorHelmet(head, kit, rear, identity)
-  const { limbs, shirt, cuffs } = seatedBody(pilot, kit, identity, rear, aviatorStation(kit, rear).grip)
-  const legs = aviatorLegs(pilot, kit, rear, limbs)
+  const clothing = aviatorClothing(kit, identity, rear)
+  const { limbs, shirt, cuffs } = seatedBody(
+    pilot,
+    clothing,
+    identity,
+    name,
+    rear,
+    aviatorStation(kit, rear).grip,
+  )
+  const legs = aviatorLegs(pilot, clothing, rear, limbs)
   const rig = createCharacterRig({
     pelvis: new T.Vector3(0, 0.067, 0),
     lumbar: new T.Vector3(0, 0.148, 0),

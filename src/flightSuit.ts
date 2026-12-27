@@ -1,7 +1,12 @@
 import * as T from 'three'
 import { grid, section, workshop, type P } from './geometry'
-import { fittedSleeve, shirtFront, sleevePocket, twill } from './crewUniform'
-import { type FlightKit } from './flightKit'
+import { fittedSleeve, flightCollar, shirtFront, sleevePocket, twill } from './crewUniform'
+import { isJet, type FlightKit } from './flightKit'
+import { helicopterCrew, type CrewStation } from './crew'
+import { armyEquipment } from './armyAircrew'
+import { jetEquipment } from './jetAircrew'
+import { navyEquipment } from './navyAircrew'
+import { sovietEquipment, pressureSleeve, pressureFront } from './sovietAircrew'
 
 const { sin, cos, PI, abs } = Math
 const tau = 2 * PI
@@ -17,6 +22,7 @@ function sleeves(parts: T.Group, arms: T.Group, k: FlightKit, rear: boolean, s: 
   const upper = workshop(parts)
   const elbow = new T.Vector3(rear ? -34 : 4, 89 + 9 * s, 207 * s)
   const { wrist, palm } = fit(s, elbow)
+  const fullness = k.service === 'vpaf' ? 0.53 : 1
   const rows = [
     [42, 23, 26],
     [66, 51, 48],
@@ -37,7 +43,8 @@ function sleeves(parts: T.Group, arms: T.Group, k: FlightKit, rear: boolean, s: 
     const bunch = 0.62 + 0.38 * cos(u * 5.2)
     const wrinkle =
       bunch * (4.4 * sin(u * 49 + 2.7 * sin(t * 2 + u * 5) + s) + 2.5 * sin(88 * u - 3.1 * cos(t)))
-    const d = extra + (1 - T.MathUtils.smoothstep(u, 0.91, 1)) * (wrinkle + 1.6 * sin(5 * t + 7 * u))
+    const d =
+      extra + fullness * (1 - T.MathUtils.smoothstep(u, 0.91, 1)) * (wrinkle + 1.6 * sin(5 * t + 7 * u))
     const cx = T.MathUtils.lerp(elbow.x, 6, T.MathUtils.smoothstep(u, 0.12, 0.89))
     const cz = T.MathUtils.lerp(207, 163, u * u)
     return [cx + (a + d) * cos(t), h, s * (cz + (b + d) * sin(t))]
@@ -51,6 +58,13 @@ function sleeves(parts: T.Group, arms: T.Group, k: FlightKit, rear: boolean, s: 
     upper.tube(seam, 1.35, k.cloth)
   }
   if (k.service === 'usaf' && s > 0) sleevePocket(parts, k, shoulder)
+  if (k.service === 'vpaf')
+    pressureSleeve(
+      parts,
+      k,
+      (u, v, d) => shoulder(0.124 + 0.772 * u, 0.215 + 0.022 * sin(u * 3.1) + 0.059 * v, d),
+      s < 0,
+    )
   if (k.badge && s < 0) {
     // Conform the embroidered disc to the folds, including its outline.
     upper.mesh(
@@ -72,10 +86,24 @@ function sleeves(parts: T.Group, arms: T.Group, k: FlightKit, rear: boolean, s: 
   bend.y -= 13
   bend.z += s * 13
   const arm = new T.CatmullRomCurve3([elbow, bend, wrist])
-  fittedSleeve(arms, k, arm, s, palm)
+  fittedSleeve(
+    arms,
+    k,
+    arm,
+    s,
+    palm,
+    k.service === 'vpaf' ? (panel) => pressureSleeve(arms, k, panel, true) : undefined,
+  )
 }
 
-export function flightSuit(parts: T.Group, arms: T.Group, k: FlightKit, rear: boolean, fit: FitHand) {
+export function flightSuit(
+  parts: T.Group,
+  arms: T.Group,
+  k: FlightKit,
+  rear: boolean,
+  station: CrewStation,
+  fit: FitHand,
+) {
   const { mesh, rod, tube } = workshop(parts)
   const raf = k.service === 'raf',
     winter = k.service === 'luftwaffe'
@@ -100,6 +128,7 @@ export function flightSuit(parts: T.Group, arms: T.Group, k: FlightKit, rear: bo
       mat,
     )
     if (shirt && k.service === 'usaf') shirtFront(parts, k, point)
+    if (shirt && k.service === 'vpaf') pressureFront(parts, k, point)
   }
   loft(
     [
@@ -112,7 +141,7 @@ export function flightSuit(parts: T.Group, arms: T.Group, k: FlightKit, rear: bo
       [345, -64, 73, 60],
     ],
     k.cloth,
-    3.8,
+    k.service === 'vpaf' ? 1.8 : 3.8,
   )
   loft(
     [
@@ -124,6 +153,22 @@ export function flightSuit(parts: T.Group, arms: T.Group, k: FlightKit, rear: bo
     k.skin,
     0.6,
   )
+  function dressArm(s: number) {
+    const start = parts.children.length
+    sleeves(parts, arms, k, rear, s, fit)
+    // Keep shoulder panels and their fittings on the same weights.
+    for (const piece of parts.children.slice(start)) piece.userData.upperSleeve = true
+  }
+  if (isJet(k.service)) {
+    for (const side of [-1, 1]) dressArm(side)
+    flightCollar(parts, k)
+    if (helicopterCrew(k.aircraft)) armyEquipment(parts, k, station)
+    else if (k.service === 'vpaf') sovietEquipment(parts, k)
+    else if (k.aircraft === 'f8e' || k.aircraft === 'a1h') navyEquipment(parts, k)
+    else jetEquipment(parts, k, rear)
+    return
+  }
+
   // Raised collar, woollen roll on the winter crew and a folded neck cloth.
   loft(
     [
@@ -140,13 +185,9 @@ export function flightSuit(parts: T.Group, arms: T.Group, k: FlightKit, rear: bo
   rod([-155, 79, 0], [-162, 79, 0], 25, k.steel, 24, 32)
   rod([-162, 79, 0], [-164, 79, 0], 17, k.dark, 17, 28)
   for (const s of [-1, 1]) {
-    const start = parts.children.length
-    sleeves(parts, arms, k, rear, s, fit)
-    // Keep shoulder panels and their fittings on the same weights.
-    for (const piece of parts.children.slice(start)) piece.userData.upperSleeve = true
+    dressArm(s)
     // A continuous padded stole curves over the shoulder and down the chest.
-    // Soviet-trained crews wear a much narrower turned-down collar.
-    const padded = raf || k.service === 'usaf' || k.lifeVest
+    const padded = raf || k.lifeVest
     // Pad and webbing share a centreline from the seat back to the lap.
     const path = curve([
       [113, 215, 110 * s],

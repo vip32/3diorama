@@ -58,7 +58,7 @@ kbd {
   border-color: var(--line);
   backdrop-filter: blur(26px) saturate(0.9);
 }
-#topbar .glass:is(.icon, button):hover {
+#topbar .glass:is(.icon, button, .picker):hover {
   background: #1c2738;
 }
 #topbar .icon.glass {
@@ -80,25 +80,9 @@ kbd {
   justify-self: end;
 }
 #modelSwitch {
-  display: inline-flex;
-  align-items: center;
   height: var(--bar);
-  padding: 0 6px;
-  gap: 2px;
+  padding: 0 14px 0 16px;
   border-radius: 30px;
-  min-width: 0;
-}
-#modelSwitch .icon {
-  width: 32px;
-  height: 32px;
-  color: var(--t2);
-}
-#switchLabel {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 0 6px;
-  font-size: 13.5px;
   min-width: 0;
 }
 #switchName {
@@ -112,6 +96,7 @@ kbd {
   font-weight: 500;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 #sceneChoices {
   display: inline-flex;
@@ -1083,7 +1068,6 @@ input[role='switch']:checked::before {
   }
 }
 @media (max-width: 860px) {
-  #modelSwitch,
   #home {
     display: none;
   }
@@ -1114,13 +1098,12 @@ input[role='switch']:checked::before {
   }
   #full,
   #help,
-  #modelSwitch,
   #home,
   #sceneLabel,
-  .picker .lucide-chevron-down {
+  #sceneChoices .lucide-chevron-down {
     display: none;
   }
-  .picker {
+  #sceneChoices .picker {
     padding: 0 8px 0 14px;
   }
   .primary {
@@ -1140,17 +1123,16 @@ input[role='switch']:checked::before {
   #topbar {
     top: max(12px, env(safe-area-inset-top));
   }
-  #modelSwitch,
   #full,
   #help,
   #home,
   #adjust,
   #sceneLabel,
   #randomScene,
-  .picker .lucide-chevron-down {
+  #sceneChoices .lucide-chevron-down {
     display: none;
   }
-  .picker {
+  #sceneChoices .picker {
     width: var(--bar);
     padding: 0;
     justify-content: center;
@@ -1261,7 +1243,17 @@ input[role='switch']:checked::before {
     gap: 10px;
   }
 }
+@media (max-width: 400px) {
+  #modelSwitch {
+    gap: 4px;
+    padding: 0 8px 0 10px;
+    font-size: 12.5px;
+  }
+}
 @media (max-width: 360px) {
+  #switchCount {
+    display: none;
+  }
   #tabs button {
     font-size: 10.5px;
   }

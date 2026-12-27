@@ -13,7 +13,7 @@ const lerp = T.MathUtils.lerp
 
 // Draw in mm on one colour/physical pair per surface. Covers both the
 // knurled selectors and the actual screws between neighbouring boxes.
-function engraving(w: number, h: number, density: number) {
+export function engraving(w: number, h: number, density: number) {
   const p = sheet(w / 1000, h / 1000, density, 1969)
   const { c, metal, rect, disk, line, random } = p
   for (const ctx of [c, metal]) ctx.scale(0.001, 0.001)

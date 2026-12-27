@@ -228,6 +228,106 @@ export const scenes: Record<AircraftId, [NamedScene, NamedScene, NamedScene]> = 
       },
     },
   ],
+  ah1g: [
+    {
+      name: 'River patrol',
+      view: 'profile',
+      conditions: {
+        weather: 1,
+        time: 8.25,
+        azimuth: 131,
+        cloud: 7,
+        visibility: 34,
+        bank: 4,
+        dive: 2,
+        aperture: 6.3,
+        exposure: 0.1,
+        shutter: 500,
+      },
+    },
+    {
+      name: 'Shark mouth',
+      view: 'nose',
+      conditions: {
+        weather: 0,
+        time: 14,
+        azimuth: -62,
+        cloud: 3,
+        visibility: 42,
+        bank: -3,
+        dive: 1,
+        aperture: 8,
+        exposure: 0,
+        shutter: 1250,
+      },
+    },
+    {
+      name: 'Back to Củ Chi',
+      view: 'chase',
+      conditions: {
+        weather: 1,
+        time: 16.5,
+        azimuth: 95,
+        cloud: 11,
+        visibility: 33,
+        bank: -16,
+        dive: 3,
+        aperture: 5.6,
+        exposure: 0.1,
+        shutter: 800,
+      },
+    },
+  ],
+  ch47a: [
+    {
+      name: 'Over the tree line',
+      view: 'profile',
+      conditions: {
+        weather: 1,
+        time: 9.75,
+        azimuth: 134,
+        cloud: 8,
+        visibility: 33,
+        bank: 0,
+        dive: 0,
+        aperture: 8,
+        exposure: 0,
+        shutter: 500,
+      },
+    },
+    {
+      name: 'Final approach',
+      view: 'nose',
+      conditions: {
+        weather: 1,
+        time: 11,
+        azimuth: -51,
+        cloud: 14,
+        visibility: 32,
+        bank: 1,
+        dive: 0,
+        aperture: 8,
+        exposure: 0,
+        shutter: 800,
+      },
+    },
+    {
+      name: 'Above the clearing',
+      view: 'chase',
+      conditions: {
+        weather: 0,
+        time: 15.5,
+        azimuth: 107,
+        cloud: 4,
+        visibility: 42,
+        bank: -2,
+        dive: 0,
+        aperture: 6.3,
+        exposure: 0.1,
+        shutter: 500,
+      },
+    },
+  ],
   uh1h: [
     {
       name: 'Over the paddies',
@@ -856,8 +956,20 @@ export function randomScene(id: AircraftId, random = Math.random): Composition &
       azimuth: integer(-180, 180),
       visibility: weather === 3 ? integer(18, 34) : integer(30, 50),
       cloud: weather === 0 ? integer(0, 20) : id === 'spitfire' ? integer(28, 92) : integer(3, 38),
-      bank: id === 'uh1h' ? integer(-22, 22) : integer(-45, 45),
-      ...(id === 'spitfire' ? {} : { dive: integer(0, id === 'stuka' ? 58 : id === 'uh1h' ? 8 : 22) }),
+      bank:
+        id === 'ch47a'
+          ? integer(-3, 3)
+          : id === 'uh1h' || id === 'ah1g'
+            ? integer(-22, 22)
+            : integer(-45, 45),
+      ...(id === 'spitfire'
+        ? {}
+        : {
+            dive: integer(
+              0,
+              id === 'stuka' ? 58 : id === 'ch47a' ? 2 : id === 'uh1h' || id === 'ah1g' ? 8 : 22,
+            ),
+          }),
       shutter: pick([125, 200, 320, 500, 800, 1250]),
       aperture: pick([3.5, 4, 5.6, 6.3, 8, 11]),
       exposure: (compensation + integer(-2, 2)) / 10,

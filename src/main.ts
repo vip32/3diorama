@@ -16,8 +16,6 @@ import {
   ArrowUpRight,
   SlidersHorizontal,
   RotateCcw,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   Sun,
   Fan,
@@ -56,6 +54,7 @@ import {
   presetsFor,
   stationsFor,
   hardHelmet,
+  helicopterCrew,
   crewIdentity,
   defaultCrewPose,
   type CrewPose,
@@ -92,8 +91,6 @@ const icons = {
   SlidersHorizontal,
   ArrowUpRight,
   RotateCcw,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   Sun,
   Fan,
@@ -148,6 +145,7 @@ if (import.meta.hot) {
 const stage = el('viewer')
 const collection = el('collection')
 const catalogue = mountCollection(models, collections)
+const modelSelect = el<HTMLSelectElement>('modelSelect')
 let model = selectedModel() ?? models[0]
 const saved = new Map<string, Settings>()
 const state: Settings = { ...model.defaults }
@@ -200,8 +198,10 @@ function identify() {
   loadout.replaceChildren(...choices.map((fit) => new Option(fit.label, fit.id)))
   selectLoadout(savedLoadouts.get(model.id) ?? 0)
   const siblings = modelsInCollection(models, model.collection)
+  modelSelect.replaceChildren(...siblings.map((item) => new Option(item.name, item.id)))
+  modelSelect.value = model.id
   el('switchName').textContent = model.name
-  el('switchCount').textContent = siblings.indexOf(model) + 1 + ' / ' + siblings.length
+  el('switchCount').textContent = modelSelect.selectedIndex + 1 + ' / ' + siblings.length
   el('modelSwitch').hidden = siblings.length <= 1
   const rear = el<HTMLButtonElement>('rearInstruments')
   rear.hidden = rear.disabled = !model.views.rearInstruments
@@ -240,7 +240,7 @@ function afterPaint() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 }
 function busy(text: string) {
-  scenePreset.disabled = shuffle.disabled = true
+  modelSelect.disabled = scenePreset.disabled = shuffle.disabled = true
   view.setAttribute('aria-busy', 'true')
   loading.textContent = text
   loading.hidden = false
@@ -258,7 +258,7 @@ function ready() {
   // Keep the backdrop over an intermediate frame if another choice is queued.
   if (stage.hidden || selectedModel() === model) loading.removeAttribute('data-startup')
   view.setAttribute('aria-busy', 'false')
-  scenePreset.disabled = shuffle.disabled = false
+  modelSelect.disabled = scenePreset.disabled = shuffle.disabled = false
 }
 // The URL is the requested aircraft, including back/forward navigation. If it
 // changes while a frame is being prepared, finish on the most recent request.
@@ -272,6 +272,7 @@ async function loadSelection() {
       if (next !== selectedModel()) continue
       changeModel(next)
       if (model !== next) {
+        modelSelect.value = model.id
         history.replaceState(null, '', '#' + model.id)
         break
       }
@@ -281,8 +282,10 @@ async function loadSelection() {
     ready()
   }
 }
-el('prevModel').onclick = () => stepModel(-1)
-el('nextModel').onclick = () => stepModel(1)
+modelSelect.onchange = () => {
+  location.hash = modelSelect.value
+  canvas.focus({ preventScroll: true })
+}
 function stepModel(direction: 1 | -1) {
   const current = selectedModel() ?? model
   location.hash = cycleChoice(modelsInCollection(models, current.collection), current, direction).id
@@ -631,7 +634,7 @@ function configureCrew() {
   const choices = presetsFor(model.id)
   crewPreset.replaceChildren(...choices.map((name) => new Option(name, name)))
   crewPreset.value = viewer?.crewPresetName() ?? choices[0]
-  el('crewMaskRow').hidden = model.id === 'uh1h'
+  el('crewMaskRow').hidden = helicopterCrew(model.id)
   el('crewVisorLabel').textContent = hardHelmet(model.id) ? 'Visor up' : 'Goggles up'
   stationButtons = slots.map((name) => {
     const button = document.createElement('button')
@@ -1441,6 +1444,7 @@ window.addEventListener('keydown', (e) => {
     if (
       e.target instanceof HTMLElement &&
       e.target !== scenePreset &&
+      e.target !== modelSelect &&
       (e.target.matches('input,select,textarea') ||
         e.target.isContentEditable ||
         e.target.closest('[role=tablist],[role=slider]'))

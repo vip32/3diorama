@@ -67,7 +67,15 @@ for (const service of ['raf', 'luftwaffe', 'vvs', 'usaf', 'vpaf', 'jagd', 'usaaf
         )
         assert.equal(geometry.attributes.uv.count, geometry.attributes.position.count)
       })
-      for (const material of [kit.cloth, kit.web, kit.mask, jet ? kit.helmet : kit.leather]) {
+      // Garment dyes can differ between seats, but both use the same maps.
+      const worn = [kit.cloth, kit.web].map((roll) => {
+        const piece = person.getObjectByName('Restrained torso')!.getObjectByName(roll.name)
+        assert(piece instanceof Mesh && piece.material instanceof MeshStandardMaterial)
+        assert.equal(piece.material.map, roll.map)
+        assert.equal(piece.material.bumpMap, roll.bumpMap)
+        return piece.material
+      })
+      for (const material of [...worn, kit.mask, jet ? kit.helmet : kit.leather]) {
         assert(materials.has(material))
         assert(material.map && material.bumpMap && material.roughnessMap)
         assert.equal(material.map.colorSpace, SRGBColorSpace)

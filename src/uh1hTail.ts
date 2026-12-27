@@ -41,9 +41,9 @@ const fin = [
 function point(x: number, y: number, z: number): [number, number, number, number, number] {
   return [x, y, z, ...tailUV(x, y)]
 }
-function skin(parts: T.Group, s: number) {
+function skin(parts: T.Group, s: number, identified: boolean) {
   const { mesh } = workshop(parts)
-  const mat = boomPaint(s)
+  const mat = boomPaint(s, identified)
   function cone(x: number, v: number, extra = 0) {
     const [top, keel, half] = section(boom, x)
     return point(
@@ -236,12 +236,12 @@ function hardware(parts: T.Group) {
 
 // Bell 205 narrow pylon and single synchronized elevator, prior to the
 // later wire-strike equipment and post-war antenna changes.
-export function tail(root: T.Group) {
+export function tail(root: T.Group, identified = true) {
   const group = new T.Group()
   group.name = 'Tail boom and vertical pylon'
   root.add(group)
   const parts = new T.Group()
-  for (const s of sides) skin(parts, s)
+  for (const s of sides) skin(parts, s, identified)
   hardware(parts)
   assemble(group, parts, 1)
   const surfaces = new T.Group()

@@ -113,6 +113,22 @@ export const plateLooks = {
     noise: 0.0079,
     pxPerDegree: 26.31433,
   },
+  vamco: {
+    sun: [0.92864, 1.07684, 0.99452],
+    shade: [0.89337, 1.16997, 0.93666],
+    mid: 0.47567,
+    shoulder: 0.62004,
+    noise: 0.00696,
+    pxPerDegree: 26.31433,
+  },
+  coral: {
+    sun: [0.9663, 1.08355, 0.95015],
+    shade: [0.92369, 1.15262, 0.92369],
+    mid: 0.41868,
+    shoulder: 0.59153,
+    noise: 0.01838,
+    pxPerDegree: 26.31433,
+  },
   yankee: {
     sun: [0.95587, 1.02819, 1.01594],
     shade: [0.82521, 1.06572, 1.10908],

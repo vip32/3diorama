@@ -18,6 +18,11 @@ import bienHoa from '../assets/references/f5a-bienhoa.jpg'
 import revetment from '../assets/references/f5a-revetment.jpg'
 import freedomFighter from '../assets/references/f5a-flight.jpg'
 import hueyRamp from '../assets/references/uh1h-ramp.jpg'
+import cobraFlight from '../assets/references/ah1g-flight.jpg'
+import cobraCavalry from '../assets/references/ah1g-cavalry.jpg'
+import chinookSling from '../assets/references/ch47a-sling.jpg'
+import chinookLanding from '../assets/references/ch47a-landing.jpg'
+import chinookRecovery from '../assets/references/ch47a-recovery.jpg'
 import hueyLanding from '../assets/references/uh1h-landing.jpg'
 import hueySide from '../assets/references/uh1h-profile.jpg'
 import fullLoad from '../assets/references/f105d-load.jpg'
@@ -169,6 +174,60 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       license: 'Public domain',
       source:
         'https://commons.wikimedia.org/wiki/File:F-8s_launching_from_USS_Bon_Homme_Richard_(CVA-31)_off_Vietnam_in_1967.jpg',
+    },
+  ],
+  ah1g: [
+    {
+      src: cobraFlight,
+      alt: 'An Army Cobra flying against a bank of cloud, its stub wings carrying pods.',
+      title: '334th Helicopter Company · 1969',
+      caption:
+        'The curved canopy rises in a single sweep above the gunner and pilot. Follow the line of the exhaust into the narrow tail boom.',
+      credit: 'U.S. Army Heritage and Education Center',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:AH-1G_Cobra_Vietnam.jpg',
+    },
+    {
+      src: cobraCavalry,
+      alt: 'An AH-1G seen through the door of a second helicopter above wooded fields.',
+      title: 'Troop C, 7th Squadron, 1st Cavalry · 1968',
+      caption:
+        'A door gun frames the Cobra flying alongside. The skids and chin turret stand out against the pale fields.',
+      credit: 'U.S. Army Heritage and Education Center',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:AH-1G_Cobra_Flight_Over_Vietnam.jpg',
+    },
+  ],
+  ch47a: [
+    {
+      src: chinookSling,
+      alt: 'A Chinook lowering a howitzer behind a second gun on the ground.',
+      title: 'Artillery lift · Vietnam',
+      caption:
+        'A 105 mm howitzer rides below the centre hook. Its ammunition pallet hangs from a second line beneath the carriage.',
+      credit: 'U.S. Army · Airmobility, 1961–1971, p. 97',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:Chinook_Vietnam_105mm.jpg',
+    },
+    {
+      src: chinookLanding,
+      alt: 'A Chinook above soldiers on a bare hilltop with its upper ramp door open.',
+      title: 'Landing Zone Quick · October 1967',
+      caption:
+        'The rear quarter view shows the open cargo compartment, engine nacelle and staggered heights of the two rotor heads.',
+      credit: 'U.S. Army',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:Ch47-chinook-vietnam.jpg',
+    },
+    {
+      src: chinookRecovery,
+      alt: 'A Chinook carrying a stripped Huey under its belly, nose up.',
+      title: 'Aircraft recovery · Vietnam',
+      caption:
+        'The lifting line leads to the transmission of a disabled UH-1. The main blades and tail rotor have been removed.',
+      credit: 'U.S. military',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:CH-47_recovers_UH-1_in_Vietnam.jpg',
     },
   ],
   uh1h: [

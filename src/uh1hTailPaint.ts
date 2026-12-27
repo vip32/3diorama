@@ -15,7 +15,7 @@ export function tailUV(x: number, y: number): [number, number] {
 // Fit the 237 and the light patch below it to Bob Forringer's D Troop
 // formation photo. The split in the cavalry guidon and the warmer hue
 // above the white are clearer on Jack Nemeyer's 217, 224 and 237 prints.
-function markings(p: Sheet, s: number) {
+function markings(p: Sheet, s: number, identified: boolean) {
   const { c, text, path } = p
   c.save()
   c.translate(1.345, 1.828)
@@ -31,6 +31,7 @@ function markings(p: Sheet, s: number) {
   text('DANGER', 0, 0.028, 0.061, '#381f1c', 0.978, s < 0)
   c.restore()
 
+  if (!identified) return
   // Small red-over-white cavalry guidon below the large tactical number.
   path('#28251dcf', 'M5.043 1.01H5.410L5.318 1.105L5.410 1.20H5.043Z')
   path('#9f3426', 'M5.053 1.02H5.387L5.303 1.105H5.053Z')
@@ -49,7 +50,7 @@ function markings(p: Sheet, s: number) {
   c.restore()
 }
 
-export function boomPaint(s: number) {
+export function boomPaint(s: number, identified = true) {
   const p = lacquer(6.4, 2.45, 410, 16237 + s)
   const { joint, rivets, rect, line, profile, wear, random } = p
   const frames = [0.107, 0.55, 0.99, 1.43, 1.87, 2.31, 2.75, 3.19, 3.63, 4.07, 4.51, 4.94]
@@ -103,7 +104,7 @@ export function boomPaint(s: number) {
     }
     runback(p, x + 0.03, y, 0.264, 0.044)
   }
-  markings(p, s)
+  markings(p, s, identified)
   // T53 exhaust plume hugs the drive covers. The tailcone and fin
   // leading edge weather in the same aircraft coordinates as the boom.
   deposit(

@@ -44,6 +44,10 @@ import offshore from '../assets/offshore.webp'
 import karst from '../assets/karst.webp'
 import uplands from '../assets/uplands.webp'
 import tayninh from '../assets/tayninh.webp'
+import vamco from '../assets/vamco.webp'
+import riverplots from '../assets/riverplots.webp'
+import coral from '../assets/coral.webp'
+import grassland from '../assets/grassland.webp'
 import irrigation from '../assets/irrigation.webp'
 import yankee from '../assets/yankee.webp'
 import swell from '../assets/swell.webp'
@@ -438,6 +442,10 @@ export async function makeScene(
     highForest,
     blackVirginMountain,
     ricePlots,
+    riverBend,
+    riversideFields,
+    rubberTrees,
+    clearing,
   ] = await Promise.all([
     loader.loadAsync(channel),
     loader.loadAsync(weather),
@@ -473,6 +481,10 @@ export async function makeScene(
     loader.loadAsync(uplands),
     loader.loadAsync(tayninh),
     loader.loadAsync(irrigation),
+    loader.loadAsync(vamco),
+    loader.loadAsync(riverplots),
+    loader.loadAsync(coral),
+    loader.loadAsync(grassland),
   ])
   // A single panorama with a tiled vertical aerial beneath it.
   const plates = {
@@ -489,6 +501,8 @@ export async function makeScene(
     yankee: [headland, patrolSea],
     karst: [limestone, highForest],
     tayninh: [blackVirginMountain, ricePlots],
+    vamco: [riverBend, riversideFields],
+    coral: [rubberTrees, clearing],
   }
   const air = daylight()
   const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map)
@@ -1144,6 +1158,19 @@ export async function makeScene(
     if (angle !== 'cockpit' && angle !== 'pilot' && !instruments) {
       const right = new T.Vector3().crossVectors(camera.up, axis).normalize()
       const up = new T.Vector3().crossVectors(axis, right)
+      // A slung load can hang a fuselage length below the cabin. Centre the
+      // visible span along the camera's up axis, including in an underside shot.
+      if (model.id === 'ch47a' && outline.length) {
+        let low = Infinity,
+          high = -Infinity
+        const localUp = up.clone().applyQuaternion(bank.quaternion.clone().invert())
+        for (const point of outline) {
+          const y = point.dot(localUp)
+          low = Math.min(low, y)
+          high = Math.max(high, y)
+        }
+        controls.target.addScaledVector(up, (low + high) / 2 - controls.target.dot(up))
+      }
       const scale = (2 * nominalLens * width) / Math.max(36, (22.5 * width) / height)
       const p = new T.Vector3()
       for (const local of outline) {

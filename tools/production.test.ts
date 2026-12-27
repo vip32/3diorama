@@ -41,6 +41,10 @@ test('the offline viewer embeds the collection, photo gallery and opt-in tuning 
     'uplands.webp',
     'tayninh.webp',
     'irrigation.webp',
+    'vamco.webp',
+    'riverplots.webp',
+    'coral.webp',
+    'grassland.webp',
     'collection/valley.webp',
     ...models.map((model) => 'collection/models/' + model.id + '.webp'),
   ]

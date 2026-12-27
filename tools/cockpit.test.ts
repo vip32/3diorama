@@ -10,6 +10,8 @@ import { cockpit as thudCockpit } from '../src/f105dDetails'
 import { cockpit as crusaderCockpit } from '../src/f8eDetails'
 import { cockpit as freedomCockpit } from '../src/f5aDetails'
 import { cockpit as hueyCockpit } from '../src/uh1h'
+import { cockpit as cobraCockpit } from '../src/ah1g'
+import { cockpit as chinookCockpit } from '../src/ch47a'
 import { cockpit as skyraiderCockpit } from '../src/a1hDetails'
 import { cockpit as migCockpit } from '../src/mig21Details'
 import { cockpit as bf110Cockpit } from '../src/bf110Details'
@@ -48,6 +50,8 @@ for (const model of models) {
       f105d: thudCockpit,
       a1h: skyraiderCockpit,
       uh1h: hueyCockpit,
+      ah1g: cobraCockpit,
+      ch47a: chinookCockpit,
       bf109: bf109Cockpit,
       bf110: bf110Cockpit,
       fw190: fw190Cockpit,

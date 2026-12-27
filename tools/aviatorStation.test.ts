@@ -35,8 +35,8 @@ test('Mustang and Phantom grips meet the stick, throttle and rear consoles', () 
 })
 
 test('fixed-wing footwear stays planted during a body pose, with the controls separate', () => {
-  for (const { id } of models) {
-    if (id === 'uh1h') continue
+  for (const { id, rotors } of models) {
+    if (rotors) continue
     for (const rear of ['bf110', 'stuka', 'il2', 'f4'].includes(id) ? [false, true] : [false]) {
       const seat = new Group(),
         pilot = new Group()

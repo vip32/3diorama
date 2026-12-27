@@ -5,6 +5,8 @@ import { sheet } from './paint'
 import { od, gray } from './p38Paint'
 import { boomStation, end, hull, sideV, sheetHeight, vertical, nacelle } from './p38BoomShape'
 import { boomPaint, finPaint } from './p38BoomPaint'
+import { oilDoors } from './p38OilDoors'
+import { bearingScoops, blastTube, shroudScoop } from './p38Scoops'
 
 const { sin, cos, abs, sign, PI } = Math
 const TAU = 2 * PI
@@ -233,7 +235,7 @@ function cooler(group: T.Group, s: number, surface: T.Material, f: Finish) {
 }
 
 // The GE exhaust collector lies in a dished heat shield on top of
-// each boom. Oval fairings flank the forward manifold. The turbine
+// each boom. Bearing scoops flank the forward manifold. The turbine
 // housing, pipe collars and wastegate remain exposed behind the wing.
 function turbo(group: T.Group, s: number, f: Finish) {
   const { mesh, rod, tube, block } = workshop(group)
@@ -283,31 +285,7 @@ function turbo(group: T.Group, s: number, f: Finish) {
   for (const i of [3.833, 4.369, 4.41, 4.636, 4.757]) {
     rod([i, 0.492, 0], [i + 0.024, 0.492, 0], 0.072, f.casting)
   }
-  for (const z of [-0.133, 0.133]) {
-    const fairing = [
-      [3.591, 0.447, 0.014],
-      [3.694, 0.467, 0.055],
-      [3.895, 0.462, 0.069],
-      [4.211, 0.451, 0.055],
-      [4.5, 0.424, 0.028],
-      [4.606, 0.405, 0.003],
-    ]
-    mesh(
-      grid(
-        18,
-        18,
-        (u, v) => {
-          const xx = 3.591 + 1.015 * u
-          const [y, r] = section(fairing, xx)
-          return [xx, y + r * cos(v * TAU), z + r * sin(v * TAU), u, v]
-        },
-        true,
-      ),
-      f.drab,
-    )
-    rod([3.768, 0.451, z], [3.768, 0.501, z], 0.05, f.heat, 0.047)
-    rod([3.768, 0.499, z], [3.768, 0.506, z], 0.037, f.casting)
-  }
+  bearingScoops(group, f.drab, f.shade)
   rod([5.361, 0.409, 0], [5.49, 0.491, 0], 0.078, f.casting, 0.09)
   rod([5.464, 0.484, 0], [5.465, 0.517, 0], 0.092, f.pipe, 0.107, 30)
   rod([5.464, 0.517, 0], [5.465, 0.52, 0], 0.089, f.shade, 0.089, 30)
@@ -386,6 +364,9 @@ export function booms(root: T.Group) {
         surface,
       )
       cowl(parts, s, surface, f)
+      shroudScoop(parts, s, surface, f.shade)
+      blastTube(parts, s, f.edge, f.shade)
+      oilDoors(parts, s, surface, f.shade, f.edge)
       cooler(parts, s, surface, f)
       fin(engine, s, fins[i])
     }
@@ -397,10 +378,18 @@ export function booms(root: T.Group) {
     block([3.389, -0.806, 0], [0.538, 0.025, 0.411], f.lower, 0.012).rotation.z = -0.048
     for (const s of sides) {
       rod([3.188, -0.772, 0.194 * s], [3.632, -0.808, 0.194 * s], 0.013, f.lower)
-      block([2.862, -0.825, 0.214 * s], [0.44, 0.034, 0.141], f.lower, 0.012).rotation.x = 0.41 * s
     }
     intake(parts, dir, f)
     turbo(parts, dir, f)
+    if (dir < 0) {
+      // SCR-695 IFF, aft of the starboard wheel bay. The AN-95's
+      // mounting plate is inside the boom. Only the seal and 16-inch
+      // streamlined rod project below the skin.
+      const x = 6.46
+      const [, y] = section(nacelle, x)
+      rod([x, y + 0.006, 0], [x, y - 0.006, 0], 0.024, f.shade, 0.019).scale.z = 0.58
+      rod([x, y - 0.003, 0], [x, y - 0.4064, 0], 0.014, f.casting, 0.006).scale.z = 0.47
+    }
     rod([10.551, 1.753, 0], [10.56, 1.793, 0], 0.011, f.casting, 0.006)
     inner.name = 'Inner Allison cowling'
     exterior.name = 'Outer Allison cowling'

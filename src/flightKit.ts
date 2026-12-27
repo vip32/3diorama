@@ -4,7 +4,8 @@ import { paint, workshop } from './geometry'
 
 // Flying clothing by air arm. 'luftwaffe' dresses the Stuka's winter crew,
 // 'jagd' a single-seat fighter pilot in summer kit, 'usaaf' an escort
-// fighter pilot of 1944 and 'usaf' the Vietnam-era jet crew.
+// fighter pilot of 1944. The Vietnam crews share basic helmet and glove
+// construction. Their clothing and restraints depend on aircraft and role.
 export type Service = 'raf' | 'luftwaffe' | 'jagd' | 'vvs' | 'usaaf' | 'usaf' | 'vpaf'
 // Seat, consoles and panel. Most aircraft share their air arm's station.
 export type Cockpit = Exclude<Service, 'jagd' | 'usaaf'> | 'bf109' | 'bf110' | 'fw190' | 'p51' | 'p38'
@@ -69,12 +70,14 @@ function field(n: number, random: () => number) {
   }
 }
 
-type Surface = 'hide' | 'twill' | 'webbing' | 'enamel' | 'rubber' | 'skin' | 'fleece'
+type Surface =
+  'hide' | 'twill' | 'webbing' | 'enamel' | 'rubber' | 'skin' | 'fleece' | 'suiting' | 'duck' | 'nylon'
 function surface(kind: Surface) {
   let seed = 1939
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const web = kind === 'webbing'
-  const w = web || kind === 'hide' || kind === 'twill' ? 512 : 256
+  const web = kind === 'webbing' || kind === 'nylon'
+  const fabric = kind === 'suiting' || kind === 'duck'
+  const w = web || fabric || kind === 'hide' || kind === 'twill' ? 512 : 256
   const h = web ? 96 : w
   const colour = layer(w, h),
     physical = layer(w, h)
@@ -100,6 +103,27 @@ function surface(kind: Surface) {
         tone += wash * 28 + fine * 26 - 28 * crease
         height += fine * 52 - 56 * crease
         roughness -= fine * 39 + speck * 34 + wash * 32
+      } else if (kind === 'nylon') {
+        // The narrow loom runs along U. Glossy warp ribs break at each
+        // pick. A doubled woven edge and two rows of lockstitch survive
+        // downsampling when the strap is only a few pixels wide.
+        const d = Math.min(y, h - 1 - y)
+        const selvage = d < 4 || (d > 6 && d < 11)
+        const needle = (d === 8 || d === 9) && (x + (y < h / 2 ? 0 : 2)) % 16 < 10
+        const rib = Math.cos((y * Math.PI) / 3) * Math.cos((x * Math.PI) / 2)
+        const stripe = Math.cos((y * Math.PI) / 6)
+        tone = 219 + wash * 19 + 10 * rib + stripe * 12 + speck * 10
+        tone += needle ? 42 : selvage ? -76 : d < 7 ? 27 : 0
+        height += 47 * rib + 27 * stripe + (needle ? 60 : selvage ? -45 : 0)
+        roughness = 162 + 19 * rib + 18 * wash + (selvage ? 23 : 0)
+      } else if (fabric) {
+        // Diagonal ribs on the suit, coarser crossing yarns on covers.
+        // Keep the low-frequency dye variation below the visible folds.
+        const cross = Math.cos((x * Math.PI) / 2) * Math.cos((y * Math.PI) / 2)
+        const weave = kind === 'duck' ? cross : Math.sin(((x + y) * Math.PI) / 4) * 0.7 + cross * 0.3
+        tone = 225 + wash * 23 + fine * 12 + weave * 23 + speck * 18
+        height += weave * (kind === 'duck' ? 84 : 56)
+        roughness = (kind === 'duck' ? 196 : 229) + fine * 13 + speck * 16
       } else if (kind === 'twill' || web) {
         const warp = Math.cos(x * Math.PI * 0.5)
         const weft = Math.cos(y * Math.PI * 0.5)
@@ -157,9 +181,9 @@ function surface(kind: Surface) {
   return { map, roughnessMap: relief, metalnessMap: relief, bumpMap: relief, bumpScale: web ? 0.035 : 0.065 }
 }
 
-// A single set of maps belongs to the aircraft, shared by both seats.
+// A single set of maps belongs to the aircraft, shared by its crew.
 // Separate dyes reuse the same physical weave, hide or painted finish.
-// The kapok life vest replaces the narrow collar band over water.
+// The WWII life vest replaces the narrow collar band over water.
 export function flightKit(
   service: Service,
   cockpit: Cockpit = service === 'jagd' ? 'bf109' : service === 'usaaf' ? 'p51' : service,
@@ -194,17 +218,19 @@ export function flightKit(
     edge: material('Leather binding', 'hide', '#40291e', 0.79),
     helmet: material('Ivory lacquer', 'enamel', '#f6f3eb'),
     stripe: material('Helmet stripe', 'enamel', '#ba3729'),
-    cloth: material('Flying suit', 'twill', suit),
-    vest: lifeVest
-      ? material(service === 'usaaf' ? 'Inflatable life vest' : 'Kapok life vest', 'twill', collar)
-      : material('Padded vest', 'twill', service === 'jagd' ? suit : collar),
-    glove: material('Gauntlet', service === 'usaf' ? 'twill' : 'hide', gloves),
+    cloth: material('Flying suit', jet ? 'suiting' : 'twill', suit),
+    vest: jet
+      ? material('Canvas cover', 'duck', collar)
+      : lifeVest
+        ? material(service === 'usaaf' ? 'Inflatable life vest' : 'Kapok life vest', 'twill', collar)
+        : material('Padded vest', 'twill', service === 'jagd' ? suit : collar),
+    glove: material('Gauntlet', service === 'usaf' ? 'suiting' : 'hide', gloves),
     lining: material(
       'Collar lining',
-      service === 'luftwaffe' ? 'fleece' : 'twill',
+      service === 'luftwaffe' ? 'fleece' : jet ? 'suiting' : 'twill',
       service === 'luftwaffe' ? '#d8b990' : service === 'vpaf' ? '#8c8a70' : jet ? '#555839' : '#c8bda0',
     ),
-    web: material('Stitched harness', 'webbing', harness),
+    web: material('Stitched harness', jet ? 'nylon' : 'webbing', harness),
     rubber: material('Moulded rubber', 'rubber', '#282922'),
     mask: material('Oxygen mask', 'rubber', jet ? '#5e6758' : '#565947'),
     skin: material('Skin', 'skin', '#d5956d'),

@@ -1,10 +1,11 @@
-import { MathUtils, Mesh, Vector3 } from 'three'
+import { MathUtils, Matrix4, Mesh, Vector3 } from 'three'
 import { trunk, type CharacterRig, type RigPose } from './characterRig'
 
 // CPU skinning keeps the viewer, ray picking, shadow passes and photo BVH
 // on one set of positions. Two influences suffice along each joint chain.
 // Bind once in seat metres, then only touch the buffers on pose edits.
-export type Region = 'body' | 'neck' | 'harness' | 'sleeve' | 'forearm' | 'hand' | 'leg' | 'boot'
+export type Region =
+  'body' | 'neck' | 'harness' | 'restraint' | 'sleeve' | 'forearm' | 'hand' | 'leg' | 'boot'
 export interface SkinPart {
   end: number
   region: Region
@@ -14,6 +15,7 @@ export interface SkinPart {
 
 const ramp = MathUtils.smoothstep
 const { pelvis, lumbar, chest, neck } = trunk
+const seatFrame = new Matrix4()
 
 export function bindSkin(mesh: Mesh, rig: CharacterRig, parts: SkinPart[]) {
   const geo = mesh.geometry
@@ -64,14 +66,21 @@ export function bindSkin(mesh: Mesh, rig: CharacterRig, parts: SkinPart[]) {
           bones(chest, neck, ramp(y, r[neck].y - 0.103, r[neck].y - 0.006))
           anyNeck = true
           break
+        case 'restraint':
         case 'harness':
         case 'body': {
+          // A shoulder belt feeds from a fixed slot in the seat. Blend
+          // only the free run behind the shoulder, never a crew tether.
+          if (part.region === 'restraint' && y > 0.28 && x > 0.035) {
+            bones(chest, rig.matrices.length, ramp(x, 0.035, 0.14))
+            break
+          }
           if (y < r[lumbar].y) bones(pelvis, lumbar, ramp(y, 0.092, r[lumbar].y))
           else bones(lumbar, chest, ramp(y, r[lumbar].y, r[chest].y))
           const band = ramp(y, 0.09, 0.158) * (1 - ramp(y, 0.19, 0.268)) * ramp(-x, 0.044, 0.126)
           // Straps tighten against the pads. Keep compression off the
           // buckle and out of the webbing's straight run.
-          if (part.region === 'harness') fold(side, 0.0016 * band, Math.PI / 2, 0, true)
+          if (part.region !== 'body') fold(side, 0.0016 * band, Math.PI / 2, 0, true)
           else fold(side, 0.0034 * band * (1 - ramp(Math.abs(z), 0.035, 0.08)), y * 172 + z * 28, 172)
           break
         }
@@ -124,7 +133,9 @@ export function bindSkin(mesh: Mesh, rig: CharacterRig, parts: SkinPart[]) {
     }
   }
   if (cursor !== n) throw new Error('Unbound vertices in ' + mesh.name)
-  const matrices = rig.matrices
+  const matrices = parts.some((part) => part.region === 'restraint')
+    ? [...rig.matrices, seatFrame]
+    : rig.matrices
   const a = new Vector3(),
     b = new Vector3()
   function transform(i: number, source: ArrayLike<number>, target: typeof position, direction: boolean) {

@@ -474,10 +474,10 @@ function pair(head: T.Group, spec: Rotor, parts: T.Group) {
 // NASA 19830024247, table I. Sample the actual blade sections during
 // each shutter interval. The mast, gearbox and swashplate stay fixed.
 // The phase comes from the centre of the exposure, never elapsed time.
-export function rotorExposure(root: T.Group) {
+export function rotorExposure(root: T.Group, tailRpm = 1655) {
   const elements = [
     { name: 'Main rotor blade', rpm: 324 },
-    { name: 'Tail rotor blade', rpm: 1655 },
+    { name: 'Tail rotor blade', rpm: tailRpm },
   ].flatMap(({ name, rpm }) =>
     root.getObjectsByProperty('name', name).map((blade) => {
       const pair = blade.parent!
@@ -510,6 +510,12 @@ export function rotors(root: T.Group) {
   antiTorque.name = 'Tail rotor'
   antiTorque.position.set(12.374, 3.11, 0.36)
   antiTorque.rotation.set(PI / 2, 0, 33 * deg, 'ZYX')
+  bellTailRotor(antiTorque)
+  root.add(hub, antiTorque)
+}
+
+// 8 ft 6 in two-bladed assembly shared with the early AH-1G.
+export function bellTailRotor(antiTorque: T.Group) {
   const { parts, stack, alloy, hard, steel, bronze } = hardware()
   stack(-0.265, -0.228, 0.079, hard, 0.069)
   stack(-0.228, -0.21, 0.07, alloy, 0.056)
@@ -522,5 +528,4 @@ export function rotors(root: T.Group) {
   stack(0.145, 0.158, 0.016, steel, 0.015, 6)
   assemble(antiTorque, parts, 1)
   pair(antiTorque, tail, tailFittings())
-  root.add(hub, antiTorque)
 }

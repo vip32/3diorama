@@ -43,14 +43,16 @@ test('Vietnam War includes jets and propeller aircraft and keeps keyboard select
   const planes = modelsInCollection(models, 'vietnam')
   assert.deepEqual(
     planes.map((m) => m.id),
-    ['f4', 'mig21', 'f5a', 'f8e', 'f105d', 'a1h', 'uh1h'],
+    ['f4', 'mig21', 'f5a', 'f8e', 'f105d', 'a1h', 'uh1h', 'ah1g', 'ch47a'],
   )
   for (const [queries, id] of [
     [['F-4', 'F4', 'Phantom II', 'McDonnell'], 'f4'],
     [['F-5A', 'f5a', 'Freedom Fighter', 'Northrop'], 'f5a'],
     [['F-8E', 'f8e', 'Crusader', 'Vought'], 'f8e'],
     [['F-105D', 'f105d', 'Thunderchief', 'Republic'], 'f105d'],
-    [['UH-1H', 'UH1H', 'Iroquois', 'Bell', 'Huey'], 'uh1h'],
+    [['UH-1H', 'UH1H', 'Iroquois', 'Huey'], 'uh1h'],
+    [['AH-1G', 'AH1G', 'Cobra', 'Bell Cobra'], 'ah1g'],
+    [['CH-47', 'CH47A', 'Chinook', 'Boeing Vertol'], 'ch47a'],
     [['A-1H', 'a1h', 'Skyraider', 'Douglas'], 'a1h'],
     [['MiG-21', 'mig 21pf', 'Fishbed', 'Mikoyan'], 'mig21'],
   ] as const) {
@@ -63,11 +65,17 @@ test('Vietnam War includes jets and propeller aircraft and keeps keyboard select
     }
   }
   assert.equal(cycleChoice(planes, planes[0], 1), planes[1])
-  assert.equal(cycleChoice(planes, planes[6], 1), planes[0])
-  assert.equal(cycleChoice(planes, planes[0], -1), planes[6])
+  assert.deepEqual(
+    modelsInCollection(models, 'vietnam', 'Bell').map((m) => m.id),
+    ['uh1h', 'ah1g'],
+  )
+  assert.equal(cycleChoice(planes, planes.at(-1)!, 1), planes[0])
+  assert.equal(cycleChoice(planes, planes[0], -1), planes.at(-1))
   for (const jet of planes.slice(0, 5)) assert.equal(jet.prop, undefined)
   assert.equal(planes[5].prop?.blades, 4)
   assert.equal(planes[6].rotors?.diameter, 14.71)
+  assert.equal(planes[7].rotors?.diameter, 13.4112)
+  assert.equal(planes[8].rotors?.diameter, 18.015)
 })
 
 test('browsing and searching require a collection and stay within it', () => {

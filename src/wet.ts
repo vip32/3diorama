@@ -15,7 +15,7 @@ export function beadTravel(speed: number, state: Pick<Settings, 'blur' | 'shutte
 
 // On some aircraft the fuselage sheet continues under the cockpit floor.
 // Sample its shelter from the hood's actual rail before banking the model.
-// All hoods are symmetric grids with U running uniformly from nose to tail.
+// Continuous hoods use a symmetric grid with U running from nose to tail.
 const railSegments = 24
 export function canopyRail(aircraft: T.Group) {
   const rail = new Float32Array(3 * (railSegments + 1))
@@ -28,6 +28,9 @@ export function canopyRail(aircraft: T.Group) {
     if (uv.getY(i) === 0)
       points.push(new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(hood.matrixWorld))
   }
+  // The Chinook has separate panes set into openings in the metalwork.
+  // With no continuous sill or skin beneath it, leave the skin exposed.
+  if (!points.length) return rail
   const sample = new T.Vector3()
   for (let i = 0; i <= railSegments; i++) {
     const u = (i * (points.length - 1)) / railSegments

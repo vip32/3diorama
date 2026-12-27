@@ -202,6 +202,23 @@ function mount(s: number) {
   }
   block([-0.049, 1.334, 1.455], [0.045, 0.056, 0.172], parker, 0.005)
 
+  machineGun(parts, parker, black, steel)
+  const group = new T.Group()
+  group.name = s > 0 ? 'Port M23 and M60D' : 'Starboard M23 and M60D'
+  group.position.x = station
+  group.rotation.y = s > 0 ? 0 : PI
+  assemble(group, parts, 1)
+  return group
+}
+
+export function doorMounts(root: T.Group) {
+  root.add(mount(1), mount(-1))
+}
+
+// Common M60D geometry in the local mount frame. The Chinook has
+// different brackets, feed box and window opening but the same grips.
+export function machineGun(parts: T.Group, parker: T.Material, black: T.Material, steel: T.Material) {
+  const { mesh, block, rod, tube } = workshop(parts)
   // Static M60D silhouette with spade grips at the crew's hands.
   block([0, gun, 1.294], [0.078, 0.097, 0.402], parker, 0.008)
   block([0, gun - 0.047, 1.263], [0.058, 0.028, 0.235], black, 0.006)
@@ -256,14 +273,4 @@ function mount(s: number) {
     rod([0, gun + 0.108, 1.184], [a * 0.035, gun + 0.108, 1.184], 0.001, black)
     rod([0, gun + 0.108, 1.184], [0, gun + 0.108 + a * 0.035, 1.184], 0.001, black)
   }
-  const group = new T.Group()
-  group.name = s > 0 ? 'Port M23 and M60D' : 'Starboard M23 and M60D'
-  group.position.x = station
-  group.rotation.y = s > 0 ? 0 : PI
-  assemble(group, parts, 1)
-  return group
-}
-
-export function doorMounts(root: T.Group) {
-  root.add(mount(1), mount(-1))
 }
