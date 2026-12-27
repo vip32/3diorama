@@ -477,13 +477,13 @@ export function buildSpitfire() {
   cockpit(model)
   rod([5.19, 0.565, 0], [5.225, 1.343, 0], 0.042, frame, 0.012)
   oval([5.189, 0.624, 0], [0.106, 0.027, 0.063], frame)
-  // Two eyelets remain on the mast of the restored aircraft, without a tail wire.
+  // VHF mast with redundant wire lugs. The thin whip aft of this mast
+  // in modern photographs of MH434 belongs to its civilian fit.
   for (const y of [1.177, 1.222]) {
     const x = 5.19 + ((y - 0.565) * 0.035) / 0.778
     block([x + 0.023, y, 0], [0.024, 0.017, 0.01], frame, 0.003)
     mesh(new T.TorusGeometry(0.006, 0.004, 7, 16), frame, [x + 0.04, y, 0])
   }
-  rod([5.62, 0.592, 0], [5.64, 1.065, 0], 0.0042, dull, 0.0021, 8)
   for (const s of sides) {
     for (let i = 0; i < 8; i++) {
       const angle = (i * TAU) / 8
@@ -498,9 +498,31 @@ export function buildSpitfire() {
     }
     rod([8.717, -0.394, 0.032 * s], [8.817, -0.499, 0.066 * s], 0.021, light, 0.026)
   }
-  // Underwing pitot.
-  rod([3.234, -0.18, 4.327], [3.255, -0.47, 4.327], 0.026, light)
-  rod([3.255, -0.47, 4.327], [2.793, -0.47, 4.327], 0.02, rim, 0.011)
+  // Wingleader's LF IXc photographs (MJ271 and MK177) show the
+  // camera in the starboard root and Mk III IFF rod below that wing.
+  // The lens sits only just ahead of the leading-edge skin.
+  rod([2.145, -0.573, -0.593], [2.123, -0.573, -0.593], 0.05, ocean, 0.044, 32)
+  rod([2.124, -0.573, -0.593], [2.121, -0.573, -0.593], 0.036, black, 0.034, 32)
+  oval([2.121, -0.573, -0.593], [0.004, 0.025, 0.025], paint('#23313b', 0.12, 0.37)).name = 'G.45 camera port'
+  oval([3.163, -0.384, -3.38], [0.051, 0.014, 0.037], light)
+  rod([3.163, -0.392, -3.38], [3.163, -0.417, -3.383], 0.022, dull, 0.013)
+  rod([3.163, -0.414, -3.383], [3.163, -0.735, -3.416], 0.007, rim, 0.004, 10).name = 'IFF Mk III aerial'
+
+  // The port pressure head has a flattened strut, socket and open tip.
+  oval([3.232, -0.255, 4.327], [0.074, 0.017, 0.039], light)
+  rod([3.255, -0.596, 4.363], [3.232, -0.251, 4.327], 0.028, light, 0.047).scale.z = 0.39
+  rod([3.289, -0.596, 4.363], [3.171, -0.596, 4.363], 0.019, light, 0.02)
+  rod([3.175, -0.596, 4.363], [2.996, -0.596, 4.363], 0.014, rim, 0.01)
+  rod([2.996, -0.596, 4.363], [2.93, -0.596, 4.363], 0.008, rim)
+  rod([2.931, -0.596, 4.363], [2.929, -0.596, 4.363], 0.005, black)
+
+  // Amber identification lamp in the centre panel below the cockpit.
+  const lampX = 4.12
+  const keel = section(body, lampX)[1]
+  rod([lampX, keel + 0.012, 0], [lampX, keel - 0.002, 0], 0.083, dull, 0.08, 40)
+  rod([lampX, keel - 0.002, 0], [lampX, keel - 0.005, 0], 0.077, light, 0.074, 40)
+  oval([lampX, keel - 0.005, 0], [0.058, 0.007, 0.058], paint('#d68724', 0.17, 0.22)).name =
+    'Downward identification lamp'
   model.position.x = -4.25
   return model
 }

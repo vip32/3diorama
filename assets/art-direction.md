@@ -114,11 +114,45 @@ Compare dry and wet surfaces in the same Storm lighting using Surface water at 0
 
 Zoom in on the Mustang’s C5 marking and the Phantom’s wing walkway. The larger drops leave tapering trails toward the nose as they slide aft. Keep the trails continuous across insignia and sheet boundaries. Rotate the camera to check that only the highlights move. Check both Phantom instrument views for glints below the panel where the fuselage passes under the canopy. Drop sizes and flow paths are illustrative.
 
+## Lower Rhine, early 1944
+
+The Lightning flies over a quiet river plain. The two generated plates share a nominal viewpoint 5,000 metres above the ground. The meanders and fields suggest the region without reconstructing a particular stretch of the river.
+
+### rhine.webp
+
+A photorealistic 2:1 ultra-wide aerial landscape texture plate for a WWII aviation diorama, full bleed. Oblique high altitude colour photograph looking steeply down over the broad floodplain of the Rhine near the German-Dutch border in early March 1944 from a reconnaissance plane 5000 metres above the ground. Keep the distant level horizon extremely high, only 5 percent below the top edge, with hardly any sky. Soft pale silver-blue atmospheric haze covers the distant plain, cool diffuse early spring light. A long subtle silvery blue-grey river meanders gently across the middle distance, a few dark wooded bends. Quiet carpet of hundreds of very small irregular muted olive-green and brown winter farm fields, interspersed with dark leafless woodland blocks and a few very tiny hamlets softened by altitude. The lower half is all very distant ground. Subtle subdued tones, calm real documentary photography, no dramatic contrast. Keep the edges quiet. No foreground, no aircraft, people, infrastructure, motorways, wind turbines, smoke, battle, mountains, clouds, contrails, text or borders.
+
+### polders.webp
+
+Square, seamless full-bleed photographic terrain texture for an aviation diorama. Vertical nadir high-altitude photograph looking straight DOWN from 5000 metres at the rural lowlands near the Lower Rhine on a quiet early March morning in 1944, twelve kilometres across. Flat overhead shot of hundreds of tiny long narrow, subtly irregular field parcels in fine patchwork, muted olive green, dusty brown, slate green, dull khaki, small interspersed dark woodland blocks, hedgerows along ditches and a few tiny period hamlets with minuscule roofs. Low contrast with subtle cool blue-grey atmospheric haze, even exposure all the way to the edges, diffuse lighting, repeatable seamless tile. Photorealistic, finely detailed, soft documentary aerial photography. No sky, clouds, shadows of clouds, rivers, landmarks, aircraft, modern structures, motorways, cities, mountains, smoke, text or borders.
+
+## Oslofjord, April 1940
+
+The Bf 110 flies at a nominal 1,350 metres above the water. The generated view suggests the low islands on the approach to Oslo. It does not locate the aircraft over a particular island.
+
+### oslofjord.webp
+
+A real-looking, subtly detailed archival colour oblique aerial photograph for an aviation diorama, very wide 2:1 full-bleed panoramic landscape. Looking steeply DOWN from a high-flying aircraft, about 1350 metres above Oslofjord in southern Norway, early April 1940. Level hazy blue-grey horizon 3 percent below the very top of the photo with just a sliver of sky above it. The great majority of the image is remote empty calm steel blue fjord water with extremely fine silver ripples. At the middle distance only, along the upper third, a loose group of small low, conifer-covered rocky islands with tiny patches of old snow and pale granite. The long quiet shoreline of low wooded Norwegian hills curves into the far distance. The lower half is all uninterrupted open water. Muted colours, cool damp morning light and low contrast with natural atmospheric haze, gentle tonal variation. No main subject. No cliffs, no high mountains, no sun glare, no boats or wakes, modern buildings, roads, aircraft, clouds, people, smoke or text.
+
+### fjordwater.webp
+
+Square seamless photorealistic aerial texture for a historic aviation diorama. Vertical nadir aerial photograph of empty cool, muted grey-blue salt water seen looking straight DOWN from 1350 metres over sheltered Oslofjord in Norway, on a softly lit overcast April morning. Fine calm rippling textures at a very small scale, a little subtle natural colour variation, cool desaturated slate blue-grey water. No shoreline or land. Fill the entire square frame with quiet cold water. Avoid any strong highlights or dramatic waves. No horizon, sky, clouds, ship wakes, objects, text, grain, lines or borders.
+
 ## Collection
 
 The opening landscape in `collection/valley.webp` is an original AI-generated illustration of a mountain valley at sunrise. The custom SVG in `collection/mark.svg` echoes its peaks and winding river on a miniature base. Both belong to the collection as a whole.
 
-The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`. The Hurricane, MiG-21PF, F-5A, A-1H and P-51D cards come from 1920-pixel Formation exports.
+The cards use smaller WebP copies of renders from the viewer. The originals are `photos/Il-2.png`, `photos/Ju-87-D-3.png`, `photos/Spitfire-Mk-IX.png` and `photos/F-4C-Phantom-II.png`. The Hurricane, MiG-21PF, F-5A, F-8E, F-105D, A-1H, UH-1H, P-51D, P-38J and Bf 110 C cards come from 1920-pixel Formation exports.
+
+## UH-1H over the Tây Ninh plain
+
+### tayninh.webp
+
+A realistic, serene aerial survey photograph for a historical aviation simulator, wide 2:1 panoramic landscape. Looking obliquely down over the lowlands around Tây Ninh, southern Vietnam as in 1969 from the open door of a helicopter at 150 metres altitude. A level horizon just 5% down the image, very narrow strip of humid pale blue sky. A single isolated, small distant gently conical wooded mountain Nui Ba Den rises from the totally flat plain at 65% of the width, its top just below the image top. Distant landscape really pale and hazy, dissolving into pale blue-grey humidity. The lower 90 percent of the photograph is a tranquil, softly varied patchwork of small muted yellow-green rice paddies, shallow muddy flooded paddies with subtle pale blue sky reflections between thin earth dikes, a few scattered clusters of palms, tiny distant thatched farm huts, thin curving tree lines, varying field sizes, no dominant leading lines and no particularly eye-catching focal point. Outer 12% of each edge stays quiet and similar. Natural soft diffuse clear daylight, real muted foliage color, soft shadows, low contrast, subtle irregular detail like a genuine medium-format color photograph. NO border, grain, text, watermarks, aerial vehicles, helicopter, smoke, wires, foreground objects, modern buildings, roads or dramatic specular glare.
+
+### irrigation.webp
+
+Square directly vertical aerial mapping photograph looking straight DOWN onto a quiet agricultural plain in Tây Ninh rural southern Vietnam around 1969, natural colors. Realistic top-down orthographic aerial photography from 200 metres. Cover an area about 450 metres across. An even subtly varied patchwork of small and medium irregular rectangular rice paddies, in muted straw, yellow olive and soft green, with some pale gray-blue water flooded plots, separated by very fine earth banks and small narrow canals. A few tree groves and tiny clumps of palms sparsely dispersed throughout, faint tracks. Soft hazy daylight and very short shadows. Edge-to-edge even seamless pattern continues beyond the frame in every direction, especially along borders. No obvious focus point. Soft balanced colors without excessive contrast. No horizons, sky, vehicles, aircraft, shadows of aircraft, smoke, text, structures, modern roads or photographic borders.
 
 ## Service wear
 
@@ -167,3 +201,23 @@ Full bleed ULTRA WIDE PANORAMA, 2:1, an exceptionally QUIET realistic aerial col
 ### offshore.webp
 
 Create a SQUARE 1:1 seamless, photorealistic aerial photograph looking straight DOWN onto the open sea from 850 metres up, an area of water about 2km across. Nothing but deep dark muted steel BLUE seawater around RGB 41,67,92 (#29435c), dark slate blue. The photograph has rich and extremely fine subtle naturally rippled water texture, genuine aerial photography of the Gulf of Tonkin. Slight natural variation, diffuse light and a little detail to catch the eye on close inspection. Uniform scale and brightness across the tile. The entire photograph should be only that subdued deep blue open water, all the way to the edges. No whitecaps, no shadows, no objects, no sky or horizon, no boats or land, no reflections of sun, no high contrast, no gradient, text, frame or vignette. Entirely vertical mapping camera.
+
+## F-8E combat air patrol
+
+### yankee.webp
+
+Create a full bleed 2:1 ultra-wide aerial colour photograph for a historic aviation diorama. Gulf of Tonkin over open sea, about 2100 metres up, looking obliquely toward distant northeast Vietnam. A perfectly flat, level misty horizon only 5 percent below the TOP edge. Just below this a thin, hazy, distant row of blue-grey peaks along the coast, from about 25% to 73% across. Three or four small, widely spaced, unevenly-shaped, low and wooded Vietnamese offshore islets far out near the distant headland at about 65% across and 20% down. Bathed in soft warm afternoon sun filtered through marine haze. Over 80 percent of the photograph should be quiet, beautifully nuanced deep desaturated steel teal-blue open ocean, a little lighter at the horizon, dark slate teal blue (RGB 49,83,98) at the base. Very, very fine wind ripples with long subtle surface currents. The middle, lower three quarters and outer 15 percent of both edges are empty water. Restrained documentary realism with natural contrast on a fine day. NO aircraft, foreground objects, foreground land, ships, roads, buildings, action, smoke, dramatic sky, large close-up mountains, text or frame. Keep the coast small, faint and distant, background only.
+
+### swell.webp
+
+A square 1:1, vertical, straight down orthographic aerial photograph of calm, deep muted slate teal blue ocean, around RGB 49,83,98. View from two kilometres high, a five kilometre wide expanse of open Gulf of Tonkin with finely detailed, very subtle little ripples and fine long, nearly indiscernible lines of natural surface currents, even illumination. Strictly uniform brightness across the tile. Seamlessly tileable full bleed real ocean photograph. No visible horizon, sun glint, shadows, clouds, land, waves with white tops, ships, aircraft, wakes, text, edges or border. Very low contrast.
+
+## F-105D over the Annamite Range
+
+### karst.webp
+
+A photographic texture plate for a 1960s aviation diorama. Full bleed landscape 2:1 ultra-wide aerial colour photograph looking obliquely down over the hazy forested Annamite mountains of Laos from 3200 metres up. The flat distant horizon is extremely high at 5 percent below the top edge with almost no sky. A receding succession of low, broad, soft misty blue ridges, small distant limestone summits near the upper right, fading progressively to a pale blue grey haze. Diffuse warm late morning. Below, a quiet carpet of moss-green tropical forest over rolling hills broken only by a small, indistinct, winding upland valley with tiny grassy clearings, far below. The foreground is softly shaded desaturated deep olive evergreen and slate blue, gentle tonal contrast, finely detailed. Muted naturalistic aerial documentary photography. The bottom two thirds and outer 15 percent on each side are quiet uninterrupted texture of forested hills. Large scale, natural terrain, avoid hard highlights. No text, aircraft, buildings, vehicles, roads, smoke, dramatic scenery, close objects, clouds or borders.
+
+### uplands.webp
+
+A seamless SQUARE 1:1 photographic background, orthographic aerial photograph looking vertically straight down on a densely forested mountain range in central Laos from 3200 metres, covering seven kilometres square. The entire photograph is subtly textured with deep desaturated olive green tropical forest over softly rolling hills with indistinct blue-green folds and tiny dappled moss green hilltops, interlocking low ridges of native subtropical woodland with a very few tiny grassy clearings. Natural, quiet and uniformly toned medium-dark low-contrast olive with subtle blue-green slate in the shadows under diffuse morning daylight with slight atmospheric haze. Fine subtle terrain detail, organic, soft, with uniform exposure and scale to all four edges. Seamlessly tileable. Only forested ground, absolutely no sky, horizon, focal objects, aircraft, human structures, shadows of clouds, rivers, roads, text or borders.

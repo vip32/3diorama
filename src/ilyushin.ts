@@ -190,6 +190,18 @@ export function buildIl2() {
   rod([11.166, -0.062, -0.074], [11.166, -0.062, 0.074], 0.097, green, 0.097, 32)
   rod([11.166, -0.062, -0.09], [11.166, -0.062, 0.09], 0.041, steel)
 
+  const lampZ = 4.027
+  const [lampX, , lampY] = section(wing, lampZ)
+  const starboard = paint('#226e53', 0.18, 0.2)
+  const lampCover = new T.MeshPhysicalMaterial({
+    color: '#dae3e1',
+    transparent: true,
+    opacity: 0.23,
+    roughness: 0.09,
+    clearcoat: 1,
+    depthWrite: false,
+  })
+
   // The aileron sits behind a narrow, recessed hinge line. Sample both
   // skins at matching span stations so ribs and camouflage line up.
   function airfoil(rows: number[][], s: number, upper: number, skin: T.Material) {
@@ -215,19 +227,101 @@ export function buildIl2() {
         s * z,
       ]
     }
-    mesh(
-      grid(
-        main ? 68 : 40,
-        main ? 142 : 46,
-        (u, v) => {
-          const z = span * (1 - (1 - v) ** 1.285)
-          const [x, y, t] = point((1 - Math.cos(Math.PI * u)) * 0.5, z)
-          return [x, y, t, main ? (x - 2.02) / 4.4 : (x - 8.55) / 3, z / (main ? 7.3 : 2.55)]
-        },
-        s === upper,
-      ),
-      skin,
-    ).name = main ? 'Straight wing' : 'Tailplane and elevator'
+    const chord = (u: number) => (1 - Math.cos(Math.PI * u)) * 0.5
+    // The wooden-wing White Arrow has rounded corners to the port light.
+    // Both halves of the cover meet the skin on the same perimeter.
+    const lampSpan = (v: number) => lampZ - 0.144 * Math.cos(Math.PI * v)
+    const cut = (v: number) => (9 / 68) * Math.sqrt(Math.sin(Math.PI * v))
+    function panel(count: number, station: (v: number) => number, opening = false) {
+      mesh(
+        grid(
+          main ? 68 : 40,
+          count,
+          (u, v) => {
+            const z = station(v)
+            // Return to the regular chord stations ahead of the spar.
+            const shift = opening ? cut(v) * Math.max(0, 1 - u * 4) : 0
+            const [x, y, t] = point(chord(u + shift), z)
+            return [x, y, t, main ? (x - 2.02) / 4.4 : (x - 8.55) / 3, z / (main ? 7.3 : 2.55)]
+          },
+          s === upper,
+        ),
+        skin,
+      ).name = main ? 'Straight wing' : 'Tailplane and elevator'
+    }
+    if (main && s > 0) {
+      panel(72, (v) => lampSpan(0) * v)
+      panel(20, lampSpan, true)
+      panel(66, (v) => span - (span - lampSpan(1)) * (1 - v) ** 1.285)
+      const cover = (u: number, v: number) => point(chord(u * cut(v)), lampSpan(v))
+      mesh(
+        grid(9, 20, (u, v) => [...cover(u, v), u, v], upper > 0),
+        lampCover,
+      ).name = 'Landing light cover'
+      tube(
+        Array.from({ length: 21 }, (_, i) => cover(1, i / 20)),
+        0.005,
+        metal,
+      )
+      mesh(
+        grid(
+          2,
+          20,
+          (u, v) => {
+            const [x, y, z] = cover(1, v)
+            const centre = section(wing, z)[2]
+            return [u === 0 ? x : lampX + 0.178, u === 1 ? centre : y, z, u, v]
+          },
+          upper < 0,
+        ),
+        dark,
+      )
+    } else panel(main ? 142 : 46, (v) => span * (1 - (1 - v) ** 1.285))
+
+    if (main) {
+      // Separate upper and lower position lights inboard of the curved tip.
+      const [x, y, z] = point(0.453, 6.969)
+      oval([x, y, z], [0.087, 0.021, 0.064], metal)
+      oval([x, y + upper * 0.019, z], [0.047, 0.027, 0.033], s > 0 ? red : starboard)
+      // Short projecting tabs and their linkage on the inner ailerons.
+      const tabPoint = (z: number, u: number): P => {
+        const [le, te] = section(wing, z)
+        if (u === 0) return point(1 - 0.042 / (te - le), z)
+        const [x, y, t] = point(1, z)
+        const offset = u * 0.096 - 0.042
+        return [x + offset, y - 0.12 * offset + upper * 0.008 * (1 - u), t]
+      }
+      mesh(
+        grid(
+          2,
+          8,
+          (u, v) => {
+            const [x, y, z] = tabPoint(3.895 + 0.567 * v, u)
+            return [x, y, z, (x - 2.02) / 4.4, Math.abs(z) / 7.3]
+          },
+          s === upper,
+        ),
+        skin,
+      ).name = 'Aileron tab'
+      const tabZ = 4.177
+      const [le, te] = section(wing, tabZ)
+      const anchor = (d: number) => point(1 - d / (te - le), tabZ)
+      const horn = tabPoint(tabZ, 0.5)
+      horn[1] += upper * 0.063
+      rod(anchor(0.055), horn, 0.012, grey, 0.007)
+      rod(horn, anchor(0.558), 0.005, metal)
+      if (upper < 0) {
+        for (const t of [4.04, 5.26, 6.631]) {
+          const [a, b] = section(wing, t)
+          const skinAt = (d: number) => point(1 - d / (b - a), t)
+          const pivot = skinAt(0.454)
+          pivot[1] -= 0.056
+          rod(skinAt(0.586), pivot, 0.017, grey, 0.013)
+          rod(pivot, skinAt(0.262), 0.012, steel, 0.009)
+          oval(pivot, [0.02, 0.019, 0.026], grey)
+        }
+      }
+    }
     const from = main ? 3.846 : 0.319,
       to = main ? 6.86 : 2.44
     const hingePoint = (z: number): P => {
@@ -272,29 +366,27 @@ export function buildIl2() {
       block([le + 0.719, by - 0.033, t * s], [1.193, 0.041, 0.039], metal, 0.004)
       block([le + 0.719, by - 0.054, t * s], [1.19, 0.012, 0.082], dark, 0.002)
     }
-    for (const t of [4.04, 5.26, 6.631]) {
-      const [, te, y] = section(wing, t)
-      rod([te - 0.532, y - 0.112, t * s], [te - 0.311, y - 0.12, t * s], 0.015, grey)
-      rod([te - 0.332, y - 0.12, t * s], [te - 0.176, y - 0.066, t * s], 0.008, steel)
-    }
-    oval([3.661, 0.092, s * 7.24], [0.085, 0.046, 0.054], s > 0 ? red : paint('#226e53', 0.18, 0.2))
   }
   rod([1.913, -0.163, -3.804], [2.796, -0.163, -3.804], 0.012, steel, 0.018)
   rod([2.26, -0.163, -3.804], [2.731, -0.163, -3.804], 0.025, grey)
   // Recessed port landing light in the leading edge.
   const reflector = paint('#cbd2c8', 0.146, 0.78)
-  const lampCover = new T.MeshPhysicalMaterial({
-    color: '#dae3e1',
-    transparent: true,
-    opacity: 0.23,
-    roughness: 0.09,
-    clearcoat: 1,
-    depthWrite: false,
-  })
-  oval([2.801, -0.153, 4.027], [0.115, 0.096, 0.142], dark)
-  rod([2.689, -0.153, 4.027], [2.763, -0.153, 4.027], 0.076, reflector, 0.054, 32)
-  oval([2.682, -0.153, 4.027], [0.011, 0.036, 0.036], white)
-  oval([2.758, -0.153, 4.027], [0.095, 0.099, 0.132], lampCover)
+  mesh(
+    grid(
+      9,
+      32,
+      (u, v) => [
+        lampX + 0.136 - 0.059 * u * u,
+        lampY + u * 0.076 * Math.cos(tau * v),
+        lampZ + u * 0.076 * Math.sin(tau * v),
+        u,
+        v,
+      ],
+      true,
+    ),
+    reflector,
+  ).name = 'Landing light reflector'
+  oval([lampX + 0.105, lampY, lampZ], [0.034, 0.018, 0.018], white)
 
   // Dorsal inlet feeds the recessed cooler. The rolled edge and dark
   // recessed face remain visible between the spinner and engine covers.

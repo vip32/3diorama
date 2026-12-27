@@ -29,9 +29,18 @@ export function instruments(parent: T.Group, kit: FlightKit, at: P, rear = false
   const z = width / 2,
     y = height / 2
   const jet = isJet(kit.cockpit)
-  const depth = { raf: 170, luftwaffe: 100, vvs: 92, usaf: 260, vpaf: 240, bf109: 120, fw190: 150, p51: 160 }[
-    kit.cockpit
-  ]
+  const depth = {
+    raf: 170,
+    luftwaffe: 100,
+    vvs: 92,
+    usaf: 260,
+    vpaf: 240,
+    bf109: 120,
+    bf110: 132,
+    fw190: 150,
+    p51: 160,
+    p38: 165,
+  }[kit.cockpit]
   const casing = kit.helmet.clone()
   casing.name = 'Instrument housing'
   casing.color.set(jet ? '#303434' : '#242724')

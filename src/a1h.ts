@@ -4,7 +4,20 @@ import { grid, paint, section, spinnerSides, workshop, type P } from './geometry
 import { sheet } from './paint'
 import { cockpit } from './a1hDetails'
 import { bladePaint, chalk, fuselage, gull, rudder, stabilizer, wingSkin } from './a1hPaint'
-import { body, fin, foil, guns, hull, length, skin, span, tail, wing } from './a1hShape'
+import {
+  body,
+  fin,
+  foil,
+  guns,
+  hull,
+  length,
+  skin,
+  span,
+  tail,
+  wing,
+  outerStations,
+  tankStation,
+} from './a1hShape'
 
 const { PI, sin, cos, sqrt, abs, min, max } = Math
 const tau = 2 * PI
@@ -188,7 +201,7 @@ function propeller(root: T.Group) {
 }
 
 function powerplant(parts: T.Group) {
-  const { rod, block, mesh, tube } = workshop(parts)
+  const { rod, block, mesh } = workshop(parts)
   const black = paint('#1a1b1a', 0.91, 0.04),
     dark = paint('#353739', 0.55, 0.47)
   const fin = paint('#726e68', 0.56, 0.5),
@@ -302,15 +315,6 @@ function powerplant(parts: T.Group) {
         dark,
       )
   }
-  tube(
-    [
-      [2.07, -0.935, 0],
-      [2.213, -0.982, 0],
-      [3.02, -0.962, 0],
-    ],
-    0.04,
-    white,
-  )
   block([3.05, -0.901, 0], [0.086, 0.16, 0.53], white)
 }
 
@@ -485,7 +489,12 @@ function fittings(parts: T.Group) {
       block([x, h - 0.006, s * 3.588], [0.139, 0.058, 0.079], alloy)
       rod([x - 0.056, h + 0.022, s * 3.588], [x + 0.053, h + 0.022, s * 3.588], 0.016, steel)
     }
-    oval([3.454, -0.225, 7.53 * s], [0.091, 0.041, 0.054], s > 0 ? red : green)
+    // Follow the curved leading edge so that the light faces both forward
+    // and outboard. A lens on the chord line alone is buried in the tip.
+    const tip = 7.575
+    const [xTip, yTip] = foil(wing, 0, tip, 1)
+    oval([xTip + 0.009, yTip, s * (tip - 0.015)], [0.113, 0.053, 0.043], steel).rotation.y = -0.27 * s
+    oval([xTip, yTip, s * tip], [0.098, 0.043, 0.037], s > 0 ? red : green).rotation.y = -0.27 * s
     for (const d of [4.251, 5.595, 6.927]) {
       const x = section(wing, d)[1],
         y = foil(wing, 0.935, d, -1)[1]
@@ -497,8 +506,30 @@ function fittings(parts: T.Group) {
       rod([x - 0.086, y - 0.026, 1.085 * s], [x + 0.078, y - 0.026, 1.085 * s], 0.036, white)
     }
   }
-  // Belly brake.
-  block([6.008, -0.823, 0], [1.257, 0.078, 0.782], white, 0.037).rotation.z = 0.111
+  // Closed ventral brake. Wrap the panel and its hinge around the keel.
+  const brake = (u: number, v: number): P => {
+    const x = 5.38 + 1.26 * u
+    const [[, y, z]] = hull(x, 1 - abs(v) * (0.157 + 0.026 * u), Math.sign(v))
+    return [x, y - 0.009, z]
+  }
+  mesh(
+    grid(18, 32, (u, v) => [...brake(u, 2 * v - 1), u, v]),
+    white,
+  )
+  const edge = Array.from({ length: 19 }, (_, i) => i / 18)
+  for (const s of sides)
+    tube(
+      edge.map((u) => brake(u, s)),
+      0.006,
+      steel,
+    )
+  for (const u of [0, 1])
+    tube(
+      edge.map((v) => brake(u, 2 * v - 1)),
+      0.006,
+      steel,
+    )
+  for (const v of [-0.73, 0, 0.73]) rod(brake(0, v - 0.12), brake(0, v + 0.12), 0.017, white)
   // Tail wheel fully retracted. The hook remains exposed along the
   // keel, with four-inch bands and a curved shoe below the rudder notch.
   const pivot: P = [9.602, -0.451, 0]
@@ -519,7 +550,50 @@ function fittings(parts: T.Group) {
   rod([2.49, y, -5.54], [2.661, y, -5.54], 0.006, steel)
 }
 
-function stores(root: T.Group) {
+// The long AD-6 centre rack rises aft from the oil-cooler outlet. Its
+// braces and the exposed bottom rail remain visible with no tank fitted.
+function centreRack(root: T.Group, white: T.Material, steel: T.Material, dark: T.Material) {
+  const carrier = new T.Group()
+  carrier.name = 'Empty centreline pylon'
+  root.add(carrier)
+  const parts = new T.Group()
+  const { mesh, block, rod } = workshop(parts)
+  const base = (x: number) => -1.181 + (x - 2.64) * 0.061
+  const frame = (u: number, v: number, scale = 1): P => {
+    const a = tau * v
+    const x = 2.64 + u * 1.61 + 0.039 * (scale * cos(a) - 1)
+    const y = section(body, x)[1] + 0.03
+    return [
+      x,
+      base(x) + (y - base(x)) * (0.5 + 0.5 * scale * cos(a)),
+      scale * 0.073 * Math.sign(sin(a)) * abs(sin(a)) ** 0.38,
+    ]
+  }
+  mesh(
+    grid(32, 24, (u, v) => [...frame(u, v), u, v], true),
+    white,
+  )
+  for (const end of [0, 1])
+    mesh(
+      grid(3, 24, (u, v) => [...frame(end, v, u), u, v], end === 0),
+      white,
+    )
+  block([3.369, base(3.369), 0], [1.607, 0.016, 0.115], white, 0.006).rotation.z = 0.061
+  block([3.37, base(3.37) - 0.007, 0], [0.99, 0.008, 0.034], dark, 0.003).rotation.z = 0.061
+  for (const x of [2.96, 3.72]) {
+    const y = base(x)
+    rod([x, y + 0.034, -0.096], [x, y + 0.034, 0.096], 0.023, steel)
+    for (const s of sides) {
+      rod([x, y + 0.032, 0.08 * s], [x, y - 0.041, 0.136 * s], 0.02, white, 0.013)
+      rod([x, y - 0.051, 0.132 * s], [x, y - 0.029, 0.139 * s], 0.026, steel)
+    }
+  }
+  for (const x of [2.82, 3.15, 3.55, 3.89, 4.04])
+    rod([x, base(x) + 0.051, -0.075], [x, base(x) + 0.051, 0.075], 0.008, steel, 0.008, 8)
+  assemble(carrier, parts, 1)
+}
+
+export function stores(root: T.Group) {
   const white = paint(chalk, 0.48, 0.21),
     steel = paint('#878276', 0.425, 0.58)
   const olive = paint('#57553a', 0.718, 0.12),
@@ -542,19 +616,22 @@ function stores(root: T.Group) {
   tankSheet.text('FUEL', 1.381, 0.788, 0.032)
   const enamel = tankSheet.finish(0.42)
 
+  centreRack(root, white, steel, dark)
   // A pair of white auxiliary tanks on the inner stations, then the
   // six smaller racks beyond the wing fold. Three bombs per side.
   for (const side of sides) {
     const station = side === 1 ? 'Port' : 'Starboard'
-    for (let i = -1; i < 6; i++) {
+    for (let i = -1; i < outerStations.length; i++) {
       const tank = i === -1
       const loaded = tank || i % 2 === 0
-      const z = side * (tank ? 2.894 : 3.817 + i * 0.413)
+      const z = side * (tank ? tankStation : outerStations[i])
       const [le, te] = section(wing, abs(z))
-      const x = le + (tank ? 0.328 : 0.371) * (te - le),
-        w = tank ? 0.839 : 0.423
+      // Only a shallow aft stagger across the six stations. The long
+      // inner carrier projects forward of the leading edge.
+      const x = tank ? le + 0.695 : 3.733 + i * 0.018
+      const w = tank ? 1.313 : 0.574
       const ll = foil(wing, (x - le) / (te - le), abs(z), -1)[1]
-      const h = ll - (tank ? 0.326 : 0.209)
+      const h = ll - (tank ? 0.322 : 0.216)
       const rack = new T.Group()
       const { mesh, block, rod } = workshop(rack)
       const group = new T.Group()
@@ -564,16 +641,22 @@ function stores(root: T.Group) {
       const d = tank ? 0.153 : 0.079
       // Swept pylon top conforms to the wing, lower lugs above the store.
       mesh(
-        grid(20, 28, (u, v) => {
-          const a = tau * v
-          const f = (t: number) => Math.sign(t) * abs(t) ** 0.553
-          const px = x - 0.034 + w * (0.683 - 0.239 * u) * f(cos(a)) - 0.122 * (1 - u)
-          const y = foil(wing, max(0, (px - le) / (te - le)), abs(z), -1)[1] + 0.045
-          return [px, y + (h - y) * u, z + d * f(sin(a)) * 0.5, u, v]
-        }),
+        grid(
+          20,
+          28,
+          (u, v) => {
+            const a = tau * v
+            const f = (t: number) => Math.sign(t) * abs(t) ** 0.553
+            const span = tank ? 0.561 + 0.067 * u : 0.595 - 0.073 * u
+            const px = x + w * span * f(cos(a)) - (tank ? 0.429 * u - 0.082 : 0.034)
+            const y = foil(wing, max(0, (px - le) / (te - le)), abs(z), -1)[1] + 0.026
+            return [px, y + (h - y) * u, z + d * f(sin(a)) * 0.5, u, v]
+          },
+          true,
+        ),
         white,
       )
-      block([x - 0.034, h + 0.021, z], [0.814 * w, 0.061, d], white, 0.011)
+      block([x - (tank ? 0.347 : 0.034), h + 0.012, z], [w * (tank ? 1.254 : 1.04), 0.033, d], white, 0.009)
       for (const t of [-1, 1]) {
         const xx = x - 0.035 + t * 0.291 * w
         rod([xx, h + 0.036, z - 0.048], [xx, h + 0.036, z + 0.048], 0.026, steel)
@@ -650,6 +733,12 @@ function stores(root: T.Group) {
         }
       }
       assemble(group, rack, 1)
+      if (!tank) {
+        // Pivot the complete rack and its load at the wing attachment.
+        const tilt = -side * Math.atan(0.054)
+        group.rotation.x = tilt
+        group.position.set(0, ll * (1 - cos(tilt)) + z * sin(tilt), z * (1 - cos(tilt)) - ll * sin(tilt))
+      }
     }
   }
 }

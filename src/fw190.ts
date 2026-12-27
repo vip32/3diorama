@@ -115,7 +115,8 @@ function surfaces(root: T.Group) {
     }
     const nav = paint(s > 0 ? '#b02520' : '#178060', 0.18, 0.27)
     nav.emissive.copy(nav.color).multiplyScalar(0.4)
-    oval([2.3, 0.103, s * 5.19], [0.05, 0.012, 0.014], nav)
+    const [lightX, lightY] = wingSurface(0, 5.2, 1)
+    oval([lightX + 0.009, lightY, s * 5.2], [0.06, 0.02, 0.023], nav).rotation.y = -0.39 * s
   }
   // Pitot boom ahead of the starboard leading edge.
   const steel = paint('#8a8d88', 0.36, 0.74)
@@ -137,7 +138,32 @@ function engine(root: T.Group, skins: T.Material[]) {
     dark = paint('#232624', 0.7, 0.4)
   const fan = paint('#2b2f2d', 0.5, 0.55),
     black = paint('#101112', 0.85, 0.2)
+  // Cooling air and the short exhaust stubs share the aft-facing gaps
+  // in the cowl. Four outlets on each cheek and a bank beneath the engine.
   const exhaust = exhaustSteel()
+  function stub(y: number, z: number, ry: number, rz: number, index: number, side: number) {
+    const round = (n: number) => Math.sign(n) * Math.abs(n) ** 0.72
+    const sectionAt = (x: number, r: number, a: number): P => [
+      x,
+      y + ry * r * round(Math.sin(a)),
+      z + rz * r * round(Math.cos(a)),
+    ]
+    const stack = mesh(
+      grid(7, 24, (u, v) => {
+        // Turn the aft edge inward for a narrow steel lip around the throat.
+        const t = Math.min(1, (u * 7) / 6)
+        const r = u === 1 ? 0.81 : 1 - 0.08 * t
+        return [...sectionAt(1.764 + 0.126 * t, r, v * TAU), u, v]
+      }),
+      exhaust,
+    )
+    stack.name = 'Exhaust stack'
+    stackUV(stack.geometry, index, side)
+    mesh(
+      grid(2, 24, (t, v) => [...sectionAt(1.865 + 0.025 * t, Math.min(0.81, t * 1.62), v * TAU), t, v], true),
+      black,
+    )
+  }
   for (const [i, s] of sides.entries()) {
     // Rolled lip, scaled from the cowl section at its front edge.
     mesh(
@@ -155,24 +181,16 @@ function engine(root: T.Group, skins: T.Material[]) {
       ),
       skins[i],
     ).name = 'Cowl lip'
-    // Lower outlets with short stubs under the wing root.
-    const z = s * 0.42
-    oval([1.84, -0.555, z], [0.1, 0.06, 0.055], dark)
-    for (let j = 0; j < 2; j++) {
-      const x = 1.86 + 0.05 * j
-      const pipe = (t: number, a: number, r: number): P => [
-        x + 0.05 * t,
-        -0.575 + 0.016 * r * Math.sin(a),
-        z + s * (0.018 * j - 0.009) + 0.02 * r * Math.cos(a),
-      ]
-      const stack = mesh(
-        grid(6, 20, (t, v) => [...pipe(t, v * TAU, 1 - 0.1 * t), t, v], s < 0),
-        exhaust,
-      )
-      stack.name = 'Exhaust stack'
-      stackUV(stack.geometry, j, s)
-      oval(pipe(1, 0, 0), [0.004, 0.014, 0.018], black)
+    for (let j = 0; j < 4; j++) {
+      const y = 0.055 + 0.081 * j
+      stub(y, s * (skin(1.89, y) - 0.022), 0.035, 0.022, j, s)
     }
+  }
+  for (let j = -2; j <= 2; j++) {
+    const z = 0.081 * j
+    // Follow the curved belly rather than dropping the whole row below it.
+    const y = -0.63 + 0.68 * (1 - Math.sqrt(1 - (z / 0.65) ** 2))
+    stub(y, z, 0.023, 0.035, j + 2, 1)
   }
   // Dark intake lining, the twelve-bladed fan and the engine face.
   mesh(
@@ -215,7 +233,12 @@ export function buildFw190() {
         (u, v) => {
           const x = 0.55 + u * (8.3 - 0.55)
           const [[px, y, z], paintY] = hull(x, v, s)
-          return [px, y, z + s * ear(x, y), x / 9, paintY / 2.15]
+          // Cut the cheeks back abruptly behind the cowl lip, then blend
+          // into the unvented A-1 panel. The belly outlets sit between the legs.
+          const relief = 0.063 * smooth(x, 1.784, 1.827) * (1 - smooth(x, 1.935, 2.38))
+          const cheek = relief * smooth(y, -0.038, 0.023) * (1 - smooth(y, 0.331, 0.392))
+          const belly = y < 0 ? relief * (1 - smooth(Math.abs(z), 0.195, 0.25)) : 0
+          return [px, y + belly, z + s * (ear(x, y) - cheek), x / 9, paintY / 2.15]
         },
         s > 0,
       ),

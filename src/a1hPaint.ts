@@ -1,6 +1,6 @@
 import { MathUtils } from 'three'
 import { section } from './geometry'
-import { body, sideV, crownV, keelV, wing, tail, guns } from './a1hShape'
+import { body, sideV, crownV, keelV, wing, tail, guns, outerStations } from './a1hShape'
 import { insignia } from './phantomPaint'
 import { sheet } from './paint'
 import { deposit, footTraffic, gunResidue, runback } from './weathering'
@@ -344,7 +344,7 @@ export function wingSkin(s: number, upper: boolean) {
       rect('#171b19', 1.606, z - 0.023, 0.137, 0.049)
       runback(p, 1.742, z, 0.338, 0.036)
     }
-    for (const z of sequence(3.81, 5.96, 5)) {
+    for (const z of outerStations) {
       panel(1.313, z - 0.112, 0.198, 0.224)
       panel(1.815, z - 0.086, 0.155, 0.172)
     }

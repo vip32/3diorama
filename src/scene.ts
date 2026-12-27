@@ -2,7 +2,7 @@ import { screenReflections } from './reflections'
 import { calibration as createCalibration, direct } from './dev/calibration'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { Model, Settings } from './models'
+import type { Model, RotorExposure, Settings } from './models'
 import type { CameraOffset } from './variations'
 import type { BeforePass } from './dev/comparison'
 import { lens, type TraceSample } from './lens'
@@ -29,12 +29,23 @@ import barbarossa from '../assets/barbarossa.webp'
 import strips from '../assets/fields.webp'
 import kanal from '../assets/kanal.webp'
 import boulonnais from '../assets/boulonnais.webp'
+import { loadout } from './bf110Stores'
+import oslofjord from '../assets/oslofjord.webp'
+import fjordwater from '../assets/fjordwater.webp'
+import rhine from '../assets/rhine.webp'
+import polders from '../assets/polders.webp'
 import weser from '../assets/weser.webp'
 import geest from '../assets/geest.webp'
 import dongnai from '../assets/dongnai.webp'
 import lowlands from '../assets/lowlands.webp'
 import tonkin from '../assets/tonkin.webp'
 import offshore from '../assets/offshore.webp'
+import karst from '../assets/karst.webp'
+import uplands from '../assets/uplands.webp'
+import tayninh from '../assets/tayninh.webp'
+import irrigation from '../assets/irrigation.webp'
+import yankee from '../assets/yankee.webp'
+import swell from '../assets/swell.webp'
 import dunkirk from '../assets/dunkirk.webp'
 import flotilla from '../assets/flotilla.webp'
 import river from '../assets/stalingrad.png'
@@ -408,6 +419,10 @@ export async function makeScene(
     stripMap,
     coast,
     hedges,
+    norwegianCoast,
+    fjordSurface,
+    lowerRhine,
+    meadows,
     lowerSaxony,
     farmland,
     beach,
@@ -416,6 +431,12 @@ export async function makeScene(
     rice,
     gulf,
     openSea,
+    headland,
+    patrolSea,
+    limestone,
+    highForest,
+    blackVirginMountain,
+    ricePlots,
   ] = await Promise.all([
     loader.loadAsync(channel),
     loader.loadAsync(weather),
@@ -433,6 +454,10 @@ export async function makeScene(
     loader.loadAsync(strips),
     loader.loadAsync(kanal),
     loader.loadAsync(boulonnais),
+    loader.loadAsync(oslofjord),
+    loader.loadAsync(fjordwater),
+    loader.loadAsync(rhine),
+    loader.loadAsync(polders),
     loader.loadAsync(weser),
     loader.loadAsync(geest),
     loader.loadAsync(dunkirk),
@@ -441,6 +466,12 @@ export async function makeScene(
     loader.loadAsync(lowlands),
     loader.loadAsync(tonkin),
     loader.loadAsync(offshore),
+    loader.loadAsync(yankee),
+    loader.loadAsync(swell),
+    loader.loadAsync(karst),
+    loader.loadAsync(uplands),
+    loader.loadAsync(tayninh),
+    loader.loadAsync(irrigation),
   ])
   // A single panorama with a tiled vertical aerial beneath it.
   const plates = {
@@ -448,10 +479,15 @@ export async function makeScene(
     delta: [plain, paddyMap],
     barbarossa: [russia, stripMap],
     kanal: [coast, hedges],
+    oslofjord: [norwegianCoast, fjordSurface],
+    rhine: [lowerRhine, meadows],
     weser: [lowerSaxony, farmland],
     dunkirk: [beach, boats],
     dongnai: [fieldsSouth, rice],
     tonkin: [gulf, openSea],
+    yankee: [headland, patrolSea],
+    karst: [limestone, highForest],
+    tayninh: [blackVirginMountain, ricePlots],
   }
   const air = daylight()
   const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map)
@@ -495,7 +531,10 @@ export async function makeScene(
   const probe = new T.CubeCamera(0.77, 13, shell)
   let canopy: Hood
   let pilot: T.Object3D
+  let bf110Stores: ReturnType<typeof loadout> | undefined
+  let storesVisible = true
   const finish = aircraftFinish()
+  let rotorExposure: RotorExposure | undefined
   let setOptics: ReturnType<typeof optics>
   let skyKey = '',
     shellKey = ''
@@ -684,6 +723,7 @@ export async function makeScene(
       uniforms.infrared.value,
       uniforms.reconnaissance.value,
       model.id,
+      storesVisible,
       skyKey,
       shellKey,
       skyInputs(state),
@@ -729,7 +769,9 @@ export async function makeScene(
       // exposure. Only the taking camera sees a sampled sun and tighter map.
       const restore = sample && sampleSun(sun, sample, view, outline, bank.quaternion)
       if (restore) renderer.shadowMap.needsUpdate = true
+      const rotorSample = sample && state.blur && rotorExposure?.pose
       try {
+        if (rotorSample) rotorSample(sample.shutter / state.shutter)
         develop(
           scene,
           view,
@@ -745,6 +787,7 @@ export async function makeScene(
           measure,
         )
       } finally {
+        if (rotorSample) rotorSample(0)
         if (calibration) calibration.references.visible = false
         if (restore) {
           restore()
@@ -914,6 +957,11 @@ export async function makeScene(
     bank.clear()
     bank.add(aircraft)
     pilot = aircraft.getObjectByName('Pilot')!
+    storesVisible = true
+    bf110Stores =
+      next.id === 'bf110'
+        ? loadout(aircraft, new Uint32Array(embeddedBytes(maps['../assets/bf110-fornebu.bin']).buffer))
+        : undefined
     model = next
     const side = Math.ceil(Math.max(model.span, model.length) * 0.53)
     Object.assign(sun.shadow.camera, { left: -side, right: side, top: side, bottom: -side })
@@ -944,6 +992,7 @@ export async function makeScene(
     const active = englishChannel ? uniforms.clouds.value : uniforms.landscape.value
     plateScale = active?.isRenderTargetTexture ? 2 : 1
     canopy = aircraft.getObjectByName('Perspex hood') as Hood
+    rotorExposure = model.rotors?.exposure(aircraft)
     setOptics = optics(aircraft, dome.texture, probe, model)
     shellKey = ''
     outline.length = 0
@@ -960,17 +1009,20 @@ export async function makeScene(
             .applyQuaternion(unbank),
         )
     })
-    if (!model.prop) return
-    for (let i = 0; i < 48; i++) {
-      const a = (2 * Math.PI * i) / 48
-      outline.push(
-        new T.Vector3(
-          aircraft.position.x + model.prop.x,
-          model.prop.radius * Math.cos(a),
-          model.prop.radius * Math.sin(a),
-        ),
-      )
-    }
+    const prop = model.prop
+    if (!prop) return
+    // Include each swept circle even when the viewer shows stopped blades.
+    aircraft.traverse((part) => {
+      if (part.name !== 'Propeller exposure') return
+      for (let i = 0; i < 48; i++) {
+        const a = (2 * Math.PI * i) / 48
+        outline.push(
+          new T.Vector3(0, prop.radius * Math.cos(a), prop.radius * Math.sin(a))
+            .applyMatrix4(part.matrixWorld)
+            .applyQuaternion(unbank),
+        )
+      }
+    })
   }
   let angle = 'formation'
   let offset: CameraOffset | undefined
@@ -1088,7 +1140,7 @@ export async function makeScene(
     const solar = air.set(time, visibility, weather, degToRad(state.azimuth), flight.height / 1000)
     volume.velocity.copy(velocity(flight.speed, state.dive))
     uniforms.plateRotation.value = uniforms.tropical.value
-      ? degToRad(state.azimuth - model.defaults.azimuth)
+      ? degToRad(state.azimuth - model.defaults.azimuth + (model.terrain === 'tayninh' ? 29 : 0))
       : 0
     const altitude = solar.dir.y
     const lightLevel = T.MathUtils.smoothstep(altitude, -0.15, 0.14)
@@ -1193,6 +1245,7 @@ export async function makeScene(
           signal,
           volume.shadow,
           volume.noise,
+          state.blur ? rotorExposure?.moving : undefined,
         )
       }
       renderer.setDrawingBufferSize(Math.round(width * scale), Math.round(height * scale), 1)
@@ -1239,6 +1292,13 @@ export async function makeScene(
     settled,
     canTrace,
     calibration,
+    setBf110Stores(visible: boolean) {
+      if (!bf110Stores?.(visible)) return
+      storesVisible = visible
+      shellKey = ''
+      renderer.shadowMap.needsUpdate = true
+      invalidate()
+    },
     setAgX(enabled: boolean) {
       renderer.toneMapping = enabled ? T.AgXToneMapping : T.ACESFilmicToneMapping
       invalidate()

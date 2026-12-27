@@ -304,6 +304,13 @@
                 </button>
               </div>
               <div id="slot-pose"></div>
+              <div class="row" id="bf110Loadout" hidden>
+                <i data-lucide="plane"></i><label for="bf110Fit">Loadout</label><span class="grow"></span>
+                <select id="bf110Fit" aria-label="Bf 110 loadout">
+                  <option value="study">Fighter-bomber · study</option>
+                  <option value="fornebu">Fornebu · 9 April</option>
+                </select>
+              </div>
             </div>
             <div class="sec">
               <div class="sec-h">Surface</div>
@@ -458,9 +465,9 @@
       <section id="overview" role="tabpanel" aria-labelledby="overviewTab" tabindex="0">
         <p id="description"></p>
         <dl>
-          <dt>Wingspan</dt>
+          <dt id="spanLabel">Wingspan</dt>
           <dd id="span"></dd>
-          <dt>Length</dt>
+          <dt id="lengthLabel">Length</dt>
           <dd id="length"></dd>
           <dt>Engine</dt>
           <dd id="engine"></dd>

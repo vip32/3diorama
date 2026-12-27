@@ -79,9 +79,12 @@ export async function pathTracer(
   signal: AbortSignal,
   shadow: Record<string, T.IUniform>,
   noise: T.Data3DTexture,
+  moving?: ReadonlySet<T.Mesh>,
 ) {
   signal.throwIfAborted()
-  const data = traceGeometry(bank, renderer.capabilities.maxTextureSize)
+  // A single acceleration structure covers the entire exposure. Moving
+  // rotor assemblies join the final depth-tested shutter pass below.
+  const data = traceGeometry(bank, renderer.capabilities.maxTextureSize, moving)
   const acceleration = await tree(data.position, data.index, signal)
   signal.throwIfAborted()
   const bvh = new MeshBVHUniformStruct()

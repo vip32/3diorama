@@ -80,10 +80,11 @@ export function luftwaffeFinish(p: Sheet, oxidation = 0.8) {
 }
 
 // RLM 70 spinner with its two halves and the rear fastener ring.
-export function spinner70(length = 0.48) {
+export function spinner70(length = 0.48, whiteSector = false) {
   const p = sheet(length, 1, 700, 70)
   const { rect, line, rivets, wear, stain, random } = p
   rect(rlm.green70, 0, 0, length, 1)
+  if (whiteSector) rect(rlm.white, 0, 7 / 12, length * 0.42, 1 / 3)
   for (const v of [0, 0.5, 1]) line('#0b0f0d90', 0, v, length, v, 0.003)
   rivets(length - 0.014, 0.01, length - 0.014, 0.99, 0.06, 0.003)
   for (let i = 0; i < 140; i++) {

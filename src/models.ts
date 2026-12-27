@@ -4,12 +4,19 @@ import { buildSpitfire } from './spitfire'
 import { buildHurricane } from './hurricane'
 import { buildPhantom } from './phantom'
 import { buildFreedomFighter } from './f5a'
+import { buildThunderchief } from './f105d'
+import { buildCrusader } from './f8e'
+import { rotorExposure } from './uh1hRotors'
+import { buildHuey } from './uh1h'
 import { buildSkyraider } from './a1h'
 import { buildMig21 } from './mig21'
+import { buildBf110 } from './bf110'
+import { bf110Prop } from './bf110EngineShape'
 import { buildBf109 } from './bf109'
 import { buildFw190 } from './fw190'
+import { buildP38, lightningProp } from './p38'
 import { buildP51 } from './p51'
-import type { Group } from 'three'
+import type { Group, Mesh } from 'three'
 import type { P } from './geometry'
 
 import { factory, type Settings, type AircraftId } from './settings'
@@ -26,6 +33,10 @@ export type Propeller = {
   navyBands?: boolean
 }
 type View = [bearing: number, elevation: number, span: number, extent: number, lens: number]
+export interface RotorExposure {
+  moving: ReadonlySet<Mesh>
+  pose(seconds: number): void
+}
 export interface Model {
   id: AircraftId
   collection: keyof typeof collections
@@ -54,10 +65,15 @@ export interface Model {
     | 'delta'
     | 'barbarossa'
     | 'kanal'
+    | 'oslofjord'
+    | 'rhine'
     | 'weser'
     | 'dunkirk'
     | 'dongnai'
     | 'tonkin'
+    | 'yankee'
+    | 'karst'
+    | 'tayninh'
   defaults: Settings
   adjustableDive: boolean
   views: Record<string, View>
@@ -66,6 +82,7 @@ export interface Model {
   probe: P
   wingSurface: number // representative upper wing height in metres for canopy reflections
   prop?: Propeller
+  rotors?: { diameter: number; exposure: (root: Group) => RotorExposure }
 }
 
 const il2Profiles =
@@ -170,7 +187,7 @@ export const models: Model[] = [
     badge: 'raf',
     article:
       'This scene imagines MH434 above the English Channel in the markings of No. 222 Squadron. Built at Castle Bromwich in 1943, the aircraft carries the distinctive ZD-B codes.',
-    note: 'This interpretation of the restored aircraft uses a modelled pilot and generated skies. Dimensions are nominal for the variant.',
+    note: 'The paint follows the restored MH434. The camera, aerials and identification lamp follow wartime Mk IX installations. Their precise fit on this flight is illustrative.',
     reference: ['History of MH434', 'https://ofmc.co.uk/supermarine-spitfire-ixb-mh434/history/'],
     span: 11.23,
     length: 9.47,
@@ -373,6 +390,96 @@ export const models: Model[] = [
     },
   },
   {
+    id: 'f8e',
+    collection: 'vietnam',
+    name: 'F-8E Crusader',
+    maker: 'Vought',
+    service: 'U.S. Navy',
+    setting: 'Yankee Station',
+    era: '1967',
+    badge: 'usaf',
+    article:
+      'Checkmate 110 banks over the Gulf of Tonkin on combat air patrol from USS Bon Homme Richard. The variable-incidence wing is down for cruise. Two pale Sidewinders on each side of the fuselage leave the swept wings clear.',
+    note: 'Bureau number 150923 wears VF-211’s chequered rudder, NP tail code and period U.S. national markings. The patrol, pilot and coastline are illustrative.',
+    reference: [
+      'Crusader at the National Naval Aviation Museum',
+      'https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/f/f-8-crusader.html',
+    ],
+    morePhotos: [
+      'Checkmate 110 on the flight deck',
+      'https://commons.wikimedia.org/wiki/File:F-8E_of_VF-211_on_USS_Bon_Homme_Richard_(CVA-31)_in_1967.jpg',
+    ],
+    span: 10.8712,
+    length: 16.606,
+    engine: 'Pratt & Whitney J57-P-20A',
+    configuration: 'Single seat, four Sidewinders',
+    build: buildCrusader,
+    file: 'F-8E-Crusader',
+    occlusion: 'f8e.bin',
+    terrain: 'yankee',
+    defaults: factory.f8e,
+    adjustableDive: true,
+    target: [0, 0.53, 0],
+    cockpit: [-5.753, 0.62, 0.01],
+    probe: [-5.713, 0.934, 0],
+    wingSurface: 0.81,
+    views: {
+      formation: [-0.921, 0.153, 14.05, 7.99, 63],
+      cockpit: [-0.36, 0.147, 3.37, 1.88, 83],
+      pilot: [-0.38, 0.074, 1.055, 0.595, 92],
+      instruments: [Math.PI / 2 + 0.03, 0.52, 0.957, 0.533, 24],
+      profile: [0.02, 0.015, 18.55, 9.5, 72],
+      nose: [-1.534, -0.063, 12.85, 7.23, 63],
+      chase: [2.381, 0.518, 15.46, 8.41, 62],
+      underside: [-0.74, -0.874, 17.35, 9.7, 57],
+    },
+  },
+  {
+    id: 'f105d',
+    collection: 'vietnam',
+    name: 'F-105D Thunderchief',
+    maker: 'Republic',
+    service: 'U.S. Air Force',
+    setting: 'Annamite Range',
+    era: 'Mid-1960s',
+    badge: 'usaf',
+    article:
+      'A silver Thunderchief banks over the forested ridges of Laos. Six M117 bombs hang beneath the fuselage, four under each inner wing and one on each outboard pylon. The forward-swept intakes feed a single J75 turbojet.',
+    note: 'The markings and full load follow a USAF photograph of 62-4234. The flight is imagined. Over Vietnam, the inner stations usually carried fuel tanks.',
+    reference: [
+      'Thunderchief at the Smithsonian',
+      'https://www.si.edu/object/republic-f-105d-thunderchief%3Anasm_A19820064000',
+    ],
+    morePhotos: [
+      '62-4234 with a full load',
+      'https://commons.wikimedia.org/wiki/File:Republic_F-105D-30-RE_(SN_62-4234)_in_flight_with_full_bomb_load_060901-F-1234S-013.jpg',
+    ],
+    span: 10.642,
+    length: 19.634,
+    engine: 'Pratt & Whitney J75-P-19W',
+    configuration: 'Single seat, sixteen M117 bombs',
+    build: buildThunderchief,
+    file: 'F-105D-Thunderchief',
+    occlusion: 'f105d.bin',
+    terrain: 'karst',
+    defaults: factory.f105d,
+    adjustableDive: true,
+    target: [-0.61, 0.4, 0],
+    cockpit: [-3.592, 0.944, 0],
+    probe: [-3.252, 1.237, 0],
+    wingSurface: 0.29,
+    views: {
+      formation: [-0.851, 0.137, 14.66, 8.19, 68],
+      cockpit: [-0.355, 0.12, 3.35, 1.87, 82],
+      pilot: [-0.38, 0.046, 1.04, 0.594, 90],
+      instruments: [Math.PI / 2 - 0.1, 0.548, 1.04, 0.585, 24],
+      profile: [3.017, 0.033, 21.29, 10.22, 74],
+      nose: [-1.518, -0.035, 13.72, 7.72, 71],
+      chase: [2.41, 0.325, 17.68, 9.94, 64],
+      underside: [-0.461, -1.019, 20.48, 11.46, 65],
+    },
+  },
+  {
     id: 'a1h',
     collection: 'vietnam',
     name: 'A-1H Skyraider',
@@ -415,6 +522,49 @@ export const models: Model[] = [
     },
   },
   {
+    id: 'uh1h',
+    collection: 'vietnam',
+    name: 'UH-1H Iroquois “Huey”',
+    maker: 'Bell',
+    service: 'U.S. Army',
+    setting: 'Tây Ninh',
+    era: '1969–70',
+    badge: 'usaf',
+    article:
+      'With its cabin doors slid aft, 68-16237 flies over the rice fields near Núi Bà Đen. D Troop, 3rd Squadron, 4th Cavalry called these troop carriers “slicks”. Two crewmen face outboard beside the transmission, behind the pilot and copilot.',
+    note: 'The fin number, guidon and Centaur emblem follow photographs of 237. The nose insignia and blade tips draw on sister aircraft 224 and 217. The crew, terrain and flight are illustrative.',
+    reference: [
+      'D Troop photographs of 68-16237',
+      'https://www.centaursinvietnam.org/WarStories/WarDiscussions/D_CentaurAircraftPhotos.html#uh1h6816237nemeyer',
+    ],
+    morePhotos: ['Bell UH-1 Iroquois', 'https://en.wikipedia.org/wiki/Bell_UH-1_Iroquois'],
+    span: 7.36435,
+    length: 16.176,
+    rotors: { diameter: 14.71, exposure: rotorExposure },
+    engine: 'Lycoming T53-L-13 turboshaft',
+    configuration: 'Four crew, two M60D door guns',
+    build: buildHuey,
+    file: 'Bell-UH-1H-Iroquois',
+    occlusion: 'uh1h.bin',
+    terrain: 'tayninh',
+    defaults: factory.uh1h,
+    adjustableDive: true,
+    target: [-1.55, 0.12, 0],
+    cockpit: [-4.825, -0.35, 0],
+    probe: [-4.632, 0.293, 0],
+    wingSurface: -1.08,
+    views: {
+      formation: [-0.755, 0.136, 11.94, 6.61, 63],
+      cockpit: [-0.862, 0.047, 4.23, 2.38, 73],
+      pilot: [-2.14, 0.086, 1.13, 0.77, 78],
+      instruments: [1.226, 0.49, 0.96, 0.61, 24],
+      profile: [3.07, 0.041, 14.61, 7.95, 85],
+      nose: [-1.52, -0.003, 8.1, 4.59, 77],
+      chase: [2.306, 0.252, 12.58, 7.12, 66],
+      underside: [-0.384, -0.69, 14.3, 8.09, 67],
+    },
+  },
+  {
     id: 'bf109',
     collection: 'ww2',
     name: 'Bf 109 F-2',
@@ -424,11 +574,11 @@ export const models: Model[] = [
     era: 'Summer 1941',
     badge: 'cross',
     article:
-      'A Bf 109 F-2 of the 7th Staffel of Jagdgeschwader 54 crosses the forests and river meadows of the western Soviet Union in the first summer of Operation Barbarossa. White 10 still wears the 1940 pattern of two greens over pale blue, with a yellow band added behind the cross for the Eastern Front.',
-    note: 'The pilot and Werknummer of White 10 are unknown. The yellow lower cowling and wingtips follow Eastern Front practice in 1941 and are assumed. National markings, including the fin swastika, are shown as they were applied at the time.',
+      'A Bf 109 F-2 of the 7th Staffel of Jagdgeschwader 54 crosses the forests and river meadows of the western Soviet Union in the first summer of Operation Barbarossa. White 10 carries the Staffel’s winged clog, the shield of III. Gruppe and four bars on the rudder.',
+    note: 'The pilot and Werknummer are unknown. The grey camouflage, pale lower cowling, yellow band and yellow undersides of the wingtips follow a colour reconstruction of White 10. National markings, including the fin swastika, are shown as they were applied at the time.',
     reference: [
-      'Bundesarchiv photograph of JG 54 Bf 109s, August 1941',
-      'https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-390-1220-19,_Russland,_Flugzeug_Me_109_des_JG_54,_Wartung.jpg',
+      'White 10 of 7./JG 54 in Russia, 1941, first photograph',
+      'https://www.warbirdphotographs.com/luftwaffephotos/lme10985.htm',
     ],
     morePhotos: [
       'Bf 109 F-2 three-view drawing',
@@ -517,7 +667,7 @@ export const models: Model[] = [
     badge: 'usaaf',
     article:
       'Maj. Richard A. "Pete" Peterson of the 357th Fighter Group shepherds a crippled B-17 home from Hamburg on 25 October 1944. Hurry Home Honey, P-51D-15-NA 44-14868 of the 364th Fighter Squadron, crosses the plain of the Weser in bare metal with the group\'s red and yellow nose, an olive drab anti-glare panel, the codes C5-T and the invasion stripes still under the fuselage.',
-    note: 'William Poveroff photographed the aircraft from the waist window of the B-17 Sugah on that mission. The nose colours are washed out in his photograph and follow other 357th aircraft. The codes on the starboard side, the colour of the name and the positions of the wing stripes and stars are assumed. The drop tanks have been released and the gunsight is not modelled.',
+    note: 'William Poveroff photographed the aircraft from the waist window of the B-17 Sugah on that mission. The nose colours are washed out in his photograph and follow other 357th aircraft. The starboard codes, red name and wing insignia placement are reconstructed. The tanks are gone, leaving the racks under the wings. Behind the pilot are the SCR-522 radio and battery.',
     reference: [
       "William Poveroff's photograph of Hurry Home Honey, 25 October 1944",
       'https://commons.wikimedia.org/wiki/File:Hurry_Home_Honey_P-51_inflight.jpg',
@@ -550,6 +700,95 @@ export const models: Model[] = [
       chase: [1.98, 0.193, 12.3, 7.6, 62],
       underside: [-1.024, -0.658, 12.3, 8.2, 57],
       nose: [-1.518, 0.045, 13.6, 7.7, 52],
+    },
+  },
+  {
+    id: 'p38',
+    collection: 'ww2',
+    name: 'P-38J Lightning',
+    maker: 'Lockheed',
+    service: 'USAAF',
+    setting: 'Lower Rhine',
+    era: 'Early 1944',
+    badge: 'usaaf',
+    article:
+      'Two long-range tanks hang between the engines of Jeanne as she crosses the Lower Rhine on bomber escort. The shark mouths on the chin intakes and white triangles on the fins belong to Roy Scrutchfield’s KI-R, a P-38J-10-LO of the 55th Fighter Squadron, 20th Fighter Group, based at King’s Cliffe. Each top hat beside the cockpit records an escort mission.',
+    note: 'The markings of 42-67505 follow period photographs of the unit and published profiles. The script colour, cockpit fittings and tank finish are estimates. This is a representative flight. National markings follow wartime practice.',
+    reference: [
+      'P-38Js over Europe, scheme D on page 10',
+      'https://www.eduard.com/out/media/1170.pdf#page=10',
+    ],
+    morePhotos: [
+      'Lockheed dimensional drawing',
+      'https://commons.wikimedia.org/wiki/File:Lockheed_P-38L_Lightning_3-view_line_drawing.png',
+    ],
+    span: 15.85,
+    length: 11.53,
+    engine: 'Two Allison V-1710s, -89 and -91',
+    configuration: 'Twin booms, two 150 US gallon drop tanks',
+    build: buildP38,
+    file: 'P-38J-10-LO',
+    occlusion: 'p38.bin',
+    terrain: 'rhine',
+    defaults: factory.p38,
+    adjustableDive: true,
+    target: [-0.36, 0.09, 0],
+    cockpit: [-2.155, 0.585, 0.04],
+    probe: [-2.28, 0.97, 0],
+    wingSurface: 0.34,
+    prop: lightningProp,
+    views: {
+      formation: [-0.769, 0.212, 12.85, 7.34, 56],
+      cockpit: [-0.32, 0.38, 3.04, 1.85, 85],
+      instruments: [Math.PI / 2, 0.262, 0.735, 0.42, 29],
+      pilot: [-1.583, 0.236, 0.84, 0.475, 84],
+      profile: [-0.193, 0.09, 13.35, 7.7, 59],
+      chase: [2.348, 0.63, 13.55, 7.88, 61],
+      underside: [-1.11, -0.633, 16.3, 9.3, 55],
+      nose: [-1.527, 0.012, 16.3, 9.3, 64],
+    },
+  },
+  {
+    id: 'bf110',
+    collection: 'ww2',
+    name: 'Bf 110 C',
+    maker: 'Messerschmitt',
+    service: 'Luftwaffe',
+    setting: 'Oslofjord, Norway',
+    era: 'April 1940',
+    badge: 'cross',
+    article:
+      'On 9 April 1940, as German forces invaded Denmark and Norway, Bf 110s of I./ZG 76 escorted transports and attacked Fornebu airfield. M8+DH carried Helmut Lent and his radio operator Walter Kubisch. The locomotive and fox identify the Staffel and Gruppe, and the unusually large wing crosses may have helped recognition from above.',
+    note: 'The fighter-bomber option illustrates a later twin SC 250 fit on the April airframe. Choose Fornebu in Aircraft → Loadout for the invasion configuration without bomb racks. The route and badge colours are interpretations. The fin swastikas reproduce period markings.',
+    reference: ['Bf 110s in Norway, pp. 2–4 and 23', 'https://www.luftwaffe.no/110iNorge.pdf#page=4'],
+    morePhotos: [
+      'The Scandinavian campaign',
+      'https://en.wikipedia.org/wiki/Messerschmitt_Bf_110_operational_history#Invasions_of_Denmark_and_Norway',
+    ],
+    span: 16.25,
+    length: 12.07,
+    engine: 'Two Daimler-Benz DB 601 A engines',
+    configuration: 'Two crew, four MG 17s, two MG FF cannon and a rear MG 15',
+    build: buildBf110,
+    file: 'Bf-110-C',
+    occlusion: 'bf110.bin',
+    terrain: 'oslofjord',
+    defaults: factory.bf110,
+    adjustableDive: true,
+    target: [-0.44, 0.21, 0],
+    cockpit: [-2.526, 0.816, 0.03],
+    probe: [-2.84, 1.235, 0],
+    wingSurface: 0.176,
+    prop: bf110Prop,
+    views: {
+      formation: [-0.742, 0.145, 13.49, 7.92, 56],
+      cockpit: [-0.22, 0.321, 4.7, 2.67, 87],
+      instruments: [Math.PI / 2, 0.504, 0.867, 0.486, 27],
+      pilot: [-1.583, 0.225, 0.891, 0.52, 87],
+      profile: [-0.112, 0.044, 13.91, 7.88, 65],
+      chase: [2.431, 0.516, 14.13, 8.15, 65],
+      underside: [-0.96, -0.622, 15.26, 8.72, 59],
+      nose: [-1.339, -0.156, 17.36, 9.94, 65],
     },
   },
 ]

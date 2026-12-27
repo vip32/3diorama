@@ -144,7 +144,7 @@ export function freedomBody(s: number) {
   for (let i = 0; i < 10; i++) p.line('#1e211cb8', 3.143 + i * 0.036, 1.354, 3.115 + i * 0.036, 1.479, 0.014)
   rescue(p, s)
   // Hydraulic access covers below the cockpit and around the engine bays.
-  for (const x of [5.273, 5.73, 7.52, 8.226, 9.49, 11.51, 12.19]) {
+  for (const x of [5.273, 5.73, 7.52, 8.226, 9.49]) {
     const size = x > 9 ? 0.61 : 0.405
     panel(x, 1.24, size, 0.294, 0.028)
     for (const z of [0.04, size - 0.04]) screwCap(p, x + z, 1.387, 0.018)
@@ -164,10 +164,35 @@ export function freedomBody(s: number) {
   joint(8.06, 2.17, 8.89, 2.19, 0.01)
   joint(8.89, 2.19, 9.32, 2.555, 0.012)
   joint(9.32, 2.555, 9.32, 2.75, 0.01)
-  for (const x of [7.28, 8.68, 10.91, 12.57]) {
+  for (const x of [7.28, 8.68, 12.57]) {
     panel(x, 0.79, 0.34, 0.149)
     for (let i = 0; i < 8; i++)
       p.line('#141811be', x + 0.051 + 0.032 * i, 0.831, x + 0.035 + 0.032 * i, 0.9, 0.013)
+  }
+  // Two narrow ports below the fin-root scoop, ahead of the tailplane.
+  // Their height is measured from the J85 axis, where bodyUV is linear.
+  for (const [x, v, w, h] of [
+    [11.484, 1.442, 0.117, 0.049],
+    [11.501, 1.571, 0.146, 0.035],
+  ]) {
+    panel(x - 0.014, v - 0.014, w + 0.028, h + 0.028, 0.014)
+    rect('#121513', x, v, w, h)
+    rect('#b9b8a480', x, v + h, w, 0.006)
+    runback(p, x + w, v + h / 2, 0.26, 0.012)
+  }
+  // The starboard photo of 10515 shows a dark tapered outlet and a
+  // flush hatch ahead of the stabilator. The port profile shows a slot.
+  panel(11.822, 1.334, 0.238, 0.165, 0.023)
+  panel(12.249, 1.194, 0.293, 0.212, 0.043)
+  if (s < 0) {
+    const outlet = 'M11.824 1.607L12.009 1.629V1.686L11.824 1.73Z'
+    p.path('#171915', outlet)
+    p.metal.fillStyle = '#45961a'
+    p.metal.fill(new Path2D(outlet))
+    p.line('#c1bb9896', 11.824, 1.73, 12.009, 1.686, 0.008)
+  } else {
+    panel(11.525, 1.634, 0.112, 0.174, 0.018)
+    rect(ink, 11.774, 1.665, 0.071, 0.035)
   }
   // Nose inlets, boundary-layer warning and Republic of Vietnam insignia.
   roundel(p, 6.62, 1.581, 0.156)

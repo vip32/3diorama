@@ -7,9 +7,9 @@ import { deposit, footTraffic, gunResidue, runback } from './weathering'
 export { spinner70, vdmBlade } from './luftwaffe'
 
 type Sheet = ReturnType<typeof sheet>
-const { black, white, yellow, green71, grey02, blue65 } = rlm
+const { black, white, yellow, grey74, grey75, blue76 } = rlm
 
-// Height above the thrust line of the soft 02/71 spine demarcation.
+// Height above the thrust line of the soft 75/74 spine demarcation.
 const demarcation = [
   [0.45, 0.22],
   [1.5, 0.28],
@@ -142,11 +142,73 @@ const splinters: Record<number, number[][][]> = {
   ],
 }
 
+// 7./JG 54, summer 1941. The White 10 photograph shows the winged clog
+// on the engine cover, the III. Gruppe shield below the windscreen and
+// the white, black-edged Wellenlinie straddling the yellow band.
+function whiteTen(p: Sheet) {
+  const { c, rect } = p
+  c.save()
+  c.translate(1.29, sideV(1.29, 0.145))
+  c.scale(0.005, 0.005)
+  c.lineJoin = 'round'
+  c.lineWidth = 1.6
+  c.fillStyle = white
+  c.strokeStyle = black
+  for (const shape of [
+    'M-2 2 Q12 -16 29 -15 L41 -6 Q20 -9 9 6Z',
+    'M0 4 Q-16 -5 -43 1 L-30 20 Q-18 7 0 7Z',
+    'M-11 -26 Q-3 -17 11 -9 L8 0 Q28 13 14 15 Q3 17 -2 6 L-8 7 L-9 0 L-5 -2 Q-13 -13 -11 -26Z',
+  ]) {
+    const part = new Path2D(shape)
+    c.stroke(part)
+    c.fill(part)
+  }
+  c.lineWidth = 0.8
+  c.stroke(new Path2D('M-34 2 l8 10 M-26 2 l6 7 M-18 2 l4 5 M26 -13 l7 5 M18 -11 l6 4 M-5 -15 l8 8'))
+  c.restore()
+
+  c.save()
+  c.translate(3.21, sideV(3.21, 0.335))
+  const shield = new Path2D('M-.113 0 H.113 Q.11 .18 0 .243 Q-.11 .18 -.113 0Z')
+  c.fillStyle = '#b42622'
+  c.fill(shield)
+  c.clip(shield)
+  for (const [color, w] of [
+    [white, 0.071],
+    [black, 0.05],
+  ] as const) {
+    rect(color, -w / 2, 0, w, 0.25)
+    rect(color, -0.12, 0.096 - w / 2, 0.24, w)
+  }
+  for (const x of [-0.067, 0, 0.067]) {
+    rect(white, x - 0.003, 0.057, 0.006, 0.054)
+    rect(white, x - 0.028, 0.076, 0.056, 0.008)
+    rect(white, x - 0.011, 0.104, 0.022, 0.005)
+  }
+  c.restore()
+
+  const wave = new Path2D()
+  for (const x of range(6.055, 6.735, 54)) {
+    const y = 0.245 + 0.085 * Math.sin((3 * Math.PI * (x - 6.055)) / 0.68)
+    wave.lineTo(x, sideV(x, y))
+  }
+  c.save()
+  for (const [color, w] of [
+    [black, 0.092],
+    [white, 0.061],
+  ] as const) {
+    c.strokeStyle = color
+    c.lineWidth = w
+    c.stroke(wave)
+  }
+  c.restore()
+}
+
 export function bf109Body(s: number) {
   const p = sheet(9, 1.9, 400, 109 + s)
   const { c, rect, joint, rivets, panel, text, random, stain } = p
   const mirror = s < 0
-  rect(blue65, 0, 0, 9, 1.9)
+  rect(blue76, 0, 0, 9, 1.9)
   // Upper colours confined to the spine, splintered in transverse wedges so
   // the two sheets meet on the centreline.
   const xs = range(0.4, 9, 172)
@@ -154,7 +216,7 @@ export function bf109Body(s: number) {
   for (const x of xs) spine.lineTo(x, crownV(x) - 0.04)
   for (const x of [...xs].reverse()) spine.lineTo(x, edge(x))
   spine.closePath()
-  c.fillStyle = grey02
+  c.fillStyle = grey75
   c.fill(spine)
   c.save()
   c.clip(spine)
@@ -162,7 +224,7 @@ export function bf109Body(s: number) {
   const lean = (i: number) => (i % 2 ? 0.38 : -0.3)
   for (let i = 0; i < cuts.length - 1; i += 2) {
     const [a, b] = [cuts[i], cuts[i + 1]]
-    polygon(p, green71, [
+    polygon(p, grey74, [
       [a, crownV(a) - 0.1],
       [b, crownV(b) - 0.1],
       [b + lean(i + 1), 1.6],
@@ -170,9 +232,9 @@ export function bf109Body(s: number) {
     ])
   }
   c.restore()
-  // Softly sprayed edge and the side mottle over 65.
+  // Softly sprayed edge and the side mottle over 76.
   for (const x of range(0.5, 8.9, 140))
-    p.layer('base', () => stain(x, edge(x) + 0.01, 0.06, 0.025, '#81837366'))
+    p.layer('base', () => stain(x, edge(x) + 0.01, 0.06, 0.025, '#77767a66'))
   mottle(
     p,
     210,
@@ -180,20 +242,15 @@ export function bf109Body(s: number) {
       const x = 0.6 + random() * 8.2
       return [x, edge(x) + 0.02 + random() ** 2.2 * 0.38, 0.05 + 0.08 * random()]
     },
-    ['#81837370', '#39453840', '#81837358'],
+    ['#77767a70', '#59625f40', '#77767a58'],
   )
-  // Yellow theatre band and lower cowling.
-  const band = [6.08, 6.43]
+  // White 10: narrow Eastern Front band beneath the first arch of the wave.
+  const band = [6.035, 6.325]
   polygon(p, yellow, [
     [band[0], crownV(band[0]) - 0.05],
     [band[1], crownV(band[1]) - 0.05],
     [band[1], keelV(band[1]) + 0.05],
     [band[0], keelV(band[0]) + 0.05],
-  ])
-  const cowl = range(0.45, 2.0, 20)
-  polygon(p, yellow, [
-    ...cowl.map((x) => [x, sideV(x, -0.11)]),
-    ...[...cowl].reverse().map((x) => [x, keelV(x) + 0.05]),
   ])
   // Cowling panels, fasteners and the MG 17 troughs.
   polyline(
@@ -251,6 +308,7 @@ export function bf109Body(s: number) {
     text('C3', fx, fy + 0.11, 0.03, black)
   }
   // Markings. The white number reads forward of the cross on both sides.
+  whiteTen(p)
   const yc = sideV(5.62, 0.24)
   balkenkreuz(p, 5.62, yc, 0.68)
   staffelNumber(p, '10', 4.92, yc + 0.01, 0.42, mirror)
@@ -279,12 +337,12 @@ export function bf109Wing(s: number, upper: boolean) {
   // X aft of station 1.9, Y spanwise from the centreline.
   const p = sheet(2.45, 5, 300, 1909 + s + (upper ? 0 : 4))
   const { rect, joint, rivets, text, random, stain, disk } = p
-  rect(upper ? grey02 : blue65, 0, 0, 2.45, 5)
-  if (upper) for (const shape of splinters[s]) polygon(p, green71, shape)
+  rect(upper ? grey75 : blue76, 0, 0, 2.45, 5)
+  if (upper) for (const shape of splinters[s]) polygon(p, grey74, shape)
   else
     polygon(p, yellow, [
-      [0, 4.3],
-      [2.45, 4.3],
+      [0, 4.12],
+      [2.45, 4.12],
       [2.45, 5],
       [0, 5],
     ])
@@ -360,11 +418,15 @@ export function bf109Fin(s: number) {
   // X aft of station 7, Y down from 1.5 m above the thrust line.
   const p = sheet(2, 1.2, 420, 1971 + s)
   const { rect, joint, random } = p
-  rect(blue65, 0, 0, 2, 1.2)
+  rect(blue76, 0, 0, 2, 1.2)
   mottle(p, 70, () => [0.2 + random() * 1.7, 0.1 + random() * 1.0, 0.03 + 0.05 * random()], [
-    '#81837358',
-    '#39453838',
+    '#77767a58',
+    '#59625f38',
   ])
+  // Dark mottled rudder and four bars on the port face.
+  rect(grey74, 1.25, 0, 0.75, 1.2)
+  mottle(p, 28, () => [1.25 + random() * 0.62, random() * 1.1, 0.04 + random() * 0.07], ['#77767a94'])
+  if (s > 0) for (let j = 0; j < 4; j++) rect(black, 1.298 + 0.035 * j, 0.37, 0.017, 0.115)
   joint(1.25, 0.09, 1.25, 1.16, 0.006)
   rect('#00000010', 1.62, 0.95, 0.18, 0.1)
   joint(1.62, 0.95, 1.8, 0.95)
@@ -385,9 +447,9 @@ export function bf109Tail(upper: boolean) {
   // X aft of station 7.4, Y out from the centreline.
   const p = sheet(1.2, 1.4, 420, upper ? 7401 : 7402)
   const { rect, joint } = p
-  rect(upper ? grey02 : blue65, 0, 0, 1.2, 1.4)
+  rect(upper ? grey75 : blue76, 0, 0, 1.2, 1.4)
   if (upper)
-    polygon(p, green71, [
+    polygon(p, grey74, [
       [0, 0.3],
       [0, 0.95],
       [1.2, 0.55],

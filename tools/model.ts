@@ -6,6 +6,7 @@ import { validateBytes } from 'gltf-validator'
 import { writeFile, mkdir } from 'node:fs/promises'
 import { skinMap, slopeScale } from '../src/skin'
 import { models } from '../src/models'
+import { rackName } from '../src/bf110Stores'
 import { bakeOcclusion } from './occlusion'
 import { applyOcclusion } from '../src/occlusion'
 import assert from 'node:assert/strict'
@@ -96,6 +97,19 @@ for (const model of targets) {
   console.log('Building', model.name)
   const aircraft = model.build()
   const ao = bakeOcclusion(aircraft)
+  if (model.id === 'bf110') {
+    // All optional meshes come last. Store just the changed lighting bytes
+    // of the shared airframe, indexed by a 24-bit offset into the main bake.
+    const rack = aircraft.getObjectByName(rackName)!
+    assert.equal(rack, aircraft.children.at(-1))
+    aircraft.remove(rack)
+    const clean = bakeOcclusion(aircraft)
+    aircraft.add(rack)
+    assert(clean.length < 2 ** 24 && clean.length < ao.length)
+    const patch: number[] = []
+    for (let i = 0; i < clean.length; i++) if (clean[i] !== ao[i]) patch.push(i * 256 + clean[i])
+    await writeFile('assets/bf110-fornebu.bin', new Uint32Array(patch))
+  }
   applyOcclusion(aircraft, ao, false)
   await writeFile('assets/' + model.occlusion, ao)
   aircraft.traverse((mesh) => {

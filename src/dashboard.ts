@@ -13,8 +13,10 @@ export const dimensions = {
   usaf: [563, 268],
   vpaf: [520, 284],
   bf109: [540, 262],
+  bf110: [694, 314],
   fw190: [560, 296],
   p51: [580, 300],
+  p38: [580, 300],
 }
 const layouts: Record<Cockpit, Dial[]> = {
   raf: [
@@ -99,6 +101,33 @@ const layouts: Record<Cockpit, Dial[]> = {
     [462, 132, 30, 'Давл.', 0.48, 250],
     [462, 196, 20, 'Время', 0.31, 12, 'clock'],
   ],
+  // C-series blind flying group to port. Paired engine instruments,
+  // pitch, temperature and fuel gauges occupy the starboard panel.
+  bf110: [
+    [48, 62, 24, '', 0.26, 12, 'clock'],
+    [119, 62, 37, 'km/h', 0.51, 750],
+    [204, 62, 35, '', 0, 0, 'horizon'],
+    [282, 62, 29, 'Wende', 0.51, 0, 'turn'],
+    [51, 134, 29, 'AFN', 0.51, 10],
+    [121, 145, 35, 'km', 0.14, 10, 'altimeter'],
+    [204, 145, 36, '', 0.35, 0, 'heading'],
+    [284, 145, 32, 'm/s', 0.46, 20, 'climb'],
+    [53, 204, 24, 'Liter', 0.72, 400],
+    [114, 213, 23, 'Liter', 0.75, 400],
+    [270, 209, 20, 'V', 0.73, 36],
+    [374, 61, 30, '', 0.38, 12, 'clock'],
+    [448, 61, 30, '', 0.38, 12, 'clock'],
+    [526, 61, 30, 'kg/cm²', 0.45, 10],
+    [601, 61, 30, 'kg/cm²', 0.46, 10],
+    [377, 139, 34, 'ata', 0.52, 1.8],
+    [456, 139, 34, 'ata', 0.51, 1.8],
+    [535, 139, 34, 'U/min', 0.65, 36],
+    [614, 139, 34, 'U/min', 0.65, 36],
+    [377, 212, 25, 'Öl °C', 0.61, 120],
+    [456, 212, 25, 'Öl °C', 0.6, 120],
+    [535, 212, 25, '°C', 0.73, 120],
+    [614, 212, 25, '°C', 0.74, 120],
+  ],
   // Bf 109 F: VDM pitch clock, flight instruments and boost/rpm on the
   // left plate, temperatures, pressures, clock and fuel contents on the right.
   bf109: [
@@ -134,6 +163,30 @@ const layouts: Record<Cockpit, Dial[]> = {
   // P-51D: manifold pressure, clock and suction at the left, the six-dial
   // blind-flying group with the remote compass below, then rpm and the
   // engine gauges on the right plate.
+  // AN 01-75FF-1, Fig. 8. Flight instruments to port, twin banks of
+  // manifold pressure, tachometers and engine gauges to starboard.
+  p38: [
+    [77, 53, 35, '', 0.28, 0, 'heading'],
+    [158, 43, 23, 'SUCTION', 0.52, 10],
+    [215, 43, 22, '', 0.34, 12, 'clock'],
+    [270, 116, 38, '', 0, 0, 'horizon'],
+    [151, 110, 30, '', 0.26, 0, 'heading'],
+    [77, 132, 27, 'ALT', 0.52, 10, 'altimeter'],
+    [46, 197, 21, 'RESERVE', 0.84, 60],
+    [48, 244, 17, 'MAIN', 0.82, 100],
+    [100, 207, 23, 'HYD', 0.64, 20],
+    [161, 191, 30, 'M.P.H.', 0.47, 500],
+    [230, 192, 30, 'TURN', 0.44, 0, 'turn'],
+    [301, 192, 30, 'CLIMB', 0.51, 30, 'climb'],
+    [367, 78, 32, 'IN. HG', 0.5, 60],
+    [440, 78, 32, 'IN. HG', 0.5, 60],
+    [367, 151, 31, 'R.P.M.', 0.58, 40],
+    [440, 151, 31, 'R.P.M.', 0.58, 40],
+    [367, 220, 26, 'OIL', 0.66, 120],
+    [440, 220, 26, 'OIL', 0.65, 120],
+    [515, 123, 27, 'COOLANT', 0.75, 150],
+    [515, 192, 24, 'CARB AIR', 0.4, 60],
+  ],
   p51: [
     [52, 58, 30, 'IN. HG', 0.58, 75],
     [52, 138, 22, '', 0.31, 12, 'clock'],
@@ -356,8 +409,10 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
     usaf: '#454b4d',
     vpaf: '#3f4545',
     bf109: '#393d3c',
+    bf110: '#3c403f',
     fw190: '#393d3c',
     p51: '#2a2c2b',
+    p38: '#242626',
   }[service]
   c.fillRect(0, 0, w, h)
   finish.fillStyle = '#75ad36'
@@ -431,6 +486,14 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
         label(c, name, x + 18, y, 5)
       }
     } else label(c, 'S C O P E', 272, 20, 6)
+  } else if (service === 'bf110') {
+    plate(12, 9, 312, 239, '#323837')
+    plate(331, 9, 350, 239, '#393e3d')
+    for (const [j, material] of [green, red, green].entries()) light(160 + j * 32, 212, material)
+    for (const x of [376, 535]) {
+      label(c, 'L', x, 94, 6)
+      label(c, 'R', x + 79, 94, 6)
+    }
   } else if (service === 'bf109') {
     plate(14, 8, 356, 190, '#303433')
     plate(384, 8, w - 396, h - 38)
@@ -451,6 +514,23 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
     }
     plate(14, 64, w - 28, 168, '#303433')
     for (const [j, material] of [red, amber, green].entries()) light(410 + 48 * j, h - 30, material)
+  } else if (service === 'p38') {
+    plate(14, 8, 309, 265, '#313333')
+    plate(326, 8, 241, 265)
+    label(c, 'LEFT', 367, 26, 8)
+    label(c, 'RIGHT', 440, 26, 8)
+    label(c, 'ALLISON', 507, 41, 7)
+    label(c, 'V-1710', 507, 53, 7)
+    for (const [j, material] of [red, amber, green].entries()) light(164 + j * 32, 238, material)
+    label(c, 'LANDING GEAR', 196, 259, 7)
+    for (const x of [269, 300]) {
+      c.fillStyle = '#b8b49f'
+      c.fillRect(x - 11, 232, 22, 32)
+      for (let k = 0; k < 6; k++) {
+        c.fillStyle = '#57544d'
+        c.fillRect(x - 9, 235 + 4.4 * k, 18, 0.8)
+      }
+    }
   } else {
     const x = service === 'vvs' ? 408 : 374
     plate(16, 8, x - 37, h - 79, service === 'vvs' ? '#333938' : '#3b3e40')
@@ -466,13 +546,15 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
       ? ['POWER', 'GAIN', 'RANGE', 'FILTER', 'MODE', 'TEST']
       : ['INST', 'OXY', 'LIGHTS', 'TEST', 'PANEL', 'FUEL'],
     vpaf: ['ПВД', 'КИСЛ.', 'СВЕТ', 'ФОРСАЖ', 'РЛС', 'ТОПЛ.'],
+    bf110: ['Zündung 1', 'Zündung 2', 'Funk', 'Pitot', 'Kraftstoff', 'Netz'],
     bf109: ['Zündung', 'Licht', 'Funk', 'Pitot', 'Pumpe', 'Netz'],
     fw190: ['Zündung', 'Funk', 'Licht', 'Pitot', 'Pumpe', 'Netz'],
+    p38: ['IGN L', 'IGN R', 'BATTERY', 'GEN L', 'GEN R', 'LIGHTS'],
     p51: ['IGNITION', 'BATTERY', 'GEN', 'GUNS', 'LIGHTS', 'PITOT'],
   }[service]
-  const strip = jet ? w - 32 : service === 'raf' ? 308 : 350
+  const strip = jet || service === 'p38' || service === 'bf110' ? w - 32 : service === 'raf' ? 308 : 350
   const left = service === 'raf' ? 88 : 16
-  const top = service === 'raf' ? 207 : h - 58
+  const top = service === 'raf' ? 207 : service === 'p38' ? 267 : h - 58
   plate(left, top, strip, h - top - 7)
   for (const [i, name] of legend.entries()) {
     const x = left + ((i + 0.5) * strip) / 6,

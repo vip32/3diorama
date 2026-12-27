@@ -4,14 +4,15 @@ type Surface = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 
 // Visible opaque triangles only. The existing glass and shutter passes composite
 // against the primary depth. Hidden pilot parts and parked blades stay hidden.
-export function traceGeometry(bank: T.Group, maxTextureSize: number) {
+export function traceGeometry(bank: T.Group, maxTextureSize: number, moving?: ReadonlySet<T.Mesh>) {
   bank.updateWorldMatrix(true, true)
   const meshes: Surface[] = []
   const materials = new Set<T.MeshStandardMaterial>()
   let vertices = 0,
     indices = 0
   bank.traverseVisible((obj) => {
-    if (!(obj instanceof T.Mesh) || !obj.material.visible || obj.material.transparent) return
+    if (!(obj instanceof T.Mesh) || moving?.has(obj) || !obj.material.visible || obj.material.transparent)
+      return
     if (!(obj.material instanceof T.MeshStandardMaterial))
       throw Error('Unsupported opaque material on ' + obj.name)
     const { geometry, material } = obj

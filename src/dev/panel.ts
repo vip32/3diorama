@@ -344,7 +344,8 @@ ${
         row.hidden =
           (key === 'dive' && !aircraft.adjustableDive) ||
           (!aircraft.prop && key === 'rpm') ||
-          (key === 'gunResidue' && (aircraft.id === 'f4' || aircraft.id === 'mig21'))
+          (key === 'gunResidue' &&
+            (aircraft.id === 'f4' || aircraft.id === 'mig21' || aircraft.id === 'uh1h'))
         input.disabled = inactive(key, state) || (key === 'shadowTint' && inspect.checked)
         if (input instanceof HTMLInputElement && input.type === 'checkbox')
           input.checked = Boolean(state[key])

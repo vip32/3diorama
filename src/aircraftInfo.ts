@@ -127,7 +127,9 @@ export function aircraftInfo(dialog: HTMLDialogElement) {
     el<HTMLAnchorElement>('reference').href = model.reference[1]
     el('engine').textContent = model.engine
     el('configuration').textContent = model.configuration
-    el('span').textContent = model.span.toFixed(2) + ' m'
+    el('spanLabel').textContent = model.rotors ? 'Rotor diameter' : 'Wingspan'
+    el('span').textContent = (model.rotors?.diameter ?? model.span).toFixed(2) + ' m'
+    el('lengthLabel').textContent = model.rotors ? 'Length as posed' : 'Length'
     el('length').textContent = model.length.toFixed(2) + ' m'
     photos = referencePhotos[model.id]
     el('photoCount').textContent = String(photos.length)

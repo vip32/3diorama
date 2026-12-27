@@ -33,6 +33,9 @@ const sides = [1, -1]
 const cosine = (t: number) => (1 - cos(PI * t)) / 2
 const belly = (s: number) => paint(s > 0 ? night : white, 0.63, 0.09)
 const power = (v: number, k: number) => Math.sign(v) * abs(v) ** k
+// Span limits, spanwise subdivisions and cut-back as a fraction of chord.
+const landingWindow = [2.875, 3.125, 8, 0.073] as const
+const tipWindow = [5.908, 6.014, 8, 0.144] as const
 
 function airframe(root: T.Group) {
   const { mesh } = workshop(root)
@@ -83,12 +86,13 @@ function airframe(root: T.Group) {
       lower = hurricaneWing(s, false)
     for (const face of sides) {
       const mat = face > 0 ? upper : lower
-      // Stop short of the leading edge for the recessed landing lamp. Share
-      // the exact boundary samples with its curved transparent fairing.
+      // Share the edge samples of both openings with the clear covers.
       for (const [a, b, n, start] of [
-        [0, 2.875, 45, 0],
-        [2.875, 3.125, 8, 0.073],
-        [3.125, span, 62, 0],
+        [0, landingWindow[0], 45, 0],
+        landingWindow,
+        [landingWindow[1], tipWindow[0], 50, 0],
+        tipWindow,
+        [tipWindow[1], span, 10, 0],
       ]) {
         mesh(
           grid(
@@ -131,7 +135,7 @@ function airframe(root: T.Group) {
         face > 0 ? upper : lower,
       ).name = 'Wing fillet'
     }
-    landingLight(root, s)
+    wingLights(root, s)
     // Symmetric tail sections, including the cut-back at the elevator roots.
     function foil(rows: number[][], at: number, u: number, face: number) {
       const [a, b, h, w] = section(rows, at),
@@ -170,7 +174,7 @@ function airframe(root: T.Group) {
   return skins
 }
 
-function landingLight(root: T.Group, s: number) {
+function wingLights(root: T.Group, s: number) {
   const { mesh, rod, block, tube, oval } = workshop(root)
   const housing = paint('#1c2221', 0.58, 0.4)
   const silver = paint('#c4c0ac', 0.21, 0.78)
@@ -178,28 +182,50 @@ function landingLight(root: T.Group, s: number) {
   clear.transparent = true
   clear.opacity = 0.2
   clear.depthWrite = false
-  const cover = (u: number, z: number): P => {
-    const [x, y] = wingPoint(0.073 * u * u, z, u < 0 ? -1 : 1)
-    return [x, y, s * z]
-  }
-  mesh(
-    grid(24, 8, (u, v) => [...cover(u * 2 - 1, 2.875 + 0.25 * v), u, v], s < 0),
-    clear,
-  ).name = 'Landing light cover'
-  for (const z of [2.875, 3.125]) {
-    tube(
-      Array.from({ length: 25 }, (_, j) => cover(j / 12 - 1, z)),
-      0.005,
-      housing,
-    )
+  for (const window of [landingWindow, tipWindow]) {
+    const [a, b, n, depth] = window
+    const tip = window === tipWindow
+    const cover = (u: number, z: number): P => {
+      const [x, y] = wingPoint(depth * u * u, z, u < 0 ? -1 : 1)
+      return [x, y, s * z]
+    }
     mesh(
-      grid(14, 2, (u, v) => {
-        const [x, h] = wingPoint(0.073 * u * u, z, 1)
-        const low = wingPoint(0.073 * u * u, z, -1)[1]
-        return [x, low + (h - low) * v, s * z, u, v]
-      }),
-      housing,
-    )
+      grid(24, n, (u, v) => [...cover(u * 2 - 1, a + (b - a) * v), u, v], s < 0),
+      clear,
+    ).name = tip ? 'Navigation light cover' : 'Landing light cover'
+    for (const z of [a, b]) {
+      tube(
+        Array.from({ length: 25 }, (_, j) => cover(j / 12 - 1, z)),
+        tip ? 0.0025 : 0.005,
+        housing,
+      )
+      mesh(
+        grid(14, 2, (u, v) => {
+          const [x, h] = wingPoint(depth * u * u, z, 1)
+          const low = wingPoint(depth * u * u, z, -1)[1]
+          return [x, low + (h - low) * v, s * z, u, v]
+        }),
+        housing,
+      )
+    }
+    if (tip) {
+      // The coloured bulb sits inside the clear leading-edge fairing.
+      mesh(
+        grid(1, n, (u, v) => {
+          const z = a + (b - a) * v
+          const [x, high] = wingPoint(depth, z, 1)
+          const low = wingPoint(depth, z, -1)[1]
+          return [x, low + (high - low) * u, s * z, u, v]
+        }),
+        housing,
+      )
+      const z = (a + b) / 2
+      const [x, y] = wingPoint(0, z, 1)
+      const nav = paint(s > 0 ? '#aa2119' : '#10745b', 0.15, 0.17)
+      nav.emissive.copy(nav.color).multiplyScalar(0.38)
+      rod([x + 0.116, y + 0.009, s * z], [x + 0.065, y + 0.009, s * z], 0.021, silver, 0.019)
+      oval([x + 0.055, y + 0.009, s * z], [0.026, 0.021, 0.021], nav).name = 'Navigation light'
+    }
   }
   const [le] = section(wing, 3)
   const yc = wingPoint(0, 3, 1)[1] + 0.018
@@ -218,10 +244,6 @@ function landingLight(root: T.Group, s: number) {
   ).name = 'Landing light reflector'
   oval([le + 0.08, yc, s * 3], [0.026, 0.021, 0.021], paint('#e9e4cb', 0.18, 0.44))
   rod([le + 0.08, yc - 0.076, s * 3], [le + 0.08, yc + 0.076, s * 3], 0.003, housing)
-  const nav = paint(s > 0 ? '#aa2119' : '#10745b', 0.15, 0.17)
-  nav.emissive.copy(nav.color).multiplyScalar(0.38)
-  const [x, y] = wingPoint(0.148, 5.987, 1)
-  oval([x, y - 0.025, s * 5.987], [0.088, 0.032, 0.048], nav).name = 'Navigation light'
 }
 
 // The three exhausts on each side collect pairs of cylinders. The outlets
@@ -524,19 +546,19 @@ function fittings(root: T.Group) {
   fitting.oval([0, -0.008, 0], [0.062, 0.009, 0.062], paint('#d48421', 0.16, 0.19)).name = 'Amber lens'
 
   const mast = paint('#815536', 0.69, 0.06)
-  const post = rod([5.268, 0.614, 0], [5.29, 1.446, 0], 0.036, mast, 0.012)
+  const post = rod([5.268, 0.614, 0], [5.29, 1.446, 0], 0.042, mast, 0.009)
   post.scale.z = 0.55
+  // TR.9D HF fit. The feed descends from the triangular lug on the
+  // trailing edge of the tapered mast to an insulated deck entry.
+  const lug: P = [5.37, 1.249, 0]
+  for (const y of [1.223, 1.275]) rod([5.287, y, 0], lug, 0.009, mast, 0.006, 8)
+  const entry = section(body, 5.458)[0]
+  oval([5.458, entry, 0], [0.032, 0.012, 0.025], dark)
+  rod([5.458, entry, 0], [5.454, entry + 0.034, 0], 0.017, alloy, 0.011)
+  rod(lug, [5.454, entry + 0.034, 0], 0.00155, dark).name = 'Aerial lead-in'
   rod([8.888, 1.317, 0], [8.888, 1.49, 0], 0.012, dark, 0.009)
-  tube(
-    [
-      [5.29, 1.435, 0],
-      [7.01, 1.44, 0],
-      [8.888, 1.48, 0],
-    ],
-    0.00155,
-    dark,
-  ).name = 'Aerial wire'
-  rod([5.394, 1.435, 0], [5.442, 1.435, 0], 0.008, alloy)
+  tube([lug, [7.01, 1.34, 0], [8.888, 1.48, 0]], 0.00155, dark).name = 'Aerial wire'
+  rod([8.735, 1.468, 0], [8.788, 1.472, 0], 0.008, alloy)
   const crown = section(body, 4.98)[0]
   oval([4.98, crown - 0.006, 0], [0.069, 0.026, 0.046], dark)
   oval([4.98, crown + 0.008, 0], [0.048, 0.025, 0.032], paint('#e2d6a5', 0.16, 0.22))

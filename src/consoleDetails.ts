@@ -20,8 +20,13 @@ const stations = {
     [-347, 166, 106, 201, 288, 373],
   ],
   vpaf: [[-338, 158, 52, 150, 286, 352]],
+  bf110: [
+    [-310, 214, 84, 166, 236, 355],
+    [-260, 183, 81, 146, 269, 356],
+  ],
   bf109: [[-292, 188, 112, 172, 248, 296]],
   fw190: [[-306, 204, 86, 160, 256, 332]],
+  p38: [[-322, 184, 96, 165, 295, 348]],
   p51: [[-318, 196, 92, 168, 272, 352]],
 }
 
@@ -31,8 +36,10 @@ const markings = {
   vvs: ['СВЕТ', 'СЕТЬ', 'ШАГ', 'РАДИО'],
   usaf: ['LIGHTS', 'OXYGEN', 'IFF', 'DC BUS', 'UHF', 'AUDIO', 'AUX', 'FUEL'],
   vpaf: ['СВЕТ', 'КИСЛОРОД', 'РАДИО', 'АРК', 'ТОПЛИВО', 'ФОРСАЖ', 'РЛС', 'СРО'],
+  bf110: ['LUFTSCHR.', 'KÜHLER', 'LICHT', 'BORDNETZ'],
   bf109: ['SAUERSTOFF', 'FUNK', 'LUFTSCHR.', 'LICHT'],
   fw190: ['SELBSTSCH.', 'FUNK', 'GASHEBEL', 'LICHT'],
+  p38: ['TANKS', 'RADIO', 'PROPS', 'MIXTURE'],
   p51: ['FUEL', 'RADIO', 'THROTTLE', 'LIGHTS'],
 }
 
@@ -52,8 +59,10 @@ export function consoleDetails(parent: T.Group, kit: FlightKit, rear = false) {
       usaf: '#626a6b',
       vpaf: '#5d6667',
       bf109: '#4b504e',
+      bf110: '#727767',
       fw190: '#4b504e',
       p51: '#4f5a47',
+      p38: '#45583e',
     }[service],
   )
   finish.roughness = 1

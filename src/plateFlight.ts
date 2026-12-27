@@ -12,9 +12,14 @@ export const flights = {
   delta: { height: 700, speed: 246 },
   barbarossa: { height: 800, speed: 118 },
   kanal: { height: 900, speed: 130 },
+  oslofjord: { height: 1350, speed: 109 },
+  rhine: { height: 5000, speed: 122 },
   weser: { height: 1500, speed: 111 },
   dongnai: { height: 1100, speed: 190 },
   tonkin: { height: 850, speed: 105 },
+  karst: { height: 3200, speed: 218 },
+  tayninh: { height: 150, speed: 46 },
+  yankee: { height: 2100, speed: 225 },
   dunkirk: { height: 430, speed: 112 },
 } satisfies Record<Model['terrain'], { height: number; speed: number }>
 

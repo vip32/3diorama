@@ -156,7 +156,23 @@ export function stukaBody(s: number) {
     const color = ch === 'A' ? '#942d24' : black
     text(ch, x, 2.222, 0.522, color, 0.69, flip)
   }
-  panel(5.85, 1.63, 0.18, 0.148)
+  // Three recessed handholds under and behind the hood, as seen on
+  // the winter T6 aircraft. Boot and glove wear breaks up the distemper.
+  for (const [x, y] of [
+    [4.513, 1.675],
+    [5.305, 1.681],
+    [6.231, 1.617],
+  ]) {
+    stain(x, y, 0.168, 0.106, '#262d28a3')
+    for (const [offset, color] of [
+      [0.008, '#bdbab1'],
+      [0, '#101514'],
+    ] as const) {
+      rect(color, x - 0.044, y - 0.024 + offset, 0.088, 0.048)
+      for (const dx of [-0.044, 0.044]) disk(color, x + dx, y + offset, 0.024)
+    }
+    line('#57584b', x - 0.048, y + 0.013, x + 0.048, y + 0.013, 0.011)
+  }
   panel(7.86, 1.58, 0.247, 0.162)
   panel(9.085, 1.784, 0.249, 0.21)
   // The fin swastika stays clear of the whitewash, centred on the fixed fin
@@ -182,7 +198,7 @@ export function stukaBody(s: number) {
   joint(0.715, 2.257, 2.387, 2.31, 0.007)
   rivets(0.782, 1.864, 2.542, 1.864, 0.158, 0.012)
   rivets(0.768, 2.289, 2.378, 2.34, 0.154, 0.012)
-  for (const x of [0.965, 2.866, 3.182, 5.305]) {
+  for (const x of [0.965, 2.866, 3.182]) {
     disk(dark, x, 1.762, 0.066)
     disk('#9d9f8c', x, 1.762, 0.057)
     line(black, x - 0.028, 1.77, x + 0.028, 1.75, 0.007)

@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { foil } from './bf109'
+import { assemble } from './flightKit'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
-import { cockpit, hull, semispan, skin, wing } from './p51Details'
+import { cockpit, gunStations, hull, rackStation, semispan, skin, wing } from './p51Details'
 import { hamiltonBlade, p51Body, p51Fin, p51Scoop, p51Spinner, p51Tail, p51Wing } from './p51Paint'
 
 const TAU = Math.PI * 2
@@ -73,12 +74,74 @@ function housing(x: number, t: number): P {
   return [x, (top + bottom) / 2 + ((top - bottom) / 2) * y, w * sp(cos(t))]
 }
 
+// The inboard Browning is set back. Its blast tube ends in the lip,
+// while the centre and outer barrels project beyond their collars.
+function wingFittings(root: T.Group) {
+  const fittings = new T.Group()
+  const { rod, oval, block, mesh } = workshop(fittings)
+  const alloy = paint('#adb4b5', 0.38, 0.68)
+  const gun = paint('#373a3a', 0.41, 0.67)
+  const dark = paint('#101216', 0.78, 0.15)
+  alloy.name = 'Wing rack and collars'
+  gun.name = 'Blast tubes and shackles'
+  dark.name = 'Muzzle and rack recesses'
+  for (const s of sides) {
+    for (const [i, z] of gunStations.entries()) {
+      const [x, y] = wingSurface(0, z, 1)
+      const lip = x - 0.014
+      rod([x + 0.086, y, s * z], [lip, y, s * z], 0.054, alloy, 0.034, 24)
+      rod([lip, y, s * z], [lip - 0.002, y, s * z], 0.028, dark, 0.028, 24)
+      if (i) {
+        const tip = lip - (i === 1 ? 0.044 : 0.032)
+        rod([lip, y, s * z], [tip, y, s * z], 0.021, gun, 0.019, 20)
+        rod([tip, y, s * z], [tip - 0.003, y, s * z], 0.013, dark, 0.013, 20)
+      }
+    }
+    // Streamlined empty tank rack, its release hooks and four sway pads.
+    // Follow the curved underside up to the nose and tail of the fairing.
+    const [le, te] = section(wing, rackStation)
+    const low = (x: number) =>
+      wingSurface(Math.acos(1 - (2 * (x - le)) / (te - le)) / Math.PI, rackStation, -1)[1]
+    const z = s * rackStation
+    mesh(
+      grid(
+        30,
+        24,
+        (u, v) => {
+          const x = le + 0.18 + 0.83 * u
+          const r = Math.sin(Math.PI * u) ** 0.48
+          return [x, low(x) + 0.01 + 0.116 * r * cos(TAU * v), z + 0.063 * r * sin(TAU * v), u, v]
+        },
+        true,
+      ),
+      alloy,
+    )
+    block([le + 0.59, low(le + 0.59) - 0.098, z], [0.44, 0.015, 0.047], dark, 0.007)
+    for (const dx of [0.41, 0.77]) {
+      const x = le + dx
+      const h = low(x) - 0.088
+      block([x, h - 0.016, z], [0.047, 0.048, 0.016], gun, 0.007)
+      for (const j of sides) {
+        rod([x, h + 0.058, z + 0.04 * j], [x, h - 0.013, z + 0.105 * j], 0.013, gun, 0.007, 10)
+        rod([x, h - 0.011, z + 0.105 * j], [x, h - 0.022, z + 0.098 * j], 0.015, alloy)
+      }
+    }
+  }
+  assemble(root, fittings, 1)
+  // Port gun camera. The protective door opens when the gear retracts.
+  const [x, y] = wingSurface(0, 0.87, 1)
+  const camera = workshop(root)
+  camera.block([x + 0.03, y, 0.87], [0.078, 0.087, 0.101], alloy, 0.016)
+  camera.block([x - 0.009, y, 0.87], [0.006, 0.058, 0.075], dark, 0.003)
+  camera.oval([x - 0.012, y, 0.87], [0.004, 0.022, 0.022], paint('#284046', 0.12, 0.4)).name =
+    'Gun camera lens'
+}
+
 function surfaces(root: T.Group) {
-  const { mesh, oval, rod, block } = workshop(root)
+  const { mesh, oval, rod } = workshop(root)
   const stab = [p51Tail(true), p51Tail(false)]
   const rudder = [p51Fin(1), p51Fin(-1)]
-  const steel = paint('#8a8d88', 0.36, 0.74),
-    gun = paint('#1d1f1f', 0.42, 0.7)
+  const steel = paint('#8a8d88', 0.36, 0.74)
   const wings = sides.map((s) => [p51Wing(s, true), p51Wing(s, false)])
   for (const [i, s] of sides.entries()) {
     mesh(
@@ -128,17 +191,8 @@ function surfaces(root: T.Group) {
     // The lens sits on the rim, clear of the rounded tip on both sides.
     oval([3.39, -0.027, s * 5.616], [0.076, 0.025, 0.017], steel)
     oval([3.39, -0.027, s * 5.624], [0.057, 0.019, 0.016], nav).name = 'Wingtip position light'
-    // Three .50 in. muzzles per wing, staggered in the leading edge.
-    for (const [k, z] of [2.2, 2.4, 2.6].entries()) {
-      const [lead] = section(wing, z)
-      const [, y] = foil(0.02, wing, z, 0, 0.18)
-      rod([lead + 0.12, y, s * z], [lead - 0.05 + 0.02 * k, y, s * z], 0.012, gun, 0.011, 10)
-    }
-    // Empty bomb and tank shackles under each wing.
-    const [, low] = wingSurface(0.3, 1.65, -1)
-    block([3.56, low - 0.03, s * 1.65], [0.86, 0.07, 0.07], steel, 0.015).name = 'Wing rack'
-    for (const x of [3.26, 3.86]) rod([x, low - 0.06, s * 1.65], [x, low - 0.09, s * 1.65], 0.008, steel)
   }
+  wingFittings(root)
   // Three flush recognition lamps outboard of the star and bars. The
   // coloured filters sit level with the metal rim under shallow clear glass.
   const glass = new T.MeshPhysicalMaterial({
@@ -338,8 +392,11 @@ export function buildP51() {
   prop.add(...root.children.slice(bladeStart))
   root.add(prop)
   // Raked mast for the VHF radio behind the canopy.
-  rod([6.6, 0.55, 0], [6.69, 0.99, 0], 0.016, black, 0.005, 10).name = 'Radio mast'
-  rod([6.58, 0.56, 0], [6.64, 0.56, 0], 0.02, steel, 0.02, 10)
+  const mast = rod([6.6, 0.54, 0], [6.655, 1.025, 0], 0.032, steel, 0.014, 16)
+  mast.scale.z = 0.36
+  mast.name = 'Radio mast'
+  const foot = rod([6.6, 0.532, 0], [6.604, 0.567, 0], 0.062, black, 0.045, 20)
+  foot.scale.z = 0.46
   cockpit(root)
   return root
 }

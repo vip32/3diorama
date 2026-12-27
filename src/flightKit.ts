@@ -7,7 +7,7 @@ import { paint, workshop } from './geometry'
 // fighter pilot of 1944 and 'usaf' the Vietnam-era jet crew.
 export type Service = 'raf' | 'luftwaffe' | 'jagd' | 'vvs' | 'usaaf' | 'usaf' | 'vpaf'
 // Seat, consoles and panel. Most aircraft share their air arm's station.
-export type Cockpit = Exclude<Service, 'jagd' | 'usaaf'> | 'bf109' | 'fw190' | 'p51'
+export type Cockpit = Exclude<Service, 'jagd' | 'usaaf'> | 'bf109' | 'bf110' | 'fw190' | 'p51' | 'p38'
 // Hard helmets, ejection seats and jet cockpit furniture.
 export const isJet = (service: Service | Cockpit) => service === 'usaf' || service === 'vpaf'
 export type FlightKit = ReturnType<typeof flightKit>

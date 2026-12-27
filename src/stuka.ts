@@ -130,6 +130,19 @@ export function buildStuka() {
   rod([1.378, 0.304, -0.493], [1.5, 0.304, -0.486], 0.125, ash, 0.14, 36)
   rod([1.372, 0.304, -0.493], [1.383, 0.304, -0.493], 0.11, black)
 
+  // The D-series three-view shows a forward-facing step either side of
+  // the belly, clear of the inboard flaps, and a short ventral aerial.
+  for (const s of sides) {
+    const z = 0.427 * s
+    rod([6.5, -0.357, 0.236 * s], [6.5, -0.39, z], 0.044, slate, 0.033)
+    rod([6.5, -0.39, z], [6.5, -0.665, z], 0.029, slate, 0.024)
+    block([6.429, -0.656, z], [0.186, 0.027, 0.099], iron, 0.006).name = 'Crew step'
+    for (let i = 0; i < 5; i++) block([6.352 + i * 0.027, -0.642, z], [0.009, 0.005, 0.094], steel, 0.002)
+  }
+  oval([7.24, -0.425, 0], [0.064, 0.038, 0.045], slate)
+  rod([7.24, -0.442, 0], [7.25, -0.503, 0], 0.023, black, 0.015)
+  rod([7.25, -0.494, 0], [7.28, -0.851, 0], 0.009, iron, 0.004).name = 'Ventral aerial'
+
   // The bend directly above each wheel divides the negative-dihedral centre
   // section from the tapered outer panels. Keep a real slot ahead of the flaps.
   const plan = [
@@ -334,7 +347,12 @@ export function buildStuka() {
     oval([3.987, -0.278, 4.17 * s], [0.572, 0.083, 0.162], slate)
     for (const z of [4.085, 4.261]) block([4.074, -0.344, z * s], [0.627, 0.102, 0.034], green)
     oval([3.663, 0.299, s * 6.864], [0.107, 0.046, 0.036], s > 0 ? red : paint('#2f695e'))
-    rod([9.598, -0.119, 0.09 * s], [9.793, 0.573, 1.291 * s], 0.033, ash, 0.026)
+    // Broad chord, narrow in frontal view. The brace fairs into a shoe
+    // on the fuselage and another against the underside of the tailplane.
+    const brace = rod([9.598, -0.119, 0.09 * s], [9.793, 0.573, 1.291 * s], 0.033, ash, 0.026)
+    brace.scale.x = 2.65
+    oval([9.605, -0.091, 0.137 * s], [0.147, 0.068, 0.048], slate)
+    oval([9.775, 0.509, 1.192 * s], [0.105, 0.038, 0.066], slate)
     // Fixed main gear. A fluted gaiter over the strut and a teardrop spat
     // open below the axle to expose the running surface of the wheel.
     const z = s * 1.491

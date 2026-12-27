@@ -15,9 +15,14 @@ const plates: Record<Terrain, [string, number, number, number]> = {
   delta: ['delta.webp', 6, 0.89, 0.048],
   barbarossa: ['barbarossa.webp', 6, 0.89, 0.048],
   kanal: ['kanal.webp', 6, 0.89, 0.048],
+  oslofjord: ['oslofjord.webp', 6, 0.89, 0.047],
+  rhine: ['rhine.webp', 6, 0.89, 0.025],
   weser: ['weser.webp', 6, 0.89, 0.048],
   dongnai: ['dongnai.webp', 6, 0.89, 0.048],
   tonkin: ['tonkin.webp', 6, 0.89, 0.048],
+  karst: ['karst.webp', 6, 0.89, 0.048],
+  tayninh: ['tayninh.webp', 6, 0.89, 0.107],
+  yankee: ['yankee.webp', 6, 0.89, 0.048],
   dunkirk: ['dunkirk.webp', 6, 0.89, 0.048],
 }
 
@@ -57,7 +62,9 @@ for (const [terrain, [file, sectors, widthUsed, horizon]] of Object.entries(plat
     values: number[] = []
   // The carrier and wake are the only neutral features on the Gulf plate.
   const step = terrain === 'tonkin' ? 1 : 2
-  for (let y = Math.ceil((horizon + 0.09) * h); y < h * 0.92; y += step)
+  // In the open-water patrol view only the distant headland has neutral tones.
+  const start = Math.ceil((horizon + 0.09) * h)
+  for (let y = terrain === 'yankee' ? Math.ceil(0.074 * h) : start; y < h * 0.92; y += step)
     for (let x = Math.ceil(w * 0.12); x < w * 0.88; x += step) {
       const i = 4 * (x + y * w)
       const rgb = [data[i], data[i + 1], data[i + 2]]
@@ -65,8 +72,9 @@ for (const [terrain, [file, sectors, widthUsed, horizon]] of Object.entries(plat
         hi = Math.max(...rgb)
       if (lo < 25 || hi > 244) continue
       const l = luma(x, y)
-      values.push(l)
       if (hi - lo < 0.15 * hi) pixels.push([...rgb.map((v) => (v / 255) ** 2.2), l])
+      if (y < start) continue
+      values.push(l)
       const neighbours = [luma(x - 1, y), luma(x + 1, y), luma(x, y + 1), luma(x, y - 1)]
       if (Math.max(...neighbours) - Math.min(...neighbours) < 0.024)
         noise.push(Math.abs(l - neighbours.reduce((a, b) => a + b) / 4))

@@ -6,7 +6,7 @@ import { bodyUV, freedomBody, freedomFin, freedomWing } from './f5aPaint'
 import { duct, fin, foil, hull, length, opening, tail, wing } from './f5aShape'
 import { externalStores } from './f5aStores'
 
-const { PI, sin, cos } = Math
+const { PI, sin, cos, sqrt } = Math
 const sides = [1, -1]
 const tau = 2 * PI
 
@@ -129,6 +129,61 @@ function jets(root: T.Group) {
     }
     oval([13.966, 0, z], [0.068, 0.092, 0.092], carbon)
   }
+}
+// The NASA plan shows paired raised fairings beside the fin. The dark
+// mouths and small side vents can also be seen on VNAF airframe 10515.
+function aftFittings(root: T.Group, skins: T.Material[]) {
+  const fittings = new T.Group()
+  fittings.name = 'F-5A aft fuselage fittings'
+  root.add(fittings)
+  const { mesh, rod, block, oval } = workshop(fittings)
+  const dark = paint('#181b19', 0.79)
+  const alloy = paint('#777569', 0.43, 0.6)
+  for (const [i, s] of sides.entries()) {
+    // Surface coordinates follow the elliptical upper nacelle. Sink the
+    // shoulders slightly into the skin and feather the back into the crown.
+    const scoop = (u: number, v: number, scale = 1): P => {
+      const angle = PI * v
+      const x = 10.985 + 0.566 * u + 0.016 * cos(angle) ** 2
+      const [inner, outer, top, bottom, k] = section(duct, x)
+      const r = (1 - 0.4 * u) * scale
+      const z = 0.316 - 0.081 * cos(angle) * r
+      const t = (2 * (z - inner)) / ((outer - inner) * k) - 1
+      const y = top - 0.5 * (top - bottom) * (1 - sqrt(1 - t * t))
+      return [x, y - 0.007 + 0.064 * (1 - u) ** 1.55 * sin(angle) * scale, s * z]
+    }
+    mesh(
+      grid(
+        20,
+        18,
+        (u, v) => {
+          const p = scoop(u, v)
+          return [...p, ...bodyUV(...p)]
+        },
+        s > 0,
+      ),
+      skins[i],
+    ).name = 'Dorsal nacelle scoop'
+    mesh(
+      grid(2, 18, (u, v) => [...scoop(0, v, 0.84 + 0.16 * u), u, v], s > 0),
+      alloy,
+    )
+    mesh(
+      grid(4, 18, (u, v) => [...scoop(0.048 * (1 - u), v, 0.84 * u), u, v], s > 0),
+      dark,
+    )
+  }
+  // Clear tail light in the trailing edge at the upper rudder break.
+  const [, te] = section(fin, 1.56)
+  rod([te - 0.053, 1.56, 0], [te + 0.009, 1.56, 0], 0.029, alloy, 0.02)
+  oval([te + 0.011, 1.56, 0], [0.025, 0.017, 0.017], paint('#e4e6d6', 0.17, 0.26))
+  // Slim drag chute housing above and between the J85s. The upper
+  // surface extends aft of the rudder, with a separate closing plate.
+  const housing = paint('#42492f', 0.51)
+  block([13.436, 0.313, 0], [1.028, 0.199, 0.186], housing, 0.047).name = 'Brake parachute housing'
+  block([13.946, 0.317, 0], [0.021, 0.185, 0.176], dark, 0.01)
+  block([13.96, 0.317, 0], [0.016, 0.171, 0.16], alloy, 0.007)
+  for (const s of sides) rod([13.967, 0.248, 0.052 * s], [13.967, 0.27, 0.052 * s], 0.009, dark)
 }
 function surfaces(root: T.Group) {
   const { mesh } = workshop(root)
@@ -259,8 +314,6 @@ export function buildFreedomFighter() {
     const zClear = s * finSide(12.67, 2.112)
     oval([12.67, 2.112, zClear], [0.049, 0.034, 0.016], steel)
     oval([12.677, 2.112, zClear + s * 0.012], [0.031, 0.027, 0.02], clearLens).name = 'Clear fin lens'
-    // Small outboard fences on the rear fuselage just ahead of the pivots.
-    block([11.64, -0.182, s * 0.754], [0.238, 0.066, 0.044], sage, 0.015)
   }
   block([12.666, 2.585, 0], [0.788, 0.025, 0.082], gunmetal, 0.011).name = 'Fin cap'
   rod([0, -0.215, 0], [0.193, -0.215, 0], 0.0045, steel, 0.008)
@@ -272,6 +325,7 @@ export function buildFreedomFighter() {
   oval([2.66, -0.422, 0], [0.13, 0.026, 0.057], grey)
   oval([7.83, -0.452, 0], [0.07, 0.028, 0.046], paint('#981d16', 0.21))
   surfaces(root)
+  aftFittings(root, skins)
   const exhausts = new T.Group()
   jets(exhausts)
   assemble(root, exhausts, 1)

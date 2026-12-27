@@ -185,6 +185,8 @@ function identify() {
   const rear = el<HTMLButtonElement>('rearInstruments')
   rear.hidden = rear.disabled = !model.views.rearInstruments
   parts.get('dive')!.node.hidden = !model.adjustableDive
+  el('bf110Loadout').hidden = model.id !== 'bf110'
+  if (model.id === 'bf110') viewer?.setBf110Stores(bf110Fit.value === 'study')
 }
 function changeModel(next: Model) {
   if (!viewer || model === next) return
@@ -333,6 +335,13 @@ function selectFilm(style: FilmStyle) {
   viewer?.invalidate()
   syncDock()
   syncPanel?.()
+}
+const bf110Fit = el<HTMLSelectElement>('bf110Fit')
+bf110Fit.onchange = () => {
+  if (model.id !== 'bf110') return
+  clearFocus()
+  viewer?.setBf110Stores(bf110Fit.value === 'study')
+  syncDock()
 }
 const guides = el<HTMLInputElement>('guides')
 const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#weather button'))
@@ -790,7 +799,7 @@ const tabs = Array.from(el('tabs').querySelectorAll<HTMLButtonElement>('[role=ta
 function syncDock() {
   const dirty: Record<DockTab, boolean> = {
     sky: edits.anyEdited(skyKeys),
-    aircraft: edits.anyEdited(aircraftKeys),
+    aircraft: edits.anyEdited(aircraftKeys) || (model.id === 'bf110' && bf110Fit.value !== 'study'),
     look:
       state.film !== model.defaults.film ||
       state.archiveCondition !== model.defaults.archiveCondition ||
@@ -999,6 +1008,10 @@ const resetters: Record<DockTab, () => void> = {
     update(false, 'keepView')
   },
   aircraft() {
+    if (model.id === 'bf110') {
+      bf110Fit.value = 'study'
+      viewer?.setBf110Stores(true)
+    }
     edits.reset(aircraftKeys)
     update(false, 'keepView')
   },

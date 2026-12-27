@@ -102,7 +102,9 @@ function surfaces(root: T.Group) {
     }
     const nav = paint(s > 0 ? '#b02520' : '#178060', 0.18, 0.27)
     nav.emissive.copy(nav.color).multiplyScalar(0.4)
-    oval([2.56, -0.066, s * 4.93], [0.05, 0.012, 0.014], nav)
+    // The lenses sit on the rounded leading edge, clear of the wing skin.
+    const [lightX, lightY] = wingSurface(0, 4.931, 1)
+    oval([lightX + 0.012, lightY, s * 4.931], [0.048, 0.017, 0.018], nav).rotation.y = -0.3 * s
   }
   // On the F-2 plan the straight pitot projects 0.39 m from the
   // leading edge, just outboard of the port slat.
@@ -119,8 +121,7 @@ function surfaces(root: T.Group) {
 // supercharger intake and six short ejector stacks per side.
 function engine(root: T.Group, skins: T.Material[]) {
   const { mesh, block, oval, rod, tube } = workshop(root)
-  const yellow = paint('#d9b42a', 0.62, 0.12),
-    pale = paint('#8fb0bb', 0.6, 0.14)
+  const pale = paint('#abbec1', 0.6, 0.14)
   const core = paint('#141615', 0.9, 0.3),
     dark = paint('#232624', 0.7, 0.4)
   const exhaust = exhaustSteel(),
@@ -132,14 +133,14 @@ function engine(root: T.Group, skins: T.Material[]) {
     [2, -0.42, -0.48, 0.12],
   ]
   mesh(
-    grid(30, 40, (u, v) => [...housing(chin, () => 0, 1.24 + 0.76 * u, v * TAU), u, v], true),
-    yellow,
+    grid(30, 40, (u, v) => [...housing(chin, () => 0, 1.24 + 0.76 * u, v * TAU), u, v]),
+    pale,
   ).name = 'Oil cooler'
   block([1.3, -0.452, 0], [0.04, 0.1, 0.33], core, 0.01)
   tube(
     Array.from({ length: 41 }, (_, i) => housing(chin, () => 0, 1.242, (i * TAU) / 40)),
     0.006,
-    yellow,
+    pale,
   )
   for (const s of sides) {
     const z = s * 1.1
@@ -150,7 +151,7 @@ function engine(root: T.Group, skins: T.Material[]) {
       [4.1, -0.36, -0.52, 0.27],
     ]
     mesh(
-      grid(30, 40, (u, v) => [...housing(bath, () => z, 3.14 + 0.96 * u, v * TAU), u, v], s > 0),
+      grid(30, 40, (u, v) => [...housing(bath, () => z, 3.14 + 0.96 * u, v * TAU), u, v]),
       pale,
     ).name = 'Coolant radiator'
     block([3.2, -0.49, z], [0.05, 0.1, 0.5], core, 0.01)
@@ -162,7 +163,12 @@ function engine(root: T.Group, skins: T.Material[]) {
       pale,
     )
     // Split exit flap behind the core, trailing slightly open.
-    block([4.16, -0.535, z], [0.17, 0.012, 0.52], pale, 0.004).rotation.z = 0.12
+    block([4.036, -0.442, z], [0.022, 0.154, 0.517], core, 0.008)
+    for (const face of sides) {
+      const hinge = -0.44 + 0.079 * face
+      rod([4.096, hinge, z - 0.251], [4.096, hinge, z + 0.251], 0.008, dark)
+      block([4.173, hinge + 0.009 * face, z], [0.159, 0.012, 0.519], pale, 0.004).rotation.z = 0.12 * face
+    }
     // Exhaust stacks emerge from a recessed panel on each side of the cowl.
     block([1.34, -0.05, s * (skin(1.34, -0.05) - 0.016)], [0.86, 0.1, 0.03], black, 0.012)
     for (let j = 0; j < 6; j++) {
@@ -250,7 +256,7 @@ export function buildBf109() {
         r = section(nose, x)[0]
       return [x, r * Math.sin(v * TAU), r * Math.cos(v * TAU), u, v]
     }),
-    spinner70(),
+    spinner70(0.48, true),
   ).name = 'Spinner'
   rod([-0.03, 0, 0], [0.02, 0, 0], 0.016, gun, 0.016, 20)
   oval([-0.031, 0, 0], [0.002, 0.009, 0.009], black)

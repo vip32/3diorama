@@ -17,6 +17,15 @@ import museum4324 from '../assets/references/mig21-4324.jpg'
 import bienHoa from '../assets/references/f5a-bienhoa.jpg'
 import revetment from '../assets/references/f5a-revetment.jpg'
 import freedomFighter from '../assets/references/f5a-flight.jpg'
+import hueyRamp from '../assets/references/uh1h-ramp.jpg'
+import hueyLanding from '../assets/references/uh1h-landing.jpg'
+import hueySide from '../assets/references/uh1h-profile.jpg'
+import fullLoad from '../assets/references/f105d-load.jpg'
+import thudFlight from '../assets/references/f105d-flight.jpg'
+import thudPanel from '../assets/references/f105d-cockpit.jpg'
+import checkmate from '../assets/references/f8e-crusader.jpg'
+import catapult from '../assets/references/f8e-catapult.jpg'
+import launch from '../assets/references/f8e-launch.jpg'
 import intrepid from '../assets/references/a1h-deck.jpg'
 import recovery from '../assets/references/a1h-landing.jpg'
 import ordnance from '../assets/references/a1h-ordnance.jpg'
@@ -24,6 +33,10 @@ import jg54 from '../assets/references/bf109-jg54.jpg'
 import ottawa from '../assets/references/bf109-ottawa.jpg'
 import farnborough from '../assets/references/fw190-farnborough.jpg'
 import airfield from '../assets/references/fw190-airfield.jpg'
+import fornebu from '../assets/references/bf110-fornebu.jpg'
+import zerstorer from '../assets/references/bf110-flight.jpg'
+import nuthampstead from '../assets/references/p38-nuthampstead.jpg'
+import lightningFormation from '../assets/references/p38-formation.jpg'
 import leiston from '../assets/references/p51-leiston.jpg'
 import glen from '../assets/references/p51-glen.jpg'
 
@@ -121,6 +134,108 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       credit: 'U.S. Air Force / Office of Air Force History',
       license: 'Public domain',
       source: 'https://commons.wikimedia.org/wiki/File:F-5A_VNAF_in_flight_over_Vietnam.jpg',
+    },
+  ],
+  f8e: [
+    {
+      src: checkmate,
+      alt: 'Crusader 110 taxis on the flight deck with a black radome and a pair of Sidewinders visible on the near side.',
+      title: 'Checkmate 110 · 1967',
+      caption:
+        'BuNo 150923 heads for the catapult aboard USS Bon Homme Richard. Look below the star and bars for the two staggered cannon openings and above the nose for the infrared sensor.',
+      credit: 'U.S. Navy / National Naval Aviation Museum, 1996.253.7354.016',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:F-8E_of_VF-211_on_USS_Bon_Homme_Richard_(CVA-31)_in_1967.jpg',
+    },
+    {
+      src: catapult,
+      alt: 'The raised wing of VF-211 Crusader 102 seen from aft in rain.',
+      title: 'Ready to launch · March 1967',
+      caption:
+        'The pilot of VF-211’s 150351 has raised the wing for launch. The leading edge lifts away from the fuselage to increase the wing’s angle while preserving the view over the nose.',
+      credit: 'U.S. Navy / Naval History and Heritage Command, USN 1142115',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:F-8E_Crusader_of_VF-211_on_catapult_of_USS_Bon_Homme_Richard_(CVA-31)_in_March_1967.jpg',
+    },
+    {
+      src: launch,
+      alt: 'Two pairs of Crusaders queue behind the bow catapults of USS Bon Homme Richard.',
+      title: 'Two squadrons · 3 March 1967',
+      caption:
+        'VF-211’s F-8Es carry checks down the rudder. On the nearer VF-24 F-8C the checks run across the top of the fin instead. Both units carry the NP code of Carrier Air Wing 21.',
+      credit: 'U.S. Navy / National Naval Aviation Museum, 1996.253.7337.003',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:F-8s_launching_from_USS_Bon_Homme_Richard_(CVA-31)_off_Vietnam_in_1967.jpg',
+    },
+  ],
+  uh1h: [
+    {
+      src: hueyLanding,
+      alt: 'Soldiers running clear of two hovering US Army Hueys with their sliding doors open.',
+      title: 'Khâm Đức · 12 July 1970',
+      caption:
+        'Two UH-1Hs deliver South Vietnamese troops. The open doors expose the full height of the cabin above the curved skid supports.',
+      credit: 'U.S. Air Force / National Archives, 79431435',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:U.S._Army_UH-1H_Hueys_insert_ARVN_troops_at_Khâm_Đức,_Vietnam,_12_July_1970_(79431435).jpg',
+    },
+    {
+      src: hueyRamp,
+      alt: 'High view of a Huey parked in a sand-filled barrel revetment.',
+      title: 'Nha Trang · November 1969',
+      caption:
+        'Looking down on the roof glazing, angled mast and two long rotor blades of a 21st Signal Group helicopter.',
+      credit: 'SP5 Steven Ford, U.S. Army / NARA, 111-CCV-26-CC64991',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:UH-1H_at_Nha_Trang_Air_Base,_November_1969.jpg',
+    },
+    {
+      src: hueySide,
+      alt: 'A parked 21st Signal Group Huey in profile against the mountains at Nha Trang.',
+      title: 'The long cabin · Nha Trang',
+      caption:
+        'The two windows of the sliding cabin door distinguish the stretched D and H airframes from the early short-bodied Hueys.',
+      credit: 'SP5 Steven B. Ford, U.S. Army / NARA, CC64995',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:21st_Signal_Group_Aviation_Detachment_UH-1H_at_Nha_Trang.jpg',
+    },
+  ],
+  f105d: [
+    {
+      src: fullLoad,
+      alt: 'The starboard side of silver F-105D 62-4234 with bombs under both wings and the fuselage.',
+      title: 'Sixteen bombs · mid-1960s',
+      caption:
+        'The TAC shield and lightning bolt sit above 24234 on the fin. The outer bombs sit farther aft than those on the multiple racks, following the sweep of the wings.',
+      credit: 'U.S. Air Force / National Museum of the USAF, 060901-F-1234S-013',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File:Republic_F-105D-30-RE_(SN_62-4234)_in_flight_with_full_bomb_load_060901-F-1234S-013.jpg',
+    },
+    {
+      src: thudFlight,
+      alt: 'A formation of Thunderchiefs banks towards a KC-135 tanker.',
+      title: 'Meeting the tanker · December 1965',
+      caption:
+        'A KC-135 refuels Thunderchiefs en route to North Vietnam. Seen from above, the short wings sweep back sharply behind the long forward fuselage.',
+      credit: 'U.S. Air Force / National Museum of the USAF, 110330-F-DW547-028',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:KC-135A_refuels_F-105Ds_over_Vietnam_1965.jpg',
+    },
+    {
+      src: thudPanel,
+      alt: 'Looking forward from the seat into the single-seat Thunderchief cockpit.',
+      title: 'F-105D instrument panel',
+      caption:
+        'Vertical tape instruments flank the central flight displays. The round radar scope sits low on the panel, directly ahead of the stick.',
+      credit: 'U.S. Air Force / National Museum of the USAF',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:Republic_F-105D_cockpit_060901-F-1234S-009.jpg',
     },
   ],
   a1h: [
@@ -222,6 +337,52 @@ export const referencePhotos: Record<AircraftId, [ReferencePhoto, ...ReferencePh
       license: 'Public domain',
       source:
         'https://commons.wikimedia.org/wiki/File:A_captured_Focke_Wulf_Fw_190A-3_at_the_Royal_Aircraft_Establishment,_Farnborough,_with_the_RAE%27s_chief_test_pilot,_Wing_Commander_H_J_%22Willie%22_Wilson_at_the_controls,_August_1942._CH6411.jpg',
+    },
+  ],
+  bf110: [
+    {
+      src: fornebu,
+      alt: 'The tail of M8+DH in a garden beyond the runway, a Junkers transport passing overhead.',
+      title: 'Fornebu · 9 April 1940',
+      caption:
+        'Helmut Lent’s Bf 110 came to rest beyond Oslo’s Fornebu airfield. Look for the pale tail markings, the rear gun position and the Ju 52 flying over the trees.',
+      credit: 'Bundesarchiv, Bild 101I-399-0006-19 / Pilz',
+      license: 'CC BY-SA 3.0 DE',
+      source:
+        'https://commons.wikimedia.org/wiki/File%3ABundesarchiv_Bild_101I-399-0006-19%2C_Norwegen%2C_besch%C3%A4digte_Bf_110.jpg',
+    },
+    {
+      src: zerstorer,
+      alt: 'A starboard view of a Bf 110 in flight, with the fixed tailwheel and twin fins visible.',
+      title: 'Bf 110 C of ZG 26 · circa 1940',
+      caption:
+        'A different unit’s C series aircraft shows the glazed crew compartment, the slim aerial behind it and the long fairings over the retracted main wheels. Its light nose paint differs from that on the Norwegian campaign aircraft.',
+      credit: 'National Museum of the U.S. Navy, Lot 2787-14',
+      license: 'Public domain',
+      source:
+        'https://commons.wikimedia.org/wiki/File%3AGerman_Messerschmitt_Bf_110C_of_ZG_26_in_flight%2C_circa_1940_%28Lot-2787-14%29.jpg',
+    },
+  ],
+  p38: [
+    {
+      src: nuthampstead,
+      alt: 'Three olive drab P-38Js above clouds, with CG-H nearest the camera.',
+      title: 'A sister J-10 · 1944',
+      caption:
+        'The nearest Lightning, 42-67811 of the 38th Fighter Squadron, belongs to the same production block as Jeanne. Look along the port boom for the star and bars, the raised radiator fairing and the exhaust stain aft of the turbo-supercharger.',
+      credit: 'USAAF, 342-FH-3A16251-50665AC',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:55fg-Nuthampstead.jpg',
+    },
+    {
+      src: lightningFormation,
+      alt: 'A formation of twin-boom P-38s seen from above against dark woodland.',
+      title: '20th Fighter Group · 29 June 1944',
+      caption:
+        'The continuous tailplane between the two fins makes the Lightning easy to pick out against the trees below. These aircraft over France carry the invasion stripes introduced several months after the scene shown here.',
+      credit: 'USAAF',
+      license: 'Public domain',
+      source: 'https://commons.wikimedia.org/wiki/File:20th_Fighter_Group_-_P-38_Formation.jpg',
     },
   ],
   p51: [

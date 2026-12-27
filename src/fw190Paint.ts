@@ -219,11 +219,16 @@ export function fw190Body(s: number) {
     range(1.8, 2.9, 12).map((x) => [x, sideV(x, 0.45)]),
   )
   joint(2.9, sideV(2.9, 0.45), 2.9, crownV(2.9))
-  // Dark recess behind the cowl for the exhaust louvres.
-  const recess = range(1.82, 2.42, 8)
-  polygon(p, '#363a37', [
-    ...recess.map((x) => [x, sideV(x, 0.36)]),
+  // The early A-1 has plain metal behind the pipes. Confine the
+  // deep shadow to the openings at the back edge of the cowl.
+  const recess = range(1.802, 1.94, 8)
+  polygon(p, '#222423', [
+    ...recess.map((x) => [x, sideV(x, 0.355)]),
     ...[...recess].reverse().map((x) => [x, sideV(x, 0)]),
+  ])
+  polygon(p, '#222423', [
+    ...recess.map((x) => [x, keelV(x) - 0.203]),
+    ...[...recess].reverse().map((x) => [x, keelV(x) + 0.01]),
   ])
   p.layer('base', () => stain(2.0, sideV(2.0, 0.2), 0.16, 0.14, '#1a1b1a80'))
   // The armoured ring stays stiff. The hinged panels behind it can buckle.
@@ -268,11 +273,18 @@ export function fw190Body(s: number) {
   gruppeBar(p, 6.27, yc, 0.56)
   // Exhaust, gun and oil traces.
   deposit(p, s, [
-    [2.08, sideV(2.08, 0.17), 0.05, 0],
-    [2.32, sideV(2.32, 0.17), 0.08, 0.62],
+    [1.87, sideV(1.87, 0.17), 0.14, 0],
+    [1.98, sideV(1.98, 0.17), 0.145, 0.8],
+    [2.32, sideV(2.32, 0.17), 0.145, 0.62],
     [2.8, sideV(2.8, 0.15), 0.11, 0.48],
     [3.5, sideV(3.5, 0.11), 0.14, 0.26],
     [4.4, sideV(4.4, 0.07), 0.16, 0],
+  ])
+  deposit(p, s, [
+    [1.87, keelV(1.87) - 0.081, 0.11, 0],
+    [1.99, keelV(1.99) - 0.081, 0.12, 0.72],
+    [2.28, keelV(2.28) - 0.09, 0.135, 0.48],
+    [3.15, keelV(3.15) - 0.1, 0.16, 0],
   ])
   gunResidue(p, s, 1.82, sideV(1.82, 0.69), 0.025, 0.5)
   for (const x of [1.0, 1.3, 1.6]) runback(p, x, keelV(x) - 0.14, 0.6, 0.05)

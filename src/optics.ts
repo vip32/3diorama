@@ -229,9 +229,12 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
   })
 }
 
-function propellerExposure(aircraft: T.Group, prop: Propeller) {
-  const blades = aircraft.getObjectByName('Propeller')!
+function propellerExposure(blades: T.Object3D, prop: Propeller) {
+  // A local shaft frame pairs the blades and spinner even on a twin.
+  const aircraft = blades.parent!
   const disc = propellerDisc(prop)
+  // A reflected disc reverses the curvature of the blade sweep.
+  if (blades.userData.counterRotating) disc.scale.z = -1
   aircraft.add(disc)
   // Contact patches of the parked blades average out during an exposure.
   const spinner = aircraft.getObjectByName('Spinner') as T.Mesh
@@ -261,11 +264,18 @@ export function optics(aircraft: T.Group, sky: T.Texture, probe: T.CubeCamera, m
   const glass = perspex(sky, probe, wingSurface)
   hood.material = glass
   hood.renderOrder = 2
-  const expose = prop && propellerExposure(aircraft, prop)
+  const exposures: ReturnType<typeof propellerExposure>[] = []
+  if (prop) {
+    const rotors: T.Object3D[] = []
+    aircraft.traverse((part) => {
+      if (part.name === 'Propeller') rotors.push(part)
+    })
+    for (const blades of rotors) exposures.push(propellerExposure(blades, prop))
+  }
   return (state: Settings, sun: T.Vector3, day: number, warmth: number, sunlight: T.Color) => {
     const { weather } = state
     const illumination = (0.08 + 0.92 * day) * (weather === 3 ? 0.74 : 1)
-    expose?.(state, illumination, warmth)
+    for (const expose of exposures) expose(state, illumination, warmth)
     glass.uniforms.canopy.value = state.canopy
     glass.uniforms.wetFilm.value = surfaceWater(state)
     glass.uniforms.travel.value = beadTravel(flights[model.terrain].speed, state)

@@ -58,13 +58,35 @@ test('model switches reset nozzle spacing and widening, and piston streams stay 
   assert.equal(wakeCone.value.x, 0.308)
   assert.equal(wakeSplay.value, 0)
   assert.equal(wakeCone.value.z, 6)
+  wake.update(camera, { id: 'f8e', root }, 1)
+  assert.equal(wakeCone.value.x, 0)
+  assert.equal(wakeSplay.value, 0)
+  assert.equal(wakeCone.value.z, 8.2)
+  wake.update(camera, { id: 'f105d', root }, 1)
+  assert.equal(wakeCone.value.x, 0)
+  assert.equal(wakeSplay.value, 0)
+  assert.equal(wakeCone.value.z, 9.1)
+  wake.update(camera, { id: 'uh1h', root }, 1)
+  assert.equal(wakeCone.value.x, 0)
+  assert.equal(wakeSplay.value, 0)
+  assert.equal(wakeCone.value.z, 2.25)
   for (const id of Object.keys(factory) as AircraftId[]) {
-    if (id === 'mig21' || id === 'f4' || id === 'f5a') continue
+    if (id === 'mig21' || id === 'f4' || id === 'f5a' || id === 'f8e' || id === 'f105d' || id === 'uh1h')
+      continue
     wake.update(camera, { id, root }, 1)
     assert(wakeAngle.value > 0 && wakeAngle.value < angle * 0.5)
     assert(wakeCone.value.x > 0 && wakeCone.value.y > 0)
-    assert(wakeCone.value.z > 0 && wakeCone.value.z < (id === 'a1h' ? 2.5 : 2))
     assert(wakeCone.value.w > 0)
+    if (id === 'p38') {
+      // The turbo outlets are on the boom centrelines, 96 in to either side.
+      assert(Math.abs(wakeCone.value.x - 2.4384) < 1e-10)
+      assert.equal(wakeSplay.value, 0)
+      assert.equal(wakeCone.value.z, 2.28)
+      assert.equal(wake.uniforms.wakeEye.value.x, camera.position.x - 5.465)
+      assert.equal(wake.uniforms.wakeEye.value.y, camera.position.y - 0.52)
+      continue
+    }
+    assert(wakeCone.value.z > 0 && wakeCone.value.z < (id === 'a1h' ? 2.5 : 2))
     assert(wakeSplay.value > 0 && wakeSplay.value < wakeCone.value.w)
   }
   wake.update(camera, { id: 'mig21', root }, 2)

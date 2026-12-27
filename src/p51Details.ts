@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { canopyFrames } from './canopy'
-import { flightKit } from './flightKit'
+import { assemble, flightKit } from './flightKit'
 import { grid, paint, section, workshop, type P } from './geometry'
 import { crewStation, instruments } from './instruments'
 import { loft } from './loft'
@@ -63,6 +63,10 @@ export const wing = [
   [5.64, 3.48, 3.52, -0.024, 0.004],
 ]
 export const semispan = 5.64
+// Projected span stations on the D wing plan. The rack falls between
+// the middle and outer pairs of shell/link ejection openings.
+export const gunStations = [2, 2.2, 2.4]
+export const rackStation = 2.3
 // Lower edge of the glazing. The windscreen side panels run down from the
 // deck to the canopy rail, which then climbs to meet the spine.
 const sill = [
@@ -152,6 +156,81 @@ export function glassHalf(x: number, y: number) {
 // Seat reference point, floor and grips in the frame of the seat group.
 export const seatAt: P = [4.22, 0.18, 0]
 const floor = -0.14
+
+// AN 01-60JE-1, Fig. 37. The SCR-522 and battery sit on separate
+// cradles over the 85-gallon tank, visible through the aft bubble.
+function radioEquipment(parent: T.Group) {
+  const parts = new T.Group()
+  const { block, rod, tube } = workshop(parts)
+  const frame = paint('#67705a', 0.6, 0.34)
+  const radio = paint('#262726', 0.71, 0.23)
+  const battery = paint('#403c35', 0.58, 0.12)
+  const hardware = paint('#a8a79a', 0.4, 0.68)
+  const rubber = paint('#171616', 0.82, 0.02)
+  frame.name = 'Radio rack'
+  radio.name = 'SCR-522'
+  battery.name = 'Battery case'
+  hardware.name = 'Radio fittings'
+  rubber.name = 'Insulated leads'
+  for (const s of [-1, 1]) {
+    const z = 0.145 * s
+    block([4.812, 0.453, z], [0.44, 0.022, 0.022], frame, 0.002)
+    for (const x of [4.625, 4.995]) {
+      rod([x, 0.44, z], [x, 0.355, z], 0.009, frame)
+      rod([x, 0.446, z], [x, 0.378, 0.216 * s], 0.007, frame)
+    }
+    block([5.15, 0.488, 0.098 * s], [0.28, 0.018, 0.02], frame, 0.002)
+    rod([5.05, 0.435, 0.098 * s], [5.05, 0.482, 0.098 * s], 0.009, frame)
+  }
+  block([4.81, 0.566, 0], [0.386, 0.208, 0.325], radio, 0.009)
+  block([4.81, 0.671, 0], [0.392, 0.016, 0.331], radio, 0.004)
+  block([4.81, 0.68, 0], [0.12, 0.003, 0.076], hardware, 0.001)
+  block([4.81, 0.682, 0], [0.112, 0.002, 0.068], rubber, 0.001)
+  block([5.149, 0.566, 0], [0.205, 0.14, 0.238], battery, 0.006)
+  block([5.149, 0.637, 0], [0.213, 0.014, 0.246], battery, 0.003)
+  // Hold-down, threaded tie rods and terminals, with both leads dropping
+  // down the port side of the installation.
+  block([5.149, 0.647, 0], [0.236, 0.008, 0.019], frame, 0.002)
+  for (const s of [-1, 1]) {
+    const x = 5.149 + s * 0.112
+    rod([x, 0.484, 0], [x, 0.656, 0], 0.004, hardware)
+    rod([x, 0.65, 0], [x, 0.658, 0], 0.008, hardware, 0.008, 6)
+    const z = 0.086 * s
+    rod([5.085, 0.643, z], [5.085, 0.66, z], 0.01, hardware)
+    tube(
+      [
+        [5.085, 0.66, z],
+        [5.04, 0.676, z],
+        [5.024, 0.625, 0.121 + z * 0.22],
+        [5.012, 0.483, 0.192 + z * 0.21],
+        [4.939, 0.414, 0.21],
+      ],
+      0.006,
+      rubber,
+    )
+    for (const x of [4.657, 4.96]) {
+      block([x, 0.635, 0.166 * s], [0.022, 0.049, 0.009], hardware, 0.002)
+      rod([x, 0.626, 0.17 * s], [x, 0.626, 0.174 * s], 0.005, rubber)
+    }
+    for (let i = 0; i < 9; i++)
+      block([4.73 + i * 0.019, 0.57, 0.162 * s], [0.009, 0.068, 0.004], rubber, 0.002)
+    rod([4.689, 0.676, z], [4.689, 0.697, z], 0.012, hardware, 0.009)
+    tube(
+      [
+        [4.689, 0.697, z],
+        [4.628, 0.715, z],
+        [4.565, 0.626, 0.138 * s],
+        [4.57, 0.363, 0.176 * s],
+      ],
+      0.0055,
+      rubber,
+    )
+  }
+  const rack = new T.Group()
+  rack.name = 'Fuselage tank equipment'
+  assemble(rack, parts, 1)
+  parent.add(rack)
+}
 
 // Windscreen and sliding bubble, the head armour on the seat back, the
 // coaming and the interior green tub with the stick and throttle.
@@ -249,6 +328,7 @@ export function cockpit(parent: T.Group) {
     }),
     dark,
   )
+  radioEquipment(parent)
   // Coaming deck inside the windscreen, over the panel and the firewall.
   const deck = 0.57
   mesh(

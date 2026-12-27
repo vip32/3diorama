@@ -6,14 +6,34 @@ import { models } from '../src/models'
 import { crewStations } from '../src/phantomDetails'
 import { cockpit } from '../src/cockpit'
 import { cockpit as hurricaneCockpit } from '../src/hurricaneDetails'
+import { cockpit as thudCockpit } from '../src/f105dDetails'
+import { cockpit as crusaderCockpit } from '../src/f8eDetails'
 import { cockpit as freedomCockpit } from '../src/f5aDetails'
+import { cockpit as hueyCockpit } from '../src/uh1h'
 import { cockpit as skyraiderCockpit } from '../src/a1hDetails'
 import { cockpit as migCockpit } from '../src/mig21Details'
+import { cockpit as bf110Cockpit } from '../src/bf110Details'
 import { cockpit as bf109Cockpit } from '../src/bf109Details'
 import { cockpit as fw190Cockpit } from '../src/fw190Details'
-import { cockpit as p51Cockpit } from '../src/p51Details'
+import { cockpit as p38Cockpit } from '../src/p38Details'
+import { cockpit as p51Cockpit, glassHalf, glazing } from '../src/p51Details'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
+
+test('Mustang radio and battery sit behind the armour and inside the sliding hood', () => {
+  const aircraft = new Group()
+  p51Cockpit(aircraft)
+  const bounds = (name: string) => new Box3().setFromObject(aircraft.getObjectByName(name)!, true)
+  const radio = bounds('SCR-522')
+  const battery = bounds('Battery case')
+  assert(radio.min.x > bounds('Head armour').max.x)
+  assert(battery.min.x > radio.max.x)
+  for (const item of [radio, battery]) {
+    const { x, y, z } = item.max
+    assert(y > glazing(x).low && y < glazing(x).top)
+    assert(Math.max(z, -item.min.z) < glassHalf(x, y))
+  }
+})
 
 for (const model of models) {
   test(model.id + ' cockpit has textured seats, instruments and canopy fittings', () => {
@@ -24,10 +44,15 @@ for (const model of models) {
       hurricane: hurricaneCockpit,
       mig21: migCockpit,
       f5a: freedomCockpit,
+      f8e: crusaderCockpit,
+      f105d: thudCockpit,
       a1h: skyraiderCockpit,
+      uh1h: hueyCockpit,
       bf109: bf109Cockpit,
+      bf110: bf110Cockpit,
       fw190: fw190Cockpit,
       p51: p51Cockpit,
+      p38: p38Cockpit,
     }
     const build = builders[model.id]
     const aircraft = build ? new Group() : model.build()

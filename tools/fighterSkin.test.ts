@@ -6,9 +6,11 @@ import { wing as bfWing } from '../src/bf109Details'
 import { bf109Fin, bf109Tail, bf109Wing } from '../src/bf109Paint'
 import { wing as fwWing } from '../src/fw190Details'
 import { fw190Fin, fw190Tail, fw190Wing } from '../src/fw190Paint'
+import { crusaderFin } from '../src/f8ePaint'
+import { fin, rudder } from '../src/f8ePlan'
 import { hurricaneWing } from '../src/hurricanePaint'
 import { sideV } from '../src/p51Details'
-import { p51Body } from '../src/p51Paint'
+import { p51Body, p51Wing } from '../src/p51Paint'
 import { section } from '../src/geometry'
 import { skinMap } from '../src/skin'
 
@@ -68,6 +70,54 @@ test('Dunkirk Hurricane has Type A roundels over Night port and white starboard 
     const underside = sample(0.74)
     assert(side > 0 ? underside[1] < 60 : underside[1] > 190)
   }
+})
+
+test('VF-211 checks follow the swept rudder on both sides of the Crusader', () => {
+  for (const side of [1, -1]) {
+    const canvas = crusaderFin(side).map!.image as HTMLCanvasElement
+    const ctx = canvas.getContext('2d')!
+    // Nine pairs in the 1967 photograph, beginning with red next to the hinge.
+    for (let row = 0; row < 9; row++) {
+      const y = 3.03 - ((row + 0.5) * 2.08) / 9
+      const hinge = rudder(y)
+      const width = section(fin, y)[1] - hinge
+      for (let column = 0; column < 2; column++) {
+        const x = hinge + (0.25 + 0.5 * column) * width
+        const u = Math.floor(((x - 10) / 6.7) * canvas.width)
+        const v = Math.floor(((3.75 - y) / 3.35) * canvas.height)
+        const [red, green, blue] = ctx.getImageData(u, v, 1, 1).data
+        if ((row + column) % 2 === 0) assert(red > 2 * green && red > 2 * blue)
+        else assert(Math.min(red, green, blue) > 180)
+      }
+    }
+  }
+})
+
+test('October 1944 Mustang carries invasion bands below the fuselage only', () => {
+  for (const side of [1, -1]) {
+    const wing = p51Wing(side, false).map!.image as HTMLCanvasElement
+    const ctx = wing.getContext('2d')!
+    // Across all five former bands, aft of the ejection chutes.
+    for (const z of [1.58, 2.04, 2.49, 2.95, 3.41]) {
+      const [r, g, b] = ctx.getImageData(
+        Math.floor((1.63 * wing.width) / 3),
+        Math.floor((z * wing.height) / 5.7),
+        1,
+        1,
+      ).data
+      assert(Math.min(r, g, b) > 110 && Math.max(r, g, b) < 222)
+    }
+  }
+  const body = p51Body(1).map!.image as HTMLCanvasElement
+  const ctx = body.getContext('2d')!
+  const sample = (x: number) =>
+    ctx.getImageData(
+      Math.floor((x * body.width) / 9.4),
+      Math.floor((sideV(x, -0.46) * body.height) / 2.1),
+      1,
+      1,
+    ).data[0]
+  assert(sample(5.81) < 80 && sample(6.25) > 180 && sample(6.7) < 80)
 })
 
 test('Mustang alloy changes at the aft lap joints without a false seam through the codes', () => {

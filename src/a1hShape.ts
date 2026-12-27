@@ -8,6 +8,12 @@ import { loft } from './loft'
 export const length = 11.938
 export const span = 7.62
 export const guns = [2.905, 3.368]
+// Douglas AD station diagram, dimensions in inches. The six AERO 14s
+// follow the outer wing's dihedral. The inner pylon hangs vertically.
+export const tankStation = 118.348 * 0.0254
+export const outerStations = [152.061, 167.946, 181.877, 198.23, 215.419, 229.011].map(
+  (inches) => inches * 0.0254,
+)
 export const opening = [2.31, 4.76]
 export const sill = [
   [2.31, 1.036],

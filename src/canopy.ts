@@ -70,8 +70,10 @@ export function canopyFrames(parent: T.Group, kit: FlightKit, pane: Pane, layout
     usaf: '#53583d',
     vpaf: '#8f938f',
     bf109: '#3d483b',
+    bf110: '#38402f',
     fw190: '#545c59',
     p51: '#4c5546',
+    p38: '#59583b',
   }[kit.cockpit]
   const at = (x: number, v: number) => new T.Vector3(...pane(x, T.MathUtils.clamp(v, 0, 1)))
   const tau = Math.PI * 2
