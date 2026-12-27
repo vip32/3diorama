@@ -72,7 +72,9 @@ export function buildStuka() {
             a = v * Math.PI
           const y = (hi + lo + (hi - lo) * signed(Math.cos(a), k)) / 2,
             z = side * w * Math.sin(a) ** k
-          return [x, y, z, x / 11, (2 - y) / 2.85]
+          // Recess only the hidden crown under the cockpit sill.
+          const well = rows === fuselage && x > 3.55 && x < 5.72 && v < 0.5 && Math.abs(z) < 0.27
+          return [x, well ? -0.02 : y, z, x / 11, (2 - y) / 2.85]
         },
         side > 0,
       ),
@@ -393,7 +395,17 @@ export function buildStuka() {
   rod([10.184, -0.559, -0.079], [10.184, -0.559, 0.079], 0.073, slate, 0.073, 24)
   rod([9.791, -0.176, 0], [10.117, -0.456, 0], 0.044, ash)
   // Two seats under a continuous faceted hood. The gunner faces the tail.
-  block([4.637, 0.462, 0], [2.189, 0.071, 0.74], black)
+  // Keep the side ledges and radio shelf at sill height but open the
+  // deck over the crew's legs, down to the two different floor levels.
+  for (const s of sides) {
+    block([4.637, 0.462, 0.31 * s], [2.189, 0.071, 0.12], black)
+    block([4.637, 0.24, 0.26 * s], [2.189, 0.43, 0.02], black, 0.004)
+  }
+  block([4.671, 0.462, 0], [0.488, 0.071, 0.51], black)
+  block([3.9, 0.072, 0], [1.12, 0.02, 0.524], black, 0.004)
+  block([5.42, 0.007, 0], [1.06, 0.02, 0.524], black, 0.004)
+  rod([3.761, 0.082, -0.029], [3.761, 0.485, -0.029], 0.014, iron)
+  rod([3.767, 0.357, 0.223], [3.767, 0.485, 0.223], 0.014, iron)
   const kit = flightKit('luftwaffe')
   for (const x of [4.035, 5.313]) {
     const rear = x > 5

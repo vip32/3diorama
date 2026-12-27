@@ -41,7 +41,7 @@ Press **Tab** to hide the whole HUD. Press **Tab** again or **Esc** to restore i
 
 ## The control dock
 
-Every control lives in one dock on the right, with five tabs: **Sky**, **Aircraft**, **Look**, **Photo** and **Tune**. Press **1** to **5** to switch tabs, or **H** or the dock button in the top bar to show and hide the dock. **Photo** belongs to photo mode, so it is dimmed in the diorama. Choosing it enters photo mode, and so does **4**. Choosing **Sky**, **Aircraft** or **Look** while in photo mode returns to the diorama. A gold dot beside a tab means something in it differs from the scene’s starting values.
+The right dock includes **Sky**, **Aircraft**, **Look**, **Photo**, **Tune** and **Crew** on every aircraft. Press **1** to **6** to select a tab. Press **H** or use the dock button in the top bar to show and hide the dock. **Photo** belongs to photo mode, so it is dimmed in the diorama. Choosing it enters photo mode, and so does **4**. Choosing **Sky**, **Aircraft** or **Look** while in photo mode returns to the diorama. A gold dot beside a tab means something in it differs from the scene’s starting values.
 
 - Click a value, such as `28%`, to type a number. **Enter** or clicking away applies it, and **Esc** cancels. Slider keys still work.
 - A circular arrow appears beside any slider you change. Click it, or double-click the slider, to restore that one value. Each tab also has a **Reset** link for the whole tab.
@@ -51,6 +51,20 @@ Every control lives in one dock on the right, with five tabs: **Sky**, **Aircraf
 - In photo mode **Save photo** stays pinned at the bottom of the dock, beside a summary of the size, format and render mode.
 
 The aircraft have separate settings for the current session. Switching resets the view to Formation and clears tap focus, retaining photo mode, aspect ratio, grid and output size. The **Dive angle** control sets the pitch of every aircraft except the Spitfire. There is no timeline or flight simulation.
+
+### Photograph the crew
+
+Press **6** to choose a person, then select **Portrait**. The [identity register](assets/crew/IDENTITIES.md) lists the photographic references for six portrait interpretations and identifies the illustrative crew.
+
+Try the Bf 110 radio operator facing aft, the Mustang pilot with his goggles raised, or either of the two forward-facing Phantom crew. Select **Scan the sky** or **Instrument check** to move the crew together. Each person has independent headgear controls. The oxygen mask can be **Fitted**, **Hanging** from its left catch or **Removed**.
+
+Open [the Huey](https://vip32.github.io/3diorama/#uh1h) and press **6**. Choose **Approaching landing zone**, select **Door gunner** and click **Portrait**. The gunner leans out, visor raised, looking down past his grips. Adjust his gaze and expression, then press **P** and choose **Save photo**. Both Standard and Path traced photographs use the pose shown in the viewer.
+
+- **Transit** and **Banking turn** are available on every aircraft. The Huey has **Approaching landing zone** in place of the two fixed-wing poses. Choosing a preset restores its posture, gaze, expression, visibility and equipment positions. Personal appearance carries over.
+- Select a station to show or hide that person, move the visor, turn or tilt the head, or adjust the eyes and expression. Use **Posture** to lean forward or sideways. The fixed-wing and door crews can also twist at the waist. The armoured flight seats allow a smaller range of motion.
+- **Appearance** controls age, fatigue, perspiration and grime for one person. These settings are independent of aircraft weathering.
+- Choose **Look at** and pick a point on the aircraft or a direction in the scenery. You can also drag in the viewer to turn the head. Press **Esc** before releasing to cancel. The crew turn only as far as their seats and necks allow.
+- **Reset person** restores that person's original appearance and current preset pose. **Reset crew** restores everyone to Transit. Each aircraft remembers the selected person and edits until you reload the viewer. The downloadable GLB shows the default pose.
 
 ### Aircraft loadouts
 
@@ -256,6 +270,10 @@ Examples from Photo mode include the [Spitfire panel](photos/Spitfire-Mk-IX-Inst
 The layouts interpret the [Spitfire Mk IX cockpit](https://commons.wikimedia.org/wiki/File%3ASpitifire_controls.jpg), [Hurricane Mk I Pilot’s Notes, Figs. 1–4](https://www.t6harvard.com/wp-content/uploads/2020/01/Hurricane1-Merlin-III.pdf#page=15), [Ju 87 D blind-flying panel](https://www.deutscheluftwaffe.de/originale-blindflugtafel-junkers-ju-87-d), [Smithsonian Il-2 cockpit photograph](https://airandspace.si.edu/multimedia-gallery/image/ilyushin-il-2-shturmovik-cockpit), [USAF museum F-4C cockpit](https://www.nationalmuseum.af.mil/Upcoming/Photos/igphoto/2002935912/), [F-8E instrument panel in the Navy flight manual](https://www.firebirdv8.com/modern/f8fm.pdf#page=19), [USAF F-105D cockpit](assets/references/f105d-cockpit.jpg), a [wartime USAAF P-51D cockpit photograph](https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_cockpit.jpg) and a [MiG-21PFM cockpit photograph](https://commons.wikimedia.org/wiki/File:Cockpit_MiG-21PFM_02.jpg) by Ad Meskens. The Lightning’s paired engine gauges follow [the P-38 pilot’s manual, figure 8](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/lockheed-p-38-lightning-pilot-flight-operation.pdf#page=10). [Martin-Baker’s Mk5](https://martin-baker.com/ejection-seats/mk5/) provided a reference for the Phantom seat hardware.
 
 The twenty-three seated aircrew share a [flight suit builder](src/flightSuit.ts) with separate poses for the controls and rear positions. [Flying helmets](src/flyingHelmet.ts) and [jet helmets](src/jetHelmet.ts) use different geometry for the shells, receivers, lenses and mask fittings. [Flight gear materials](src/flightKit.ts) generate colour, relief and roughness from seeded grain, fabric weave and wear. Tandem crews share one set of maps per aircraft. The GLBs carry the same detail with the height maps converted to tangent-space normals.
+
+The Huey uses four fictional identities. Their [faces](src/crewFace.ts) use a shared Blender-prepared mesh with individual proportions, skin textures and eye colours. The [source and licence record](assets/crew/README.md) describes the authoring process. Normal builds use the prepared data offline. The reusable [skeleton and inverse kinematics](src/characterRig.ts) take joint positions and clearance limits from each station. [Skinning](src/characterSkin.ts) updates the suit, harness, gloves and boots in the same geometry used for viewing and photographs. Elbows and knees bend while grips and boot contact points stay fixed. The [flight clothing](src/crewUniform.ts) includes zippered pockets, leather boots and two-material gloves. Fabric wear and individual ages are artistic choices.
+
+[Facial shading](src/crewSkin.ts) varies pigment, pore relief, stubble, expression lines and roughness. Direct lighting approximates shallow scattering using a colour-dependent diffuse response. Path tracing uses it on the primary hit. Secondary bounces and the static GLB use standard PBR materials. The [lighting bake](tools/occlusion.ts) excludes movable crew from the empty cabin and retractable shields from the face. Direct shadows and traced photographs use the selected pose.
 
 The **Pilot** view produced these 2560 px portraits of the [Spitfire](photos/Cockpit.png), [Stuka](photos/Ju-87-Cockpit.png), [Il-2](photos/Il-2-Cockpit.png) and [Phantom](photos/F-4C-Cockpit.png) crews.
 

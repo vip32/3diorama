@@ -45,6 +45,16 @@ export function shadowResponse(state: Settings, autoSize: number, maxSize: numbe
   }
 }
 
+// A shallow, wavelength-dependent diffuse wrap approximates light returning
+// through skin at grazing incidence. (1+w)^2 normalises the lobe over the
+// sphere. Retain the original visibility, Fresnel and surface specular.
+export const skinScatter = `
+vec3 skinCosine(float nl) {
+  const vec3 w = vec3(.24,.105,.065);
+  return mix(vec3(max(nl,0.)),max(vec3(0.),nl+w)/((1.+w)*(1.+w)),.46);
+}
+`
+
 // Reuse Three's filtered shadow sample for the sun. The unshadowed rim
 // light stays independent and the remaining physical lighting runs as usual.
 const lights = T.ShaderChunk.lights_fragment_begin.replace(
@@ -100,7 +110,17 @@ reflectedLight.indirectSpecular *= mix(vec3(1.), bounce * cavity, .78);
 #endif
 `
 
-export function shadowFragment(source: string) {
+export function shadowFragment(source: string, crewSkin = false) {
+  if (crewSkin) {
+    source = source.replace(
+      '#include <lights_physical_pars_fragment>',
+      skinScatter +
+        T.ShaderChunk.lights_physical_pars_fragment.replace(
+          'irradiance * diffuseBRDF',
+          'directLight.color * skinCosine(dot(geometryNormal,directLight.direction)) * diffuseBRDF',
+        ),
+    )
+  }
   const declarations = `
     ${highCloud}
     ${cloudTransmittance}
@@ -185,7 +205,9 @@ export function aircraftShadows(
     const panel = this.bumpMap && skinMap(this.bumpMap)
     if (panel) shader.uniforms.panelMap = { value: panel }
     Object.assign(shader.uniforms, uniforms)
-    shader.fragmentShader = paintResponse(shadowFragment(shader.fragmentShader))
+    shader.fragmentShader = paintResponse(
+      shadowFragment(shader.fragmentShader, this.defines?.CREW_SKIN === 1),
+    )
     if (tuningEnabled) {
       shader.uniforms.inspectShadows = diagnostic
       shader.fragmentShader =

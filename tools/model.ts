@@ -8,7 +8,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { skinMap, slopeScale } from '../src/skin'
 import { models } from '../src/models'
 import { lightingFile, loadouts, prepareLoadouts } from '../src/loadouts'
-import { bakeOcclusion } from './occlusion'
+import { bakeOcclusion, bakeLoadout } from './occlusion'
 import { applyOcclusion, solidParts, transferSize, transferStride } from '../src/occlusion'
 import assert from 'node:assert/strict'
 
@@ -106,6 +106,7 @@ for (const model of targets) {
   }
   if (choices) {
     const original = aircraft.children.length
+    const base = solidParts(aircraft)
     const select = prepareLoadouts(aircraft, choices)
     const parts = solidParts(aircraft)
     const sizes = parts.map((part) => part.geometry.attributes.position.count * transferStride)
@@ -118,9 +119,11 @@ for (const model of targets) {
       aircraft.traverseVisible((part) => {
         if (part instanceof Mesh) visible.add(part)
       })
-      const baked = bakeOcclusion(
+      const baked = bakeLoadout(
         aircraft,
         parts.filter((part) => visible.has(part)),
+        base,
+        ao,
       )
       // Delta against the original bake, in stable vertex order. Hidden
       // meshes keep their original bytes and appended stores start at zero.

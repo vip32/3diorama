@@ -61,6 +61,11 @@ function materialPass(source: T.MeshStandardMaterial) {
       ${shader.fragmentShader.slice(0, cut)}
       gl_FragColor=vec4(sqrt(max(diffuseColor.rgb,vec3(0.))),metalnessFactor);
       normalRoughness=vec4(normalize(normal*mat3(viewMatrix)),material.roughness);
+      #ifdef CREW_SKIN
+        // Tag the primary hit in the length of the half-float normal.
+        // Leave the unsigned bounce atlas's roughness/colour intact.
+        normalRoughness.xyz *= .98;
+      #endif
       extras=vec4(totalEmissiveRadiance,0.);
       #ifdef USE_CLEARCOAT
         extras.a=material.clearcoat;
@@ -171,7 +176,9 @@ export async function pathTracer(
       toneMapped: false,
     }),
   )
-  const size = 384
+  // The detailed cabin has many nested surfaces in a close portrait.
+  // Limit rays per draw without reducing the photo resolution or sample count.
+  const size = [...materials.keys()].some((m) => m.defines?.CREW_SKIN) ? 192 : 384
   const tile = new T.WebGLRenderTarget(size + 2, size + 2, {
     count: 2,
     type: T.HalfFloatType,

@@ -330,7 +330,8 @@ option {
     linear-gradient(to right, transparent calc(100% - 1px), #ffffff7a 0) 0 0 / calc(100% / 3) 100%,
     linear-gradient(transparent calc(100% - 1px), #ffffff7a 0) 0 0 / 100% calc(100% / 3);
 }
-#marker {
+#marker,
+#crewReticle {
   position: absolute;
   pointer-events: none;
   border: 1.5px solid var(--gold);
@@ -342,10 +343,12 @@ option {
     0 0 0 1px #09172d7a,
     inset 0 0 0 1px #09172d7a;
 }
-body:not(.photo) #marker {
+body:not(.photo) #marker,
+.photo #crewReticle {
   display: none;
 }
-#marker::after {
+#marker::after,
+#crewReticle::after {
   content: '';
   position: absolute;
   inset: 44%;

@@ -1,5 +1,7 @@
 import { MeshBVH } from 'three-mesh-bvh'
 import {
+  Box3,
+  type Mesh,
   BufferGeometry,
   Color,
   MeshStandardMaterial,
@@ -32,13 +34,42 @@ function reflectance(material: MeshStandardMaterial) {
   return new Vector3(tint.r, tint.g, tint.b)
 }
 
+const reach = 2.4
+
+// Loadouts change visibility only. A ray from an unchanged vertex outside
+// the reach of every added or hidden mesh must return its original result.
+// Keep the full set of blockers in the BVHs for all remaining rays.
+export function bakeLoadout(root: Group, parts: Mesh[], original: Mesh[], base: Uint8Array) {
+  root.updateMatrixWorld(true)
+  const offsets = new Map<Mesh, number>()
+  let offset = 0
+  for (const part of original) {
+    offsets.set(part, offset)
+    offset += part.geometry.attributes.position.count * transferStride
+  }
+  const visible = new Set(parts)
+  const changed = new Box3()
+  for (const part of original) if (!visible.has(part)) changed.expandByObject(part)
+  for (const part of parts) if (!offsets.has(part)) changed.expandByObject(part)
+  return bakeOcclusion(root, parts, { base, offsets, changed })
+}
+
 // Trace a deterministic cosine-weighted hemisphere at each exterior vertex.
 // Weight nearby blockers more than distant ones so the direct sun can move freely.
-export function bakeOcclusion(root: Group, parts = solidParts(root)) {
+export function bakeOcclusion(
+  root: Group,
+  parts = solidParts(root),
+  reuse?: { base: Uint8Array; offsets: Map<Mesh, number>; changed: Box3 },
+) {
   root.updateMatrixWorld(true)
-  const world = new BufferGeometry()
+  // Moving occupants receive light from the cabin and their own kit.
+  // Empty seats must not retain an occupant's silhouette. Likewise a
+  // retracted shield must not leave the eyes permanently in shadow.
+  const fixed: number[] = [],
+    crew: number[] = []
+  const occupant = new Uint8Array(parts.length)
+  const ends: number[] = []
   const vertices: number[] = [],
-    indices: number[] = [],
     normals: number[] = []
   const p = new Vector3()
   const albedo: Vector3[] = []
@@ -58,11 +89,27 @@ export function bakeOcclusion(root: Group, parts = solidParts(root)) {
       normals.push(...p.fromBufferAttribute(n, j).applyNormalMatrix(normal).toArray())
     }
     const idx = geometry.index
-    for (let j = 0; j < (idx?.count ?? position.count); j++) indices.push(base + (idx ? idx.getX(j) : j))
+    let moving = false,
+      retractable = false
+    for (let node: typeof part.parent = part; node; node = node.parent) {
+      moving ||= !!node.userData.crew
+      retractable ||= !!node.userData.retractable
+    }
+    occupant[ends.length] = moving ? 1 : 0
+    ends.push(base + position.count)
+    if (retractable) continue
+    const target = moving ? crew : fixed
+    for (let j = 0; j < (idx?.count ?? position.count); j++) target.push(base + (idx ? idx.getX(j) : j))
   }
-  world.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-  world.setIndex(indices)
-  const tree = new MeshBVH(world)
+  const positions = new Float32BufferAttribute(vertices, 3)
+  function build(indices: number[]) {
+    const world = new BufferGeometry()
+    world.setAttribute('position', positions)
+    world.setIndex(indices)
+    return new MeshBVH(world)
+  }
+  const cabin = build(fixed)
+  const occupied = crew.length ? build(fixed.concat(crew)) : cabin
   const count = vertices.length / 3
   const bytes = new Uint8Array(count * transferStride)
   const blocked = new Vector3(),
@@ -77,7 +124,18 @@ export function bakeOcclusion(root: Group, parts = solidParts(root)) {
     normal = new Vector3(),
     tangent = new Vector3(),
     other = new Vector3()
+  let mesh = 0
   for (let i = 0; i < count; i++) {
+    while (i >= ends[mesh]) mesh++
+    if (reuse && reuse.changed.distanceToPoint(p.fromArray(vertices, 3 * i)) > reach + 0.002) {
+      const start = reuse.offsets.get(parts[mesh])
+      if (start !== undefined) {
+        const src = start + (i - (ends[mesh - 1] ?? 0)) * transferStride
+        bytes.set(reuse.base.subarray(src, src + transferStride), i * transferStride)
+        continue
+      }
+    }
+    const tree = occupant[mesh] ? occupied : cabin
     normal.fromArray(normals, 3 * i)
     tangent.set(0, 1, 0)
     if (Math.abs(normal.y) > 0.96) tangent.set(1, 0, 0)
@@ -91,7 +149,7 @@ export function bakeOcclusion(root: Group, parts = solidParts(root)) {
     source.setScalar(0)
     for (const s of samples) {
       ray.direction.copy(normal).multiplyScalar(s.z).addScaledVector(tangent, s.x).addScaledVector(other, s.y)
-      const hit = tree.raycastFirst(ray, DoubleSide, 0.0005, 2.4)
+      const hit = tree.raycastFirst(ray, DoubleSide, 0.0005, reach)
       if (!hit?.face) continue
       if (hit.distance <= 0.72) sum += Math.exp(-5.4 * hit.distance)
       // Project light arriving from a nearby surface onto the constant

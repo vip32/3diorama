@@ -10,9 +10,11 @@ const licenses = [
   '@fontsource-variable/source-serif-4',
   '@fontsource/ibm-plex-mono',
 ]
-const credits = licenses
-  .map((name) => name + '\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
-  .join('\n\n')
+const credits =
+  licenses
+    .map((name) => name + '\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
+    .join('\n\n') +
+  '\n\nCrew faces and skin textures - MakeHuman Community / MPFB, Margaret Toigo and Mindfront - CC0 1.0'
 export default defineConfig({
   assetsInclude: ['**/*.bin'],
   plugins: [

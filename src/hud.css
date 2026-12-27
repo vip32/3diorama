@@ -473,6 +473,56 @@ body:has(#hints[open]) #help {
   width: 14px;
   height: 14px;
 }
+#pane-crew .sec-h {
+  margin-bottom: 6px;
+}
+#crewPreset {
+  width: 100%;
+  height: 36px;
+}
+#crewStations,
+#crewGear,
+#crewActions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+#crewStations button:only-child {
+  grid-column: 1 / -1;
+}
+#crewIdentity {
+  text-align: center;
+  margin: 4px 0 8px;
+}
+#crewMask {
+  width: calc(50% - 3px);
+  height: 34px;
+}
+#crewGear {
+  margin: -6px 0 4px;
+}
+#crewGear .toggle {
+  justify-content: center;
+  height: 40px;
+}
+#crewActions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#crewStations .absent {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+#crewStations .modified::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+canvas.targeting {
+  cursor: crosshair;
+}
 
 /* Sliders */
 .ctl {

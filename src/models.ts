@@ -226,7 +226,7 @@ export const models: Model[] = [
     badge: 'raf',
     article:
       'Pilot Officer Kenneth McGlashan flew P2902, DX-R of No. 245 Squadron, from Hawkinge to cover the evacuation at Dunkirk. After combat with a Bf 109 he brought the damaged Hurricane down on the beach at Leffrinckoucke.',
-    note: 'Shown before the damage. The pilot and beach scene are illustrative. National markings follow period practice. Code placement and the split Night and white undersides are reconstructed with reference to the restored P2902.',
+    note: 'Shown before the damage. The pilot’s likeness and beach scene are interpretations. National markings follow period practice. Code placement and the split Night and white undersides are reconstructed with reference to the restored P2902.',
     reference: ['245 Squadron on 31 May 1940', 'https://martinaviationpages.com/31-may-1940/#:~:text=P2902'],
     morePhotos: ['Hawker Hurricane', 'https://en.wikipedia.org/wiki/Hawker_Hurricane'],
     span: 12.192,

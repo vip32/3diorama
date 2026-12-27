@@ -1,13 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { Box3, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { flightKit, isJet } from '../src/flightKit'
 import { aviator } from '../src/pilot'
 import { models } from '../src/models'
 
-Object.assign(globalThis, { document: { createElement: () => createCanvas(1, 1) } })
+Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
 test('every aircraft offers both a cockpit overview and a pilot portrait', () => {
   for (const { id, views } of models) {

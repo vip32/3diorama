@@ -178,6 +178,9 @@ export function buildIl2() {
             a = Math.PI * v
           const y = (hi + lo + (hi - lo) * signed(Math.cos(a), k)) * 0.5
           const z = side * w * Math.sin(a) ** k
+          // The armour shell continues below the two cockpit wells.
+          if (rows === body && x > 3.75 && x < 5.78 && v < 0.5 && Math.abs(z) < 0.3)
+            return [x, 0.082, z, x / 11.6, (2.4 - y) / 3.4]
           if (rows === duct) return [x, y, z, (x - 0.812) / 2.608, side > 0 ? v : 1 - v]
           return rows === pod
             ? [x, y, z, (x - 2.16) / 3.11, (0.155 - y) / 1.2]
@@ -513,7 +516,15 @@ export function buildIl2() {
   oval([2.682, 0.911, 0], [0.014, 0.012, 0.011], steel)
   // Two open wells in the cockpit deck. The gunner sits behind the
   // pilot's armoured partition, with the rear of the hood cut short.
-  block([4.776, 0.49, 0], [2.043, 0.044, 0.83], carbon)
+  for (const s of sides) {
+    block([4.776, 0.49, s * 0.34], [2.043, 0.044, 0.15], carbon)
+    block([4.776, 0.29, s * 0.275], [2.043, 0.367, 0.02], carbon, 0.004)
+  }
+  block([4.822, 0.49, 0], [0.421, 0.044, 0.535], carbon)
+  block([4.115, 0.155, 0], [1.06, 0.02, 0.55], carbon, 0.004)
+  block([5.504, 0.098, 0], [1.032, 0.02, 0.55], carbon, 0.004)
+  rod([4.027, 0.165, -0.036], [4.027, 0.511, -0.036], 0.018, grey)
+  rod([4.087, 0.394, 0.291], [4.087, 0.562, 0.291], 0.012, metal)
   const kit = flightKit('vvs')
   for (const x of [4.272, 5.368]) {
     const rear = x > 5

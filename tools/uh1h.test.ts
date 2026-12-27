@@ -3,11 +3,137 @@ import { test } from 'node:test'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { Box3, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { buildHuey } from '../src/uh1h'
+import { crewLimits, crewRange, defaultCrewPose, type CrewStation } from '../src/crew'
+import { aircraftCrew } from '../src/crewPortrait'
 import { rotorExposure } from '../src/uh1hRotors'
 import { traceGeometry } from '../src/traceGeometry'
 import { aft } from '../src/uh1hShape'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
+
+// Measure the glove surface at each finger, rather than a single bounding
+// box that also includes the other hand, both cuffs and the entire mount.
+function checkGrip(gloves: Mesh, center: Vector3, axis: Vector3, radius: number) {
+  const positions = gloves.geometry.attributes.position
+  const p = new Vector3()
+  const contacts = [0, 0, 0, 0]
+  axis.normalize()
+  for (let i = 0; i < positions.count; i++) {
+    p.fromBufferAttribute(positions, i).sub(center)
+    const height = p.dot(axis)
+    if (Math.abs(height) >= 0.038) continue
+    const gap = p.addScaledVector(axis, -height).length() - radius
+    assert(gap > -0.002, 'glove penetrates handle')
+    if (gap < 0.002) contacts[Math.floor((height + 0.038) / 0.019)]++
+  }
+  assert(
+    contacts.every((n) => n > 6),
+    'fingers lost contact: ' + contacts.join(', '),
+  )
+}
+
+function checkSeat(member: ReturnType<ReturnType<typeof aircraftCrew>>, mount?: Group) {
+  const { person, apply } = member
+  const pose = defaultCrewPose(person.name as CrewStation, 'Transit')
+  const head = person.getObjectByName('SPH-4 and boom microphone')!
+  const torso = person.getObjectByName('Restrained torso')!.getObjectByName('Flying suit')
+  const hands = person.getObjectByName('Hands on controls')?.getObjectByName('Gauntlet')
+  const boots = person.children.find((part) => part.name === 'Moulded rubber')
+  const cable = person.getObjectByName('Intercom lead')
+  assert(torso instanceof Mesh && hands instanceof Mesh && boots instanceof Mesh && cable instanceof Mesh)
+  const rest = torso.geometry.attributes.position.array.slice()
+  const forearm = person.getObjectByName('Hands on controls')!.getObjectByName('Flying suit')
+  const trousers = person.children.find((part) => part.name === 'Flying suit')
+  assert(forearm instanceof Mesh && trousers instanceof Mesh)
+  const sleeves = forearm.geometry.attributes.position.array.slice()
+  const legs = trousers.geometry.attributes.position.array.slice()
+  const soles = boots.geometry.attributes.position.array.slice()
+  // The head centre can move back toward the seat as the chin lifts.
+  // Measure torso travel at the joint, removing the helmet's slight roll.
+  const neck = () =>
+    head.localToWorld(new Vector3(0.011, -0.064, 0).applyAxisAngle(new Vector3(1, 0, 0), -0.022))
+  const neutral = neck()
+  const tether = person.getObjectByName('Safety tether')
+  const web = tether instanceof Mesh ? tether.geometry.attributes.position.array.slice() : undefined
+  for (const sign of [-1, 1, 0]) {
+    apply(
+      sign
+        ? {
+            ...pose,
+            lean: crewRange(person.name as CrewStation, 'lean').max,
+            sideLean: sign * crewRange(person.name as CrewStation, 'sideLean').max,
+            yaw: sign * crewLimits.yaw,
+            pitch: sign * crewLimits.pitch,
+            twist: mount ? sign * crewLimits.twist : 0,
+            visorUp: true,
+          }
+        : pose,
+    )
+    const shoulder: Float32Array = torso.geometry.attributes.position.array
+    assert.deepEqual(
+      boots.geometry.attributes.position.array,
+      soles,
+      'both soles stay planted throughout the pose',
+    )
+    if (!sign) {
+      assert.deepEqual(shoulder, rest)
+      assert.deepEqual(forearm.geometry.attributes.position.array, sleeves)
+      assert.deepEqual(trousers.geometry.attributes.position.array, legs)
+      if (tether instanceof Mesh) assert.deepEqual(tether.geometry.attributes.position.array, web)
+      assert(neck().distanceTo(neutral) < 1e-7)
+    } else {
+      assert(shoulder.some((v: number, i: number) => Math.abs(v - rest[i]) > 0.02))
+      assert(
+        forearm.geometry.attributes.position.array.some(
+          (v: number, i: number) => Math.abs(v - sleeves[i]) > 0.002,
+        ),
+      )
+      assert(
+        trousers.geometry.attributes.position.array.some(
+          (v: number, i: number) => Math.abs(v - legs[i]) > 0.001,
+        ),
+      )
+      assert(Math.abs(neck().distanceTo(neutral) - (mount ? 0.084 : 0.04)) < 0.002)
+      if (tether instanceof Mesh && web) {
+        const moved = tether.geometry.attributes.position.array
+        assert.notDeepEqual(moved.slice(0, 3), web.slice(0, 3))
+        assert.deepEqual(moved.slice(-3), web.slice(-3))
+      }
+    }
+    const socket: Vector3 = cable.worldToLocal(head.localToWorld(new Vector3(0.042, -0.097, 0.06)))
+    const p = new Vector3().fromBufferAttribute(cable.geometry.attributes.position, 0)
+    assert(Math.abs(p.distanceTo(socket) - 0.004) < 1e-6, 'detached intercom plug')
+    assert(new Box3().setFromObject(head, true).max.y < 2.025, person.name + ' roof clearance')
+    for (const hand of [-1, 1]) {
+      if (mount) {
+        const center = hands.worldToLocal(mount.localToWorld(new Vector3(hand * 0.1, 1.337, 1.02)))
+        checkGrip(hands, center, new Vector3(0, 1, 0), 0.016)
+      } else if (hand < 0)
+        checkGrip(hands, new Vector3(-0.2875, 0.1695, -0.032), new Vector3(0.005, 0.099, 0), 0.0165)
+      else checkGrip(hands, new Vector3(-0.252, 0.09138, 0.224), new Vector3(-1, 0.38, 0), 0.0185)
+    }
+  }
+  // Both heels on deck and both forefeet on the respective round support.
+  const positions = boots.geometry.attributes.position
+  const point = new Vector3()
+  for (const s of [-1, 1]) {
+    let heel = Infinity,
+      gap = Infinity
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i)
+      if (s * point.z <= 0) continue
+      if (!mount || -point.x < 0.351) heel = Math.min(heel, point.y)
+      gap = Math.min(
+        gap,
+        mount
+          ? Math.hypot(point.x + 0.48, point.y + 0.485) - 0.069
+          : Math.hypot(point.x + 0.713, point.y + 0.32) - 0.022,
+      )
+    }
+    assert(Math.abs(heel + boots.getWorldPosition(new Vector3()).y - 0.74) < 0.0015, 'heel off deck')
+    assert(Math.abs(gap) < 0.001, 'boot off support')
+  }
+}
 
 test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every mesh', () => {
   const aircraft = buildHuey()
@@ -19,12 +145,13 @@ test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every
     return obj
   }
   assert.equal(aircraft.getObjectsByProperty('name', 'SPH-4 and boom microphone').length, 4)
+  const member = aircraftCrew(aircraft, 'uh1h')
   for (const name of ['Crew chief', 'Door gunner', 'Pilot', 'Copilot']) {
     const crew = station(name)
     const head = crew.getObjectByName('SPH-4 and boom microphone')!
     const bounds = new Box3().setFromObject(head, true)
     assert(bounds.max.y < 2.025 && bounds.max.y > 1.82, name)
-    assert(crew.getObjectByName('Hands on controls')?.getObjectByName('Gauntlet'), name)
+    if (name === 'Pilot' || name === 'Copilot') checkSeat(member(name))
   }
   for (const s of [-1, 1]) {
     const side = s > 0 ? 'Port' : 'Starboard'
@@ -32,9 +159,7 @@ test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every
     const bounds = new Box3().setFromObject(lights, true)
     assert(bounds.min.y < 0.8 && bounds.max.y > 2.14, side + ' lights must span the cabin')
     assert((s > 0 ? bounds.min.z : -bounds.max.z) > 0.86, side + ' lights on wrong side')
-    const mount = new Box3().setFromObject(station(side + ' M23 and M60D'), true)
-    const hand = station(s > 0 ? 'Door gunner' : 'Crew chief').getObjectByName('Gauntlet')!
-    assert(mount.intersectsBox(new Box3().setFromObject(hand, true)))
+    checkSeat(member(s > 0 ? 'Door gunner' : 'Crew chief'), station(side + ' M23 and M60D'))
     assert(Math.abs(aft(6.57, s, 0.5)[2] - 0.515 * s) < 1e-6)
   }
   // The manual dimensions the skid tubes. The clamp bolts extend beyond them.

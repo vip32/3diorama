@@ -1,95 +1,201 @@
 import * as T from 'three'
-import { grid, workshop, type P } from './geometry'
-import { flyingHelmet } from './flyingHelmet'
-import { jetHelmet } from './jetHelmet'
-import { flightSuit } from './flightSuit'
-import { assemble, isJet, type FlightKit } from './flightKit'
+import { grid, workshop } from './geometry'
+import { aviatorHelmet } from './aviatorHelmet'
+import { aviatorLegs, aviatorStation } from './aviatorStation'
+import { createCharacterRig, trunk, type CharacterRig } from './characterRig'
+import { defaultCrewPose, stationsFor, type CrewPose } from './crew'
+import { aviatorIdentity } from './crewIdentities'
+import { seatedBody } from './seatedBody'
+import { isJet, type FlightKit } from './flightKit'
 
 // Route the flexible oxygen hose from the *posed* mask to the chest.
 // A fixed hose rotates through the shoulder when the pilot looks aside.
-function oxygen(group: T.Group, outlet: T.Vector3, k: FlightKit, rear: boolean) {
+function oxygen(
+  group: T.Group,
+  outlet: T.Vector3,
+  k: FlightKit,
+  rear: boolean,
+  rig: CharacterRig,
+  pose: CrewPose,
+) {
   const jet = isJet(k.service)
   // The rear gunners need both wrists free outboard of the hose.
   const gunner = rear && !jet
+  const chest = rig.matrices[trunk.chest]
+  const narrow = jet || k.aircraft === 'bf109'
+  const bend = outlet.clone().add(new T.Vector3(-0.031, -0.052, gunner ? 0.051 : 0.012))
+  // A loose mask hangs from the left catch. Draw the first bend
+  // inboard, clear of the throttles, or between the gunner's grips.
+  const loose = pose.mask === 'hanging'
+  if (loose) {
+    bend.set(jet ? -0.189 : -0.162, Math.max(0.228, outlet.y - 0.04), gunner ? 0.003 : 0.079)
+    bend.x += 0.22 * (outlet.x - bend.x)
+    if (gunner) bend.y = Math.max(0.243, outlet.y - 0.02)
+  } else if (gunner) {
+    bend.z = outlet.z * 0.19
+    bend.x = Math.max(-0.16, bend.x)
+  } else if (!rear && outlet.z < 0) {
+    bend.z += Math.min(0.091, -outlet.z * 1.35)
+    bend.y += 0.018 * T.MathUtils.smoothstep(-outlet.z, 0, 0.052)
+  }
   const path = new T.CatmullRomCurve3([
     outlet,
-    outlet.clone().add(new T.Vector3(-0.031, -0.052, gunner ? 0.051 : 0.012)),
-    new T.Vector3(gunner ? -0.184 : jet ? -0.228 : -0.202, gunner ? 0.267 : 0.238, gunner ? 0 : 0.105),
-    new T.Vector3(gunner ? -0.158 : -0.193, 0.172, gunner ? 0.01 : 0.149),
-    new T.Vector3(-0.147, 0.091, gunner ? -0.024 : 0.166),
+    bend,
+    new T.Vector3(
+      gunner ? -0.177 : jet ? -0.228 : -0.202,
+      gunner ? 0.267 : 0.238,
+      gunner ? 0 : narrow || loose ? 0.085 : 0.105,
+    ).applyMatrix4(chest),
+    new T.Vector3(
+      gunner ? -0.158 : -0.193,
+      0.172,
+      gunner ? 0.01 : narrow || loose ? 0.116 : 0.149,
+    ).applyMatrix4(rig.matrices[trunk.lumbar]),
+    new T.Vector3(-0.147, 0.091, gunner ? -0.024 : narrow || k.aircraft === 'il2' ? 0.132 : 0.166),
   ])
-  const rings = Math.round(path.getLength() / 0.0085),
+  const rings = 42,
     n = rings * 5
   const frames = path.computeFrenetFrames(n, false)
+  // The number of ribs and the vertex order stay fixed, so the hose
+  // keeps its baked lighting and GPU buffers as the head moves.
   const { mesh, rod, tube } = workshop(group)
-  mesh(
-    grid(
-      n,
-      14,
-      (u, v) => {
-        const i = Math.round(u * n),
-          a = 2 * Math.PI * v
-        const radius = 0.0168 + 0.0022 * Math.cos(rings * 2 * Math.PI * u)
-        const p = path
-          .getPointAt(u)
-          .addScaledVector(frames.normals[i], radius * Math.cos(a))
-          .addScaledVector(frames.binormals[i], radius * Math.sin(a))
-        return [p.x, p.y, p.z, u, v]
-      },
-      true,
-    ),
-    k.rubber,
-  ).name = 'Corrugated oxygen hose'
-  for (const d of [0.026, 0.843, 0.947]) {
-    const at = (t: number): P => path.getPointAt(t).toArray()
-    rod(at(d), at(d + 0.033), 0.02, k.mask, 0.02, 20)
-    rod(at(d + 0.004), at(d + 0.015), 0.0206, k.steel, 0.0206, 20)
+  const point = new T.Vector3(),
+    centre = new T.Vector3()
+  function ring(i: number, j: number) {
+    const u = i / n,
+      a = 2 * Math.PI * (j / 14)
+    if (!j) path.getPointAt(u, centre)
+    const radius = 0.0168 + 0.0022 * Math.cos(rings * 2 * Math.PI * u)
+    return point
+      .copy(centre)
+      .addScaledVector(frames.normals[i], radius * Math.cos(a))
+      .addScaledVector(frames.binormals[i], radius * Math.sin(a))
   }
-  tube(
-    Array.from({ length: 17 }, (_, i) =>
-      path
-        .getPointAt(i / 16)
-        .addScaledVector(frames.normals[Math.round((n * i) / 16)], 0.019)
-        .toArray(),
-    ),
-    0.0025,
-    k.dark,
+  const seam = Array.from({ length: 17 }, (_, i) =>
+    path.getPointAt(i / 16).addScaledVector(frames.normals[Math.round((n * i) / 16)], 0.019),
   )
+  const collars = [0.026, 0.843, 0.947].flatMap((d) => [
+    { from: d, to: d + 0.033, r: 0.02, finish: k.mask },
+    { from: d + 0.004, to: d + 0.015, r: 0.0206, finish: k.steel },
+  ])
+  if (!group.children.length) {
+    mesh(
+      grid(
+        n,
+        14,
+        (u, v) => {
+          const p = ring(Math.round(u * n), Math.round(v * 14))
+          return [p.x, p.y, p.z, u, v]
+        },
+        true,
+      ),
+      k.rubber,
+    ).name = 'Corrugated oxygen hose'
+    for (const { from, to, r, finish } of collars)
+      rod(path.getPointAt(from).toArray(), path.getPointAt(to).toArray(), r, finish, r, 20)
+    tube(
+      seam.map((p) => p.toArray()),
+      0.0025,
+      k.dark,
+    )
+    return
+  }
+  const [hose, ...fittings] = group.children as T.Mesh[]
+  const geo = hose.geometry
+  const positions = geo.attributes.position
+  for (let i = 0; i <= n; i++)
+    for (let j = 0; j <= 14; j++) {
+      const p = ring(i, j)
+      positions.setXYZ(i * 15 + j, p.x, p.y, p.z)
+    }
+  positions.needsUpdate = true
+  geo.computeVertexNormals()
+  geo.computeBoundingSphere()
+  geo.boundingBox = null
+  const up = new T.Vector3(0, 1, 0)
+  for (const [i, { from, to }] of collars.entries()) {
+    const band = fittings[i] as T.Mesh<T.CylinderGeometry>
+    const start = path.getPointAt(from),
+      axis = path.getPointAt(to).sub(start)
+    band.scale.y = axis.length() / band.geometry.parameters.height
+    band.position.copy(start).addScaledVector(axis, 0.5)
+    band.quaternion.setFromUnitVectors(up, axis.normalize())
+  }
+  // The fine longitudinal seam follows a separate curve along the ribs.
+  const edge = fittings.at(-1)!.geometry
+  const next = new T.TubeGeometry(new T.CatmullRomCurve3(seam), 34, 0.0025, 9, false)
+  for (const key of ['position', 'normal']) {
+    const attr = edge.getAttribute(key) as T.BufferAttribute
+    attr.array.set(next.attributes[key].array)
+    attr.needsUpdate = true
+  }
+  edge.computeBoundingSphere()
+  edge.boundingBox = null
+  next.dispose()
 }
 
-// Placement refers to the seat centreline. The rear gunners sit facing
-// aft, while the two jet crew look in different directions along the run.
+const poses = new WeakMap<T.Group, (pose: CrewPose) => void>()
+export function updateAviator(person: T.Group, pose: CrewPose) {
+  poses.get(person)!(pose)
+}
+
+// The airframe owns the orientation of the seat, including the reversed
+// radio and gun positions. The rig always faces local -X.
 export function aviator(parent: T.Group, kit: FlightKit, rear = false) {
-  const { service } = kit,
-    jet = isJet(service)
-  const pilot = new T.Group()
-  pilot.name = rear ? (jet ? 'Backseater' : service === 'vvs' ? 'Rear gunner' : 'Radio operator') : 'Pilot'
+  const id = kit.aircraft
+  const name = stationsFor(id)[rear ? 1 : 0]
+  const identity = aviatorIdentity(id, rear)
+  const pilot = new T.Group(),
+    head = new T.Group()
+  pilot.userData.crew = true
+  pilot.name = name
   parent.add(pilot)
-  const suit = new T.Group()
-  const sleeves = rear && !jet ? suit : new T.Group()
-  flightSuit(suit, sleeves, kit, rear)
-  assemble(pilot, suit)
-  const head = new T.Group()
-  head.name = jet ? 'Flight helmet and sun visor' : 'Flying helmet and goggles'
-  head.position.set(rear ? -0.018 : -0.009, 0.478, rear ? -0.012 : 0.011)
-  const yaw = rear
-    ? jet
-      ? -0.29
-      : -0.56
-    : { raf: 0.41, vvs: 0.3, usaaf: 0.37, usaf: 0.34, luftwaffe: 0.2, jagd: 0.33, vpaf: 0.27 }[service]
-  const pitch = rear ? (jet ? 0.17 : -0.055) : jet ? 0.09 : 0.035
-  head.rotation.set(rear ? 0.05 : -0.055, yaw, pitch, 'YXZ')
   pilot.add(head)
-  const socket = jet ? jetHelmet(head, kit, rear) : flyingHelmet(head, kit, service, rear)
-  head.updateMatrix()
-  oxygen(pilot, new T.Vector3(...socket).applyMatrix4(head.matrix), kit, rear)
-  // An interior camera can retain the hands on the controls without
-  // looking through the back of the helmet, mask or life jacket.
-  if (sleeves !== suit) {
-    const arms = new T.Group()
-    arms.name = 'Hands on controls'
-    assemble(arms, sleeves)
-    pilot.add(arms)
+  const helmet = aviatorHelmet(head, kit, rear, identity)
+  const { limbs, shirt, cuffs } = seatedBody(pilot, kit, identity, rear, aviatorStation(kit, rear).grip)
+  const legs = aviatorLegs(pilot, kit, rear, limbs)
+  const rig = createCharacterRig({
+    pelvis: new T.Vector3(0, 0.067, 0),
+    lumbar: new T.Vector3(0, 0.148, 0),
+    chest: new T.Vector3(0, 0.254, 0),
+    neck: new T.Vector3(0, 0.414, 0),
+    head: new T.Vector3(rear ? -0.018 : -0.009, 0.478, rear ? -0.012 : 0.011),
+    sides: limbs,
+    clearance(joints) {
+      const centre = joints[trunk.head]
+      return (
+        centre.x < 0.025 && centre.x > -0.115 && Math.abs(centre.z) < 0.077 && joints[trunk.chest].x > -0.054
+      )
+    },
+  })
+  const deform = [...shirt(rig), ...cuffs(rig), ...legs(rig)]
+  const supply = new T.Group(),
+    hose = new T.Group()
+  supply.name = 'Oxygen supply'
+  hose.userData.retractable = true
+  supply.add(hose)
+  pilot.add(supply)
+  let last: CrewPose | undefined
+  function apply(pose: CrewPose) {
+    const changed =
+      !last || pose.twist !== last.twist || pose.lean !== last.lean || pose.sideLean !== last.sideLean
+    const moved = changed || pose.yaw !== last?.yaw || pose.pitch !== last?.pitch
+    if (moved) {
+      const solved = rig.solve(pose)
+      for (const part of deform) part(solved, !!last && changed)
+      const m = rig.matrices[trunk.head]
+      head.position.copy(rig.rest[trunk.head]).applyMatrix4(m)
+      head.quaternion.setFromRotationMatrix(m)
+      head.rotateX(rear ? 0.05 : -0.055)
+      head.updateMatrix()
+    }
+    helmet.apply(pose)
+    hose.visible = pose.mask !== 'removed'
+    if (hose.visible && (moved || pose.mask !== last?.mask))
+      oxygen(hose, helmet.outlet().applyMatrix4(head.matrix), kit, rear, rig, pose)
+    last = { ...pose }
   }
+  apply(defaultCrewPose(name, 'Transit', id))
+  poses.set(pilot, apply)
   return pilot
 }

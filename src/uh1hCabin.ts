@@ -176,32 +176,45 @@ export function cargo(root: T.Group, k: FlightKit) {
       )
       rod([x, 0.756, s * 0.48], [x, 1.11, s * 0.88], 0.017, steel)
     }
-    const chief = crewman(root, k, s * 0.28)
-    chief.name = s < 0 ? 'Crew chief' : 'Door gunner'
-    chief.rotation.y = (s * Math.PI) / 2
-    chief.position.set(3.69, 1.15, 0.717 * s)
-    // Continue the slack intercom lead from the shoulder to the interphone box.
-    tube(
+    const chief = crewman(root, k, s)
+    // Keep the other end of the personal lead and the safety tether with
+    // this occupant. Fixed jack and overhead rail remain when he is hidden.
+    const seat = (x: number, y: number, z: number): P => [
+      s * chief.position.z - z,
+      y - chief.position.y,
+      s * (x - chief.position.x),
+    ]
+    const personal = workshop(chief)
+    block([3.368, 2.042, s * 0.434], [0.087, 0.052, 0.069], pipe, 0.007)
+    rod([3.368, 2.018, s * 0.434], [3.368, 2.002, s * 0.434], 0.014, steel)
+    personal.tube(
       [
-        [3.69 + s * 0.119, 1.314, 0.553 * s],
-        [3.53, 1.264, 0.552 * s],
-        [3.273, 1.461, 0.48 * s],
-        [3.303, 1.965, 0.445 * s],
-        [3.368, 2.047, 0.434 * s],
+        [0.164, 0.164, 0.119],
+        seat(3.53, 1.264, 0.552),
+        seat(3.273, 1.461, 0.48),
+        seat(3.303, 1.865, 0.445),
+        seat(3.368, 2.005, 0.434),
       ],
       0.006,
       cable,
-    )
-    tube(
-      [
-        [3.792, 1.331, s * 0.588],
-        [3.954, 1.248, s * 0.49],
-        [4.12, 1.412, s * 0.567],
-        [4.113, 1.953, s * 0.717],
-      ],
-      0.016,
+    ).name = 'Interphone extension'
+    const tether = new T.CatmullRomCurve3([
+      new T.Vector3(0.104, 0.145, s * 0.098),
+      new T.Vector3(...seat(3.954, 1.248, 0.49)),
+      new T.Vector3(...seat(4.12, 1.412, 0.567)),
+      new T.Vector3(...seat(4.113, 1.908, 0.817)),
+      new T.Vector3(...seat(4.009, 2.025, 0.9)),
+    ])
+    const frames = tether.computeFrenetFrames(36, false)
+    personal.mesh(
+      grid(36, 2, (u, v) => {
+        const along = frames.normals[Math.round(36 * u)]
+        const p = tether.getPointAt(u).addScaledVector(along, (v - 0.5) * 0.041)
+        return [p.x, p.y, p.z, u, v]
+      }),
       k.web,
-    )
+    ).name = 'Safety tether'
+    personal.rod(seat(4.009, 2.025, 0.9), seat(4.042, 2.025, 0.9), 0.021, k.web).name = 'Tether loop'
     rod([2.229, 2.025, s * 0.9], [4.061, 2.025, s * 0.9], 0.017, steel)
     for (const x of [2.28, 2.96, 3.786, 4.009]) {
       rod([x, 2.083, 0.9 * s], [x, 1.997, 0.9 * s], 0.021, pipe)

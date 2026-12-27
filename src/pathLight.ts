@@ -1,5 +1,5 @@
 import { BVHShaderGLSL } from 'three-mesh-bvh'
-import { highCloud } from './shadows'
+import { highCloud, skinScatter } from './shadows'
 import { cloudTransmittance } from './cloudShadow'
 
 // Next-event estimation of the finite sun and importance sampling of the
@@ -12,6 +12,7 @@ ${BVHShaderGLSL.bvh_struct_definitions}
 ${BVHShaderGLSL.bvh_ray_functions}
 ${cloudTransmittance}
 ${highCloud}
+${skinScatter}
 uniform BVH bvh;
 uniform vec2 tileOrigin;
 layout(location=1) out vec4 indirect;
@@ -54,15 +55,15 @@ vec3 fresnel(Finish m,float c){
 float maskG1(float alpha,float c){
   return 2.*c/max(.00001,c+sqrt(alpha*alpha+(1.-alpha*alpha)*c*c));
 }
-vec3 sunBRDF(Finish m, vec3 n, vec3 v, float nl){
+vec3 sunBRDF(Finish m, vec3 n, vec3 v, float nl, vec3 cosine){
   vec3 h=normalize(v+sunDir);
   float nv=max(.00001,dot(n,v)), nh=max(0.,dot(n,h));
   vec3 F=fresnel(m,max(0.,dot(v,h)));
   float a=m.rough*m.rough;
   float d=1.+nh*nh*(a*a-1.);
   float D=a*a/(pi*d*d);
-  float G=maskG1(a,nl)*maskG1(a,nv);
-  return (1.-F)*(1.-m.metal)*m.pigment*(nl/pi)+F*(D*G/(4.*nv));
+  float G=maskG1(a,max(0.,nl))*maskG1(a,nv);
+  return (1.-F)*(1.-m.metal)*m.pigment*(cosine/pi)+F*(D*G/(4.*nv));
 }
 // Heitz visible-normal sampling in the stretched hemisphere. The reflected
 // direction's pdf cancels D and the view masking term in the transport weight.
@@ -120,6 +121,9 @@ void main() {
   Finish m=unpackFinish(texelFetch(surface0,pixel,0),normalR,texelFetch(surface2,pixel,0));
   vec3 radiance=vec3(0.), weight=vec3(1.), key=vec3(0.);
   float bias=.00008+length(delta)*.000002;
+  // Compute the primary diffuse response before any divergent ray walks.
+  float entry=dot(n,sunDir);
+  vec3 transmitted=dot(normalR.xyz,normalR.xyz)<.98 ? skinCosine(entry) : vec3(max(0.,entry));
   for(int bounce=0;bounce<3;bounce++){
     radiance+=weight*m.emission;
     float nl=dot(n,sunDir);
@@ -127,18 +131,19 @@ void main() {
     vec3 gn=vec3(0.),bary=vec3(0.);
     float side=0.,t=0.;
     vec3 origin=p+n*bias;
-    if(nl>0.){
+    vec3 cosine=bounce==0 ? transmitted : vec3(max(0.,nl));
+    if(cosine.r>0.){
       float sun=1.;
       if(bvhIntersectFirstHit(bvh,origin,sunDir,face,gn,bary,side,t))sun-=castStrength;
       float veil=1.-.52*smoothstep(.48,.84,highCloud(p,sunDir));
       sun*=mix(1.,veil*cloudSun(p),deckStrength*smoothstep(0.,.08,sunDir.y));
-      vec3 direct=sun*sunlight*sunBRDF(m,n,view,nl);
+      vec3 direct=sun*sunlight*sunBRDF(m,n,view,nl,cosine);
       // Limit isolated high-energy glints from secondary paths at finite spp.
       radiance+=weight*(bounce==0 ? direct : min(direct,vec3(8.)));
     }
     if(bounce==0){ key=radiance; radiance=vec3(0.); }
     vec3 ray=scatterRay(m,n,view,samples(float(bounce)),weight);
-    if(dot(n,ray)<=0. || max(max(weight.x,weight.y),weight.z)<.001)break;
+    if(!(dot(n,ray)>0.) || max(max(weight.x,weight.y),weight.z)<.001)break;
     if(!bvhIntersectFirstHit(bvh,origin,ray,face,gn,bary,side,t)){
       radiance+=weight*sky(ray);
       break;

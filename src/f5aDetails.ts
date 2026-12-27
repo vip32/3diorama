@@ -115,6 +115,8 @@ function glazing(root: T.Group, kit: FlightKit, skins?: T.Material[]) {
   lining.name = 'Cockpit sidewalls'
   lining.color.set('#737a7c')
   const { steel, rubber, dark } = kit
+  // Footwell extends under the instrument panel to the rudder controls.
+  const floor = seatY - 0.32
   for (const s of sides) {
     const rail = (x: number) => pane(x, (s + 1) / 2)
     w.mesh(
@@ -124,7 +126,7 @@ function glazing(root: T.Group, kit: FlightKit, skins?: T.Material[]) {
         (u, v) => {
           const x = lerp(4.44, 6.37, u)
           const [, y, z] = rail(x)
-          return [x, lerp(y, 0.23, v), lerp(z, 0.385 * s, v), u, v]
+          return [x, lerp(y, floor - 0.007, v), lerp(z, 0.385 * s, v), u, v]
         },
         s < 0,
       ),
@@ -143,8 +145,8 @@ function glazing(root: T.Group, kit: FlightKit, skins?: T.Material[]) {
       w.rod([x - 0.042, y, z], [x + 0.042, y + 0.006, z], 0.0075, steel)
     }
   }
-  w.block([5.47, 0.22, 0], [1.56, 0.035, 0.775], dark, 0.004)
-  for (const x of [panelX - 0.016, 6.128]) {
+  w.block([5.47, floor - 0.0175, 0], [1.56, 0.035, 0.775], dark, 0.004)
+  for (const x of [seatX - 0.66, 6.128]) {
     w.mesh(
       grid(
         48,
@@ -152,7 +154,7 @@ function glazing(root: T.Group, kit: FlightKit, skins?: T.Material[]) {
         (u, v) => {
           const top = x < 6 ? 0.576 : 0.456
           const half = x < 6 ? 0.39 : skin(hoop(0), section(sill, hoop(0))[0])
-          return [x, lerp(0.226, top, v), (2 * u - 1) * lerp(0.39, half, v), u, v]
+          return [x, lerp(floor - 0.01, top, v), (2 * u - 1) * lerp(0.39, half, v), u, v]
         },
         x < 6,
       ),
@@ -644,6 +646,7 @@ function controls(station: T.Group, kit: FlightKit) {
   const { rubber, dark, steel } = kit
   const yellow = paint('#f3b727', 0.49)
   // Centre stick and throttle grips follow the shared jet glove centres.
+  rod([-318, -320, 0], [-318, -96, 0], 24, dark, 18)
   rod([-318, -96, 0], [-295, 124, -32], 13, dark)
   rod([-296, 118, -32], [-284, 217, -32], 15, rubber, 18)
   block([-287, 218, -32], [52, 37, 48], rubber, 13)
@@ -686,7 +689,7 @@ function controls(station: T.Group, kit: FlightKit) {
 }
 
 export function cockpit(root: T.Group, skins?: T.Material[]) {
-  const kit = flightKit('usaf')
+  const kit = flightKit('usaf', 'usaf', false, 'f5a')
   // VNAF crews used US equipment. Omit the Phantom's squadron insignia.
   kit.badge = undefined
   const station = new T.Group()

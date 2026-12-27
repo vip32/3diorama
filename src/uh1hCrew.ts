@@ -1,7 +1,13 @@
 import * as T from 'three'
 import { assemble, flightKit, type FlightKit } from './flightKit'
-import { flightSuit } from './flightSuit'
+import { helmet, setHeadgear } from './uh1hHelmet'
+import { seatedBody } from './seatedBody'
+import { crewStations, defaultCrewPose, type CrewPose, type HueyStation } from './crew'
+import { assembleSkin, type Grip } from './crewContacts'
+import { doorStation } from './uh1hDoors'
 import { grid, section, workshop, type P } from './geometry'
+import { createCharacterRig, trunk, type CharacterRig, type RigSide } from './characterRig'
+import { personalKit, trouserPocket, twill, zip } from './crewUniform'
 import { collectivePlate, instruments, switches } from './uh1hPanel'
 
 const sides = [-1, 1]
@@ -13,343 +19,310 @@ const seatX = 1.62,
 const ground = -425
 const line = (n: number, point: (u: number) => P) => Array.from({ length: n + 1 }, (_, i) => point(i / n))
 
-// SPH-4 as issued from 1969. AWM REL29777.001 shows the single smoked
-// shield, black ear seals, webbing and the M-87/AIC on the wearer's left.
-function helmet(parent: T.Group, k: FlightKit, yaw: number) {
-  const head = new T.Group()
-  parent.add(head)
-  head.name = 'SPH-4 and boom microphone'
-  head.position.set(-0.011, 0.55, 0)
-  head.rotation.set(0.022, yaw, 0.044, 'YXZ')
-  const parts = new T.Group()
-  const { mesh, rod, tube, block, oval } = workshop(parts)
-  const { helmet, steel, rubber, skin, dark } = k
-  function patch(mat: T.Material, n: number, m: number, fn: (u: number, v: number) => P, reverse = false) {
-    mesh(
-      grid(n, m, (u, v) => [...fn(u, v), u, v], reverse),
-      mat,
-    )
-  }
-  // With the visor down the nose, jaw, cheekbones and chin are exposed.
-  const sections = [
-    [-125, -77, -57, 8],
-    [-117, -95, -32, 37],
-    [-98, -102, 11, 53],
-    [-87, -99, 32, 63],
-    [-74, -104, 51, 70],
-    [-44, -104, 79, 79],
-    [-30, -108, 86, 84],
-    [18, -103, 85, 87],
-    [65, -93, 76, 72],
-  ]
-  patch(skin, 44, 28, (u, v) => {
-    const y = lerp(-125, 65, v),
-      t = (2 * u - 1) * PI
-    const [a, b, z] = section(sections, y)
-    const cheek = 8 * Math.exp(-((Math.abs(t) - 0.54) ** 2 / 0.054 + (y + 34) ** 2 / 650))
-    const lip =
-      (1.9 * Math.exp(-((y + 81) ** 2 / 20)) + 2.6 * Math.exp(-((y + 71) ** 2 / 21))) *
-      Math.exp(-(t * t) / 0.057)
-    return [lerp(a, b, (1 - cos(t)) / 2) - cheek - lip, y, z * sin(t)]
-  })
-  const nose = [
-    [-65, -104, 7],
-    [-58, -119, 19],
-    [-52, -130, 15],
-    [-46, -132, 12],
-    [-20, -119, 11],
-    [4, -105, 10],
-  ]
-  patch(skin, 16, 15, (u, v) => {
-    const y = -65 + 69 * v,
-      [x, r] = section(nose, y)
-    return [lerp(-97, x, sin(PI * u) ** 0.73), y, (2 * u - 1) * r]
-  })
-  const lip = skin.clone()
-  lip.name = 'Chin and lip shadows'
-  lip.color.set('#783f32')
-  tube(
-    [
-      [-99, -78, -22],
-      [-104, -77, -10],
-      [-105, -78, 0],
-      [-104, -77, 10],
-      [-99, -78, 22],
-    ],
-    1.25,
-    lip,
-  )
-  const rim = [
-    [0, 48],
-    [0.66, 39],
-    [0.99, 19],
-    [1.15, -29],
-    [1.37, -81],
-    [1.67, -92],
-    [1.985, -77],
-    [2.43, -54],
-    [PI, -52],
-  ]
-  const cut = (a: number) => section(rim, Math.abs(a))[0]
-  const shell = (a: number, y: number, d = 0): P => {
-    const f = Math.sqrt(Math.max(0, 1 - ((y - 17) / (y > 17 ? 138 : 245)) ** 2))
-    return [10 - (130 * f + d) * cos(a), y, (119 * f + d) * sin(a)]
-  }
-  const theta = (u: number) => (u * 2 - 1) * PI
-  patch(helmet, 66, 23, (u, v) => {
-    const a = theta(u)
-    return shell(a, lerp(cut(a), 155, sin((PI * v) / 2)))
-  })
-  patch(
-    rubber,
-    66,
-    5,
-    (u, v) => {
-      const a = theta(u)
-      return shell(a, cut(a) - 6 * sin(PI * v) + 13 * v, -23 * v)
-    },
-    true,
-  )
-  tube(
-    line(65, (u) => shell(theta(u), cut(theta(u)))),
-    4,
-    rubber,
-  )
-  for (const s of sides) {
-    oval([7, -25, s * 87], [60, 66, 24], rubber)
-    oval([-116, -57, s * 8], [5, 2.1, 3.8], lip)
-    const strap = new T.CatmullRomCurve3([
-      new T.Vector3(-56, -127, 0),
-      new T.Vector3(-57, -112, s * 50),
-      new T.Vector3(-35, -83, s * 78),
-      new T.Vector3(2, -48, s * 100),
-    ])
-    patch(
-      k.web,
-      20,
-      5,
-      (u, v) => {
-        const p = strap.getPoint(u)
-        return [p.x + 21 * (v - 0.5), p.y - 1.6 * sin(v * PI), p.z]
-      },
-      s < 0,
-    )
-    for (const [a, b] of [
-      [1.39, -56],
-      [1.78, -63],
-      [2.33, -28],
-      [1.86, 31],
-    ]) {
-      rod(shell(a * s, b, -2), shell(a * s, b, 3), 4.6, dark, 4.2, 12)
-      rod(shell(a * s, b, 2), shell(a * s, b, 4), 2.6, steel, 2.6, 10)
-    }
-  }
-  const lens = (u: number, v: number): P => {
-    const f = u * 2 - 1,
-      a = f * 1.3
-    const y = lerp(-56 + 31 * Math.exp(-((f / 0.205) ** 2)) + 36 * f ** 4, 54 - 26 * f * f, v)
-    return [-8 - 140 * cos(a) * (1 - (y * y) / 76000), y, 119 * sin(a)]
-  }
-  patch(k.visor, 36, 13, lens)
-  tube(
-    line(43, (u) => lens(u, 0)),
-    2.5,
-    rubber,
-  )
-  function fairing(u: number, v: number, d = 0): P {
-    const f = u * 2 - 1,
-      a = f * 1.384,
-      y = lerp(33 - 21 * f * f, 145 - 98 * f * f, v)
-    const [x, , z] = shell(a, y)
-    const q = 1 - T.MathUtils.smoothstep(y, 35, 147)
-    return [x - (38 * q + 3 + d) * cos(a), y, z + (9 * q + 3 + d) * sin(a)]
-  }
-  patch(helmet, 47, 14, fairing)
-  for (const v of [0, 1]) {
-    tube(
-      line(40, (u) => fairing(u, v)),
-      2.6,
-      rubber,
-    )
-    patch(rubber, 36, 2, (u, w) => fairing(u, v, -w * 18), !v)
-    patch(helmet, 2, 12, (u, t) => fairing(v, t, -u * 17), !v)
-    for (const q of [0.22, 0.74]) rod(fairing(v, q, -1), fairing(v, q, 3), 4, dark, 3.33, 10)
-  }
-  patch(rubber, 3, 14, (u, v) => fairing(0.485 + u * 0.03, 0.064 + v * 0.78, 1.5))
-  rod(fairing(0.5, 0.126), fairing(0.5, 0.126, 15), 11, dark, 8, 16)
-  rod(fairing(0.5, 0.126, 14), fairing(0.5, 0.126, 17), 7, helmet)
-  // Boom pivot, twin wire arms, foam microphone and intercom lead.
-  rod([3, -35, 96], [3, -35, 128], 18, helmet, 16, 20)
-  rod([3, -35, 127], [3, -35, 136], 11, dark, 10, 9)
-  rod([3, -35, 135], [3, -35, 139], 5, steel, 4, 8)
-  for (const dy of [-3, 3])
-    tube(
-      [
-        [4, -35 + dy, 129],
-        [-63, -46 + dy, 124],
-        [-108, -59 + dy, 92],
-        [-140, -74 + dy, 23],
-      ],
-      2,
-      dark,
-    )
-  block([-140, -74, 1], [29, 30, 53], rubber, 10)
-  for (let i = -1; i <= 1; i++) rod([-154, -74 + i * 5, -14], [-154, -74 + i * 5, 14], 1.2, dark, 1.2, 6)
-  tube(
-    [
-      [6, -29, 126],
-      [33, -14, 125],
-      [60, -45, 106],
-      [53, -77, 81],
-      [42, -97, 60],
-    ],
-    3,
-    rubber,
-  )
-  assemble(head, parts)
-  return head
+const pedal = { x: -0.713, y: -0.32, radius: 0.022 }
+const cyclic: Grip = { start: [-0.29, 0.12, -0.032], end: [-0.285, 0.219, -0.032], radius: 0.017 }
+const lever = (x: number): P => [x, 91 - 0.38 * (x + 251), 224]
+const collective: Grip = { start: metres(lever(-174)), end: metres(lever(-330)), radius: 0.019 }
+
+function metres([x, y, z]: P): P {
+  return [x / 1000, y / 1000, z / 1000]
+}
+function mm([x, y, z]: P): P {
+  return [x * 1000, y * 1000, z * 1000]
 }
 
-function legs(parent: T.Group, k: FlightKit, cabin: boolean) {
-  const { cloth, leather, rubber, web } = k
+function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, RigSide]) {
+  const { cloth, leather, rubber } = k
   const parts = new T.Group()
-  const { block, rod, tube } = workshop(parts)
+  const { block, rod, tube, mesh } = workshop(parts)
+  // Rotate each sole about its heel until it lies tangent to the pedal
+  // or the doorway cross tube. Both soles now have two physical supports.
+  const support = cabin ? doorStation.foot : pedal
+  const heel = cabin ? -310 : -532
+  const floor = cabin ? 740 - doorStation.position(1)[1] * 1000 : ground
+  const dx = heel - support.x * 1000,
+    dy = floor - support.y * 1000
+  const tilt = Math.atan2(dy, dx) - Math.asin((support.radius * 1000) / Math.hypot(dx, dy))
   for (const s of sides) {
-    const dx = cabin ? 148 : 0,
-      z = 122 * s
-    rod([-7, 66, 89 * s], [-335, 59, z], 77, cloth, 63, 18)
-    block([-346, 57, z], [130, 138, 122], cloth, 49)
-    rod([-345, 44, z], [-534 + dx, -243, z], 61, cloth, 55, 18)
-    rod([-353, 29, z], [-411 + dx * 0.27, -48, z], 66, cloth, 59, 18)
-    rod([-502 + dx, -188, z], [-570 + dx, -309, z], 56, leather, 51, 18)
-    for (let i = 0; i < 3; i++) {
-      const x = -497 + dx - i * 8,
-        y = -184 - i * 12
-      rod([x, y, z], [x - 3, y - 7, z], 59, cloth, 57, 18)
+    const z = 122 * s
+    const shoe = (forward: number, up: number, across = 0): P => [
+      heel - forward * cos(tilt) - up * sin(tilt),
+      floor - forward * sin(tilt) + up * cos(tilt),
+      z + across,
+    ]
+    const ankle = new T.Vector3(...shoe(64, 82))
+    const knee = new T.Vector3(-345, 44, z)
+    const limb = limbs[s < 0 ? 0 : 1]
+    limb.hip.set(-0.007, 0.066, 0.089 * s)
+    limb.knee.copy(knee).multiplyScalar(0.001)
+    limb.ankle.copy(ankle).multiplyScalar(0.001)
+    limb.toe.set(...metres(shoe(219, 34)))
+    const shin = (f: number): P => knee.clone().lerp(ankle, f).toArray()
+    // The compressed undersides of the thighs follow the seat. The cloth
+    // bunches nearer the knee and the outside seam carries the same folds.
+    const thigh = (u: number, v: number, extra = 0): P => {
+      const t = 2 * PI * v
+      const crease = 3.1 * sin(30 * u + 3 * sin(t + s)) + 1.8 * sin(55 * u + 2 * cos(t))
+      const radius = 77 - 14 * u + crease + extra
+      return [-7 - 328 * u, Math.max(-6, 66 - 7 * u + radius * cos(t)), s * (89 + 33 * u + radius * sin(t))]
     }
-    block([-618 + dx, -333, z], [214, 110, 108], leather, 39).rotation.z = 0.081
-    block([-620 + dx, -378, z], [231, 25, 109], rubber, 11).rotation.z = 0.081
-    for (let i = 0; i < 4; i++)
-      rod(
-        [-581 + dx - i * 15, -273 - i * 2, z - 22],
-        [-578 + dx - i * 15, -273 - i * 2, z + 22],
-        2,
-        web,
-        2,
-        6,
-      )
+    mesh(
+      grid(32, 20, (u, v) => [...thigh(u, v), ...twill(k, 328 * u, 432 * v)], s < 0),
+      cloth,
+    )
     tube(
-      [
-        [-143, 41, 136 * s],
-        [-209, 38, 151 * s],
-        [-307, 38, 180 * s],
-        [-366, 18, 172 * s],
-      ],
-      2.6,
+      line(22, (u) => thigh(u, 0.27, 0.7)),
+      1.6,
       k.lining,
     )
+    trouserPocket(parts, k, thigh, s)
+    block([-346, 57, z], [130, 138, 122], cloth, 49)
+    const axis = ankle.clone().sub(knee).normalize()
+    const leg = (u: number, angle: number, radius: number): P => {
+      const [x, y] = shin(u)
+      return [x + axis.y * radius * cos(angle), y - axis.x * radius * cos(angle), z + radius * sin(angle)]
+    }
+    const trouser = (u: number, a: number, rise = 0): P => {
+      const bunch = 1 + 1.8 * T.MathUtils.smoothstep(u, 0.54, 0.72)
+      const r = 62 - 9 * u + bunch * (1.8 * sin(65 * u + cos(2 * a)) + 1.3 * sin(35 * u - 2 * cos(a)))
+      return leg(u, a, r + rise)
+    }
+    mesh(
+      grid(32, 22, (u, v) => [...trouser(u * 0.75, v * 2 * PI), ...twill(k, u * 300, v * 364)]),
+      cloth,
+    )
+    const pocket = (u: number, v: number, rise = 0): P =>
+      trouser(0.27 + 0.315 * u, s * (v * 1.86 - 0.22), 2 + rise + 4 * sin(PI * v) * sin(PI * u))
+    mesh(
+      grid(14, 12, (u, v) => [...pocket(u, v), ...twill(k, u * 123, v * 107)], s < 0),
+      cloth,
+    )
+    for (const edge of [0, 1]) {
+      tube(
+        line(14, (u) => pocket(u, edge)),
+        1.6,
+        k.lining,
+      )
+      tube(
+        line(12, (v) => pocket(edge, v)),
+        1.6,
+        k.lining,
+      )
+    }
+    zip(parts, k, 96, (u, v, d) => pocket(0.92 + v / 123, 0.07 + 0.86 * u, 1 + d), s > 0)
+    tube(
+      line(25, (u) => trouser(0.04 + 0.68 * u, 1.77 * s, 1)),
+      1.3,
+      k.lining,
+    )
+    rod(shin(0.64), shin(1), 56, leather, 48, 20)
+    rod(shin(0.7), shin(0.752), 59, k.lining, 57, 22)
+    tube(
+      line(22, (u) => leg(0.713, u * 2 * PI, 59)),
+      1,
+      k.stitch,
+    )
+    const bootStart = parts.children.length
+    // All-leather ankle boots. The vamp narrows over the arch, then
+    // rises into the tongue. The counter curves under the shaft at back.
+    // Army Medical Department Historian 19 (2017), pp. 22–23.
+    const rows = [
+      [4, 36, 20],
+      [10, 78, 40],
+      [20, 105, 47],
+      [53, 117, 51],
+      [89, 128, 48],
+      [116, 121, 47],
+      [151, 92, 51],
+      [194, 80, 55],
+      [221, 78, 51],
+      [240, 66, 39],
+      [249, 37, 22],
+    ]
+    const vamp = (f: number, a: number, lift = 0): P => {
+      const [h, w] = section(rows, f)
+      const bend = 1.3 * sin(0.36 * f + 2 * cos(a)) * Math.exp(-(((f - 160) / 22) ** 2))
+      return shoe(f, 18 + (h - 18 + bend + lift) * cos(a), (w + lift) * sin(a))
+    }
+    mesh(
+      grid(36, 20, (u, v) => [...vamp(4 + 245 * u, (v - 0.5) * PI), 1.65 * u, v]),
+      leather,
+    )
+    for (const side of sides) {
+      tube(
+        line(23, (u) => vamp(7 + 240 * u, side * 1.485, 0.5)),
+        1.7,
+        k.rubber,
+      )
+      tube(
+        line(16, (u) => vamp(74 + 65 * u, side * (1.46 - 1.11 * u), 0.7)),
+        1.05,
+        k.rubber,
+      )
+    }
+    block(shoe(126, 14), [252, 22, 111], rubber, 9).rotation.z = tilt
+    // Split each tread into opposed blocks. Keep their lower plane tangent
+    // to the bar and leave the arch clear.
+    for (const f of [13, 35, 57, 102, 124, 146, 168, 190, 212, 234]) {
+      for (const side of sides) {
+        const lug = new T.BoxGeometry(15, 8, 41)
+        const p = lug.attributes.position
+        for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + side * p.getZ(i) * 0.22)
+        lug.computeVertexNormals()
+        mesh(lug, rubber, shoe(f, 4, side * 25)).rotation.z = tilt
+      }
+    }
+    mesh(new T.BoxGeometry(8, 10, 75), rubber, shoe(4, 5)).rotation.z = tilt
+    // Eyelets follow the shaft down to the instep. Offset the two strands
+    // at each crossing to give the laces a genuine over-and-under weave.
+    const eye = (i: number, side: number, lift = 0): P =>
+      i < 3
+        ? leg(0.786 + i * 0.047, side * 0.43, 53 + lift - 0.9 * i)
+        : vamp(122 + 13 * (i - 3), side * 0.44, 1 + lift)
+    for (let i = 0; i < 6; i++)
+      for (const side of sides) {
+        rod(eye(i, side, -1), eye(i, side, 2.4), 4.4, k.dark, 4.4, 8)
+        rod(eye(i, side, 2.3), eye(i, side, 2.65), 2.65, rubber, 2.65, 8)
+        if (i === 5) continue
+        const mid = i < 2 ? leg(0.8095 + i * 0.047, 0, 55 - i) : vamp(115.5 + 13 * (i - 2), 0, 3)
+        mid[1] += side * 1.8
+        tube([eye(i, side, 2.3), mid, eye(i + 1, -side, 2.3)], 1.85, rubber)
+      }
+    for (const piece of parts.children.slice(bootStart)) piece.userData.boot = true
   }
-  assemble(parent, parts)
+  return assembleSkin(parent, parts, (piece) => (piece.userData.boot ? 'boot' : 'leg'))
 }
 
-function airman(station: T.Group, k: FlightKit, yaw: number, cabin: boolean, name: string) {
+// Keep the intercom harness plugged in as the head moves. The first
+// control point is the SPH-4 pigtail socket. The last is fixed to the seat.
+function intercom(person: T.Group, head: T.Group, k: FlightKit, rig: CharacterRig) {
+  const cable = () => {
+    const socket = new T.Vector3(0.042, -0.097, 0.06).applyQuaternion(head.quaternion).add(head.position)
+    const shoulder = new T.Vector3(0.105, 0.346, 0.18).applyMatrix4(rig.matrices[trunk.chest])
+    const path = new T.CatmullRomCurve3([
+      socket,
+      socket
+        .clone()
+        .lerp(shoulder, 0.48)
+        .add(new T.Vector3(0.015, -0.009, 0.014)),
+      shoulder,
+      new T.Vector3(0.122, 0.269, 0.165).applyMatrix4(rig.matrices[trunk.chest]),
+      new T.Vector3(0.164, 0.164, 0.119).applyMatrix4(rig.matrices[trunk.lumbar]),
+    ])
+    return new T.TubeGeometry(path, 20, 0.004, 9, false)
+  }
+  const lead = workshop(person).mesh(cable(), k.rubber)
+  lead.name = 'Intercom lead'
+  return () => {
+    const updated = cable()
+    for (const key of ['position', 'normal']) {
+      const attribute = lead.geometry.getAttribute(key)
+      attribute.array.set(updated.getAttribute(key).array)
+      attribute.needsUpdate = true
+    }
+    updated.dispose()
+    lead.geometry.computeBoundingSphere()
+    lead.geometry.computeBoundingBox()
+  }
+}
+
+// The cabin builds the jack lead and tether after the crewman is seated.
+// Taper motion along their length, leaving the overhead fittings stationary.
+function personalLeads(person: T.Group, rig: CharacterRig) {
+  return person.children.flatMap((part) => {
+    if (!(part instanceof T.Mesh) || !['Interphone extension', 'Safety tether'].includes(part.name)) return []
+    const { position, normal, uv } = part.geometry.attributes
+    const points = position.array.slice(),
+      normals = normal.array.slice()
+    const p = new T.Vector3(),
+      q = new T.Vector3()
+    return [
+      () => {
+        const transform = rig.matrices[trunk.lumbar]
+        for (let i = 0; i < position.count; i++) {
+          const w = 1 - T.MathUtils.smoothstep(uv.getX(i), 0, 0.36)
+          if (!w) continue
+          p.fromArray(points, i * 3)
+          p.lerp(q.copy(p).applyMatrix4(transform), w)
+          position.setXYZ(i, p.x, p.y, p.z)
+          p.fromArray(normals, i * 3)
+          p.lerp(q.copy(p).transformDirection(transform), w).normalize()
+          normal.setXYZ(i, p.x, p.y, p.z)
+        }
+        position.needsUpdate = normal.needsUpdate = true
+        part.geometry.computeBoundingSphere()
+        part.geometry.computeBoundingBox()
+      },
+    ]
+  })
+}
+
+const poses = new WeakMap<T.Group, (pose: CrewPose) => void>()
+
+export function updateCrewBody(person: T.Group, pose: CrewPose) {
+  poses.get(person)!(pose)
+}
+
+function airman(station: T.Group, kit: FlightKit, cabin: boolean, name: HueyStation) {
   const pilot = new T.Group()
   pilot.name = name
+  pilot.userData.crew = true
   station.add(pilot)
-  const suit = new T.Group(),
-    sleeves = new T.Group()
-  flightSuit(suit, sleeves, k, cabin)
-  // Retain full sleeve reach and lengthen the upright torso for the
-  // helicopter's more vertical seating posture. Keep the elbow aligned.
-  for (const child of suit.children) {
-    if (!(child instanceof T.Mesh)) continue
-    const p = child.geometry.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i)
-      p.setY(i, y + 0.2 * Math.max(0, y - 90))
-    }
-    child.geometry.computeVertexNormals()
-  }
-  // The left hand wraps over a sloped twist throttle. Pose the palm
-  // rigidly, then blend the sleeve into the new wrist at the elbow.
-  if (!cabin)
-    for (const child of sleeves.children) {
-      if (!(child instanceof T.Mesh)) continue
-      child.updateMatrix()
-      if (child.geometry.type !== 'CylinderGeometry' && child.material === k.glove) {
-        if (
-          new T.Vector3()
-            .fromBufferAttribute(child.geometry.attributes.position, 0)
-            .applyMatrix4(child.matrix).z < 0
-        )
-          continue
-        const axis = new T.Vector3(-1, 0.38, 0).normalize()
-        const across = new T.Vector3(0.13, 0.34, -0.93).normalize()
-        const normal = new T.Vector3().crossVectors(across, axis).normalize()
-        across.crossVectors(axis, normal)
-        child.applyMatrix4(
-          new T.Matrix4()
-            .makeTranslation(-251, 91, 224)
-            .multiply(new T.Matrix4().makeBasis(across, axis, normal))
-            .multiply(new T.Matrix4().makeTranslation(280, -180, -215)),
-        )
-      } else {
-        const inv = child.matrix.clone().invert()
-        const p = child.geometry.attributes.position
-        for (let i = 0; i < p.count; i++) {
-          const point = new T.Vector3().fromBufferAttribute(p, i).applyMatrix4(child.matrix)
-          if (point.z < 120) continue
-          const f = T.MathUtils.smoothstep(-point.x, 15, 222)
-          point.x += 7 * f
-          point.y -= 69 * f
-          point.z -= 28 * f
-          point.applyMatrix4(inv)
-          p.setXYZ(i, point.x, point.y, point.z)
-        }
-        child.geometry.computeVertexNormals()
-      }
-    }
-  assemble(pilot, suit)
-  const arms = new T.Group()
-  arms.name = 'Hands on controls'
-  pilot.add(arms)
-  assemble(arms, sleeves)
-  // Door gunners bring both hands inboard to the paired grips. Bend
-  // only the forearms so the shoulders retain their natural width.
-  if (cabin)
-    for (const child of arms.children) {
-      if (!(child instanceof T.Mesh)) continue
-      const p = child.geometry.attributes.position
-      for (let i = 0; i < p.count; i++) {
-        const dz = 0.104 * T.MathUtils.smoothstep(-p.getX(i), 0.035, 0.231)
-        p.setZ(i, p.getZ(i) - Math.sign(p.getZ(i)) * dz)
-      }
-      // The palms translate rigidly. Preserve the analytic normals at the
-      // unwelded poles of the finger caps. Only the sleeves change shape.
-      if (child.material !== k.glove) child.geometry.computeVertexNormals()
-    }
-  const head = helmet(pilot, k, yaw)
-  legs(pilot, k, cabin)
-  const lead = new T.Group()
-  const { tube } = workshop(lead)
-  const earpiece = new T.Vector3(0.05, -0.095, 0.06).applyEuler(head.rotation)
-  tube(
-    [
-      [1000 * earpiece.x - 11, 1000 * earpiece.y + 550, 1000 * earpiece.z],
-      [95, 411, 134],
-      [105, 346, 180],
-      [122, 269, 165],
-      [164, 164, 119],
-    ],
-    4,
-    k.rubber,
+  const identity = crewStations.indexOf(name)
+  const k = personalKit(kit, identity)
+  const { limbs, shirt, cuffs } = seatedBody(pilot, k, identity, cabin, (side) =>
+    cabin ? doorStation.grip(side) : side < 0 ? cyclic : collective,
   )
-  assemble(pilot, lead)
+  const head = helmet(pilot, k, identity)
+  const trousers = legs(pilot, k, cabin, limbs)
+  const rig: CharacterRig = createCharacterRig({
+    pelvis: new T.Vector3(0, 0.067, 0),
+    lumbar: new T.Vector3(0, 0.161, 0),
+    chest: new T.Vector3(0, 0.292, 0),
+    neck: new T.Vector3(0, 0.486, 0),
+    head: new T.Vector3(-0.011, 0.55, 0),
+    sides: limbs,
+    clearance(joints) {
+      const helmet = joints[trunk.head]
+      const seatY = cabin ? doorStation.position(1)[1] : height
+      // Helmet envelope below the overhead rail, clear of the headrest.
+      if (helmet.y + seatY + 0.168 > 2.025 || (!cabin && helmet.x + 0.139 > 0.17)) return false
+      // The forward stick and door handles have to stay outside the
+      // chest, and each elbow has to stay inside the seat's working room.
+      if (joints[trunk.chest].x - 0.173 < (cabin ? -0.258 : -0.238)) return false
+      return rig.sides.every(({ forearm }) => Math.abs(joints[forearm].z) < (cabin ? 0.282 : 0.244))
+    },
+  })
+  const deform = [...shirt(rig), ...cuffs(rig), ...trousers(rig)]
+  let last = defaultCrewPose(name, 'Transit')
+  rig.solve(last)
+  setHeadgear(head, last, rig.matrices[trunk.head])
+  for (const part of deform) part(last, false)
+  const connect = intercom(pilot, head, k, rig)
+  let leads: ReturnType<typeof personalLeads> | undefined
+  poses.set(pilot, (pose) => {
+    const changed = pose.twist !== last.twist || pose.lean !== last.lean || pose.sideLean !== last.sideLean
+    const moved = changed || pose.yaw !== last.yaw || pose.pitch !== last.pitch
+    const solved = moved ? rig.solve(pose) : pose
+    setHeadgear(head, pose, rig.matrices[trunk.head])
+    if (moved) {
+      for (const part of deform) part(solved, changed)
+      connect()
+      if (changed) {
+        leads ??= personalLeads(pilot, rig)
+        for (const update of leads) update()
+      }
+    }
+    last = { ...pose }
+  })
   return pilot
 }
 
-export function crewman(parent: T.Group, k: FlightKit, yaw: number) {
-  return airman(parent, k, yaw, true, 'Crew chief')
+export function crewman(parent: T.Group, k: FlightKit, side: number) {
+  const person = airman(parent, k, true, side < 0 ? 'Crew chief' : 'Door gunner')
+  person.rotation.y = (side * Math.PI) / 2
+  person.position.set(...doorStation.position(side))
+  return person
 }
 
 // Armoured seat and outboard sliding wing, TM 55-1520-210-10 fig. 2-3.
@@ -476,9 +449,10 @@ function controls(station: T.Group, k: FlightKit, legend: T.Material) {
     const z = 122 * s
     rod([-842, ground, z], [-801, -303, z], 13, dark)
     rod([-801, -303, z], [-713, -320, z], 12, steel)
-    rod([-713, -320, z - 67], [-713, -320, z + 67], 20, dark, 19)
-    for (const f of [-1, 1]) rod([-713, -320, z + 67 * f], [-716, -282, z + 67 * f], 6, steel)
-    rod([-713, -320, z - 50], [-713, -320, z + 50], 22, rubber)
+    const bar = (dz: number): P => [pedal.x * 1000, pedal.y * 1000, z + dz]
+    rod(bar(-67), bar(67), 20, dark, 19)
+    for (const f of [-1, 1]) rod(bar(67 * f), [-716, -282, z + 67 * f], 6, steel)
+    rod(bar(-50), bar(50), pedal.radius * 1000, rubber)
   }
   // Dog-legged cyclic and the collapsible boot at its friction collar.
   block([-374, ground + 20, 0], [135, 43, 123], dark, 12)
@@ -499,18 +473,17 @@ function controls(station: T.Group, k: FlightKit, legend: T.Material) {
     15,
     dark,
   )
-  rod([-290, 120, -32], [-285, 219, -32], 17, rubber, 16)
+  rod(mm(cyclic.start), mm(cyclic.end), cyclic.radius * 1000, rubber, 16)
   block([-285, 223, -32], [44, 40, 47], rubber, 10)
   rod([-282, 236, -31], [-281, 248, -31], 9, dark, 11, 10)
   rod([-273, 222, -52], [-272, 222, -62], 6, k.stripe)
   rod([-303, 214, -32], [-319, 193, -32], 5, steel, 3)
   // Collective with twist throttle to the left of each seat. The control
   // box is canted toward the occupant, just beyond the gripping fingers.
-  const lever = (x: number): P => [x, 91 - 0.38 * (x + 251), 224]
   block([79, -217, 224], [147, 399, 63], dark, 12)
   rod(lever(105), lever(-173), 18, dark, 14, 16)
   rod(lever(-147), lever(-177), 24, steel, 21, 16)
-  rod(lever(-174), lever(-330), 19, rubber, 18, 20)
+  rod(mm(collective.start), mm(collective.end), collective.radius * 1000, rubber, 18, 20)
   for (const x of [-178, -186, -192, -321, -329]) rod(lever(x), lever(x - 5), 21, dark, 21, 12)
   const tilt = -0.389
   block(lever(-352), [60, 64, 96], dark, 6).rotation.z = tilt
@@ -535,7 +508,7 @@ function controls(station: T.Group, k: FlightKit, legend: T.Material) {
 }
 
 export function flightDeck(root: T.Group) {
-  const k = flightKit('usaf')
+  const k = flightKit('usaf', 'usaf', false, 'uh1h')
   k.badge = undefined
   k.helmet.name = 'Olive fibreglass'
   k.helmet.color.set('#636845')
@@ -555,7 +528,7 @@ export function flightDeck(root: T.Group) {
     station.position.set(seatX, height, offset * s)
     seat(station, k, s)
     controls(station, k, legend)
-    airman(station, k, s < 0 ? -0.19 : 0.39, false, s < 0 ? 'Pilot' : 'Copilot')
+    airman(station, k, false, s < 0 ? 'Pilot' : 'Copilot')
     if (s < 0) {
       switches(station, k, false)
       switches(station, k, true)

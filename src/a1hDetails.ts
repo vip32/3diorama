@@ -191,7 +191,7 @@ export function cockpit(parent: T.Group) {
   station.position.set(3.3, 0.73, 0)
   parent.add(station)
   // Navy flight gear and a conventional armour-backed bucket seat.
-  const kit = flightKit('usaf')
+  const kit = flightKit('usaf', 'usaf', true, 'a1h')
   kit.badge = undefined
   kit.stripe.color.set('#cc4825')
   kit.vest.color.set('#666950')

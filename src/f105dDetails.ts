@@ -153,7 +153,9 @@ function tub(root: T.Group, kit: FlightKit) {
   const cover = kit.cloth.clone()
   cover.name = 'Glare shield'
   cover.color.set('#282928')
-  const floor = seatY - 0.214
+  // Set the footwell ahead of the pedals, below the instrument panel.
+  const toeBoard = seatX - 0.66
+  const floor = seatY - 0.32 - 0.017 / 2
   const bulkhead = 7.082
   // Follow the raked panel's upper lip. The cloth lies below the sill
   // at the base of the windscreen, tight against its curved lower edge.
@@ -190,7 +192,7 @@ function tub(root: T.Group, kit: FlightKit) {
         48,
         6,
         (u, v) => {
-          const x = lerp(panelX - 0.014, bulkhead, u)
+          const x = lerp(toeBoard, bulkhead, u)
           return [x, lerp(sill(x), floor, v), s * lerp(rail(x), 0.415, v), u, v]
         },
         s > 0,
@@ -216,8 +218,8 @@ function tub(root: T.Group, kit: FlightKit) {
     rod([7.086, 0.893, s * 0.178], canopy(arch(v), v), 0.009, steel)
     block([7.011, 0.585, s * 0.304], [0.065, 0.151, 0.037], dark, 0.007)
   }
-  block([(panelX + bulkhead) * 0.5, floor, 0], [bulkhead - panelX, 0.017, 0.834], rubber, 0.004)
-  for (const x of [panelX - 0.014, bulkhead]) {
+  block([(toeBoard + bulkhead) * 0.5, floor, 0], [bulkhead - toeBoard, 0.017, 0.834], rubber, 0.004)
+  for (const x of [toeBoard, bulkhead]) {
     mesh(
       grid(
         32,
@@ -407,7 +409,7 @@ function controls(station: T.Group, kit: FlightKit) {
   const { dark, rubber, steel } = kit
   // Cranked stick, ribbed boot, collar and trim cap. The single throttle
   // and grip meet the shared jet pilot's two gauntlets.
-  block([-304, -134, 0], [86, 152, 91], dark, 8)
+  block([-304, -190, 0], [86, 264, 91], dark, 8)
   for (let i = 0; i < 5; i++)
     rod([-307, -62 + 14 * i, -i * 2], [-308, -48 + 14 * i, -2 - i * 2], 39 - 3 * i, rubber, 35 - 3 * i, 16)
   rod([-308, 0, -10], [-312, 77, -10], 19, kit.helmet, 16)
@@ -437,7 +439,7 @@ function controls(station: T.Group, kit: FlightKit) {
 }
 
 export function cockpit(root: T.Group) {
-  const kit = flightKit('usaf')
+  const kit = flightKit('usaf', 'usaf', false, 'f105d')
   kit.badge = undefined
   kit.cloth.color.set('#737d64')
   kit.vest.color.set('#616648')
@@ -449,25 +451,7 @@ export function cockpit(root: T.Group) {
   seat(station, kit)
   controls(station, kit)
   // 62-4234 in the USAF load photograph carries a plain white helmet.
-  const pilot = aviator(station, { ...kit, stripe: kit.helmet })
-  const knees = new T.Group()
-  const { rod, block, tube } = workshop(knees)
-  for (const s of sides) {
-    const thigh = rod([-53, 79, 91 * s], [-294, 87, 108 * s], 73, kit.cloth, 69, 26)
-    thigh.scale.z = 0.87
-    block([-300, 83, 110 * s], [112, 129, 115], kit.cloth, 42)
-    tube(
-      [
-        [-143, -39, 77 * s],
-        [-176, 16, 80 * s],
-        [-217, 18, 119 * s],
-        [-284, 9, 142 * s],
-      ],
-      4,
-      kit.web,
-    )
-  }
-  assemble(pilot, knees)
+  aviator(station, { ...kit, stripe: kit.helmet })
   instruments(root, kit, panelX, panelY)
   tub(root, kit)
   glazing(root, kit)

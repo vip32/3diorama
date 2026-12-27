@@ -171,7 +171,9 @@ function tub(root: T.Group, kit: FlightKit) {
     grid(104, 42, (u, v) => [...deck(u, v), u, v]),
     cover,
   )
-  const floor = 0.019
+  // Set the footwell ahead of the pedals, below the instrument panel.
+  const toeBoard = seatX - 0.66
+  const floor = seatY - 0.32 - 0.016 / 2
   const bulkhead = 3.155
   for (const s of sides) {
     mesh(
@@ -191,7 +193,7 @@ function tub(root: T.Group, kit: FlightKit) {
         74,
         7,
         (u, v) => {
-          const x = lerp(panelX, bulkhead, u)
+          const x = lerp(toeBoard, bulkhead, u)
           return [x, lerp(sill(x), floor, v), s * lerp(rail(x), 0.398, v), u, v]
         },
         s > 0,
@@ -216,10 +218,10 @@ function tub(root: T.Group, kit: FlightKit) {
     block([3.081, 0.249, 0.265 * s], [0.159, 0.459, 0.067], lining, 0.013)
     for (const x of [3.01, 3.119]) rod([x, 0.471, s * 0.27], [x, 0.48, s * 0.27], 0.008, steel)
   }
-  block([(panelX + bulkhead) * 0.5, floor, 0], [bulkhead - panelX, 0.016, 0.8], rubber, 0.004)
+  block([(toeBoard + bulkhead) * 0.5, floor, 0], [bulkhead - toeBoard, 0.016, 0.8], rubber, 0.004)
   // Lower footwell wall, aft pressure bulkhead and equipment shelf. Close
   // the top behind the seat with an arch matching the clamshell.
-  for (const x of [panelX - 0.012, bulkhead]) {
+  for (const x of [toeBoard, bulkhead]) {
     mesh(
       grid(
         29,
@@ -386,26 +388,6 @@ function helmetPaint(pilot: T.Group, kit: FlightKit) {
 function crew(station: T.Group, kit: FlightKit) {
   const pilot = aviator(station, { ...kit, stripe: kit.helmet })
   helmetPaint(pilot, kit)
-  // Keep the knees with the pilot so the interior view can hide them
-  // while retaining both hands on the controls.
-  const parts = new T.Group()
-  const { rod, block, tube } = workshop(parts)
-  for (const s of sides) {
-    const thigh = rod([-53, 79, 91 * s], [-294, 87, 108 * s], 73, kit.cloth, 69, 26)
-    thigh.scale.z = 0.87
-    block([-300, 83, 110 * s], [112, 129, 115], kit.cloth, 42)
-    tube(
-      [
-        [-143, -39, 77 * s],
-        [-176, 16, 80 * s],
-        [-217, 18, 119 * s],
-        [-284, 9, 142 * s],
-      ],
-      4,
-      kit.web,
-    )
-  }
-  assemble(pilot, parts)
 }
 
 function controls(station: T.Group, kit: FlightKit) {
@@ -414,7 +396,7 @@ function controls(station: T.Group, kit: FlightKit) {
   const { dark, rubber, steel } = kit
   const yellow = paint('#e9b33a', 0.54, 0.18)
   // Centre stick and single throttle in the US jet pilot's grip frame.
-  block([-304, -112, 0], [92, 138, 88], dark, 9)
+  block([-304, -182, 0], [92, 278, 88], dark, 9)
   rod([-311, -45, 0], [-295, 56, -17], 31, rubber, 21)
   rod([-299, 29, -15], [-291, 151, -32], 13, dark)
   rod([-292, 126, -32], [-284, 214, -32], 15, rubber, 18)
@@ -447,7 +429,7 @@ function controls(station: T.Group, kit: FlightKit) {
 }
 
 export function cockpit(root: T.Group) {
-  const kit = flightKit('usaf')
+  const kit = flightKit('usaf', 'usaf', true, 'f8e')
   kit.badge = undefined
   kit.stripe.color.set('#b63027')
   kit.cloth.color.set('#70745b')

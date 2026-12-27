@@ -12,6 +12,20 @@ export type Cockpit = Exclude<Service, 'jagd' | 'usaaf'> | 'bf109' | 'bf110' | '
 export const isJet = (service: Service | Cockpit) => service === 'usaf' || service === 'vpaf'
 export type FlightKit = ReturnType<typeof flightKit>
 
+// Some cockpits share controls but have different equipment and occupants.
+const standardAircraft: Record<Cockpit, string> = {
+  raf: 'spitfire',
+  luftwaffe: 'stuka',
+  vvs: 'il2',
+  usaf: 'f4',
+  vpaf: 'mig21',
+  bf109: 'bf109',
+  bf110: 'bf110',
+  fw190: 'fw190',
+  p51: 'p51',
+  p38: 'p38',
+}
+
 const colours = {
   // helmet leather, suit, collar/vest, harness, gloves
   raf: ['#77452b', '#405575', '#e4af3e', '#e0cf9d', '#a97b52'],
@@ -150,6 +164,7 @@ export function flightKit(
   service: Service,
   cockpit: Cockpit = service === 'jagd' ? 'bf109' : service === 'usaaf' ? 'p51' : service,
   lifeVest = false,
+  aircraft: string = standardAircraft[cockpit],
 ) {
   const [cap, suit, collar, harness, gloves] = colours[service]
   const maps = new Map<Surface, ReturnType<typeof surface>>()
@@ -171,6 +186,7 @@ export function flightKit(
   })
   return {
     service,
+    aircraft,
     cockpit,
     lifeVest,
     badge: service === 'usaf' ? squadronPatch() : undefined,

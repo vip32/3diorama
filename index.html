@@ -86,6 +86,7 @@
         ></canvas>
         <div id="grid" hidden></div>
         <div id="marker" hidden></div>
+        <div id="crewReticle" aria-hidden="true" hidden></div>
         <div id="readout" aria-hidden="true"></div>
       </div>
       <div id="shade"></div>
@@ -240,6 +241,17 @@
             title="Live tuning (D)"
           >
             <i data-lucide="sliders-horizontal"></i><span>Tune</span>
+          </button>
+          <button
+            role="tab"
+            id="tab-crew"
+            data-tab="crew"
+            aria-controls="pane-crew"
+            aria-selected="false"
+            aria-keyshortcuts="6"
+            tabindex="-1"
+          >
+            <i data-lucide="users"></i><span>Crew</span><i class="tag" hidden></i>
           </button>
         </div>
         <div id="panes">
@@ -437,6 +449,84 @@
             </div>
           </section>
           <section id="pane-tune" role="tabpanel" aria-labelledby="tab-tune" tabindex="0" hidden></section>
+          <section id="pane-crew" role="tabpanel" aria-labelledby="tab-crew" tabindex="0" hidden>
+            <div class="sec">
+              <div class="sec-h">
+                <label for="crewPreset">Crew pose</label><span class="grow"></span>
+                <button class="link" data-reset="crew" disabled>
+                  <i data-lucide="rotate-ccw"></i>Reset crew
+                </button>
+              </div>
+              <div class="row">
+                <select
+                  id="crewPreset"
+                  title="Apply a pose to the whole crew and keep their appearance"
+                ></select>
+              </div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">
+                Station<span class="grow"></span>
+                <button id="resetStation" class="link" disabled>
+                  <i data-lucide="rotate-ccw"></i>Reset person
+                </button>
+              </div>
+              <div class="views" id="crewStations" role="group" aria-label="Crew station"></div>
+              <p class="hint" id="crewIdentity"></p>
+              <div class="row" id="crewGear">
+                <label class="toggle"><input id="crewVisible" type="checkbox" role="switch" />Visible</label>
+                <label class="toggle"
+                  ><input id="crewVisor" type="checkbox" role="switch" /><span id="crewVisorLabel"
+                    >Visor up</span
+                  ></label
+                >
+              </div>
+              <div class="row" id="crewMaskRow">
+                <label for="crewMask">Oxygen mask</label><span class="grow"></span>
+                <select id="crewMask">
+                  <option value="fitted">Fitted</option>
+                  <option value="hanging">Hanging</option>
+                  <option value="removed">Removed</option>
+                </select>
+              </div>
+              <div class="views" id="crewActions">
+                <button id="crewPortrait" title="Frame the selected person, then open Photo to save">
+                  <i data-lucide="scan"></i>Portrait
+                </button>
+                <button id="crewLook" aria-pressed="false" aria-describedby="crewTargetHint">
+                  <i data-lucide="crosshair"></i><span>Look at</span>
+                </button>
+              </div>
+              <p class="hint" id="crewTargetHint" role="status" hidden>
+                Tap a target or drag to turn the head. Esc cancels.
+              </p>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Expression</div>
+              <div class="seg2" id="crewExpression" role="group" aria-label="Expression">
+                <button data-value="neutral">Neutral</button>
+                <button data-value="focused">Focused</button>
+                <button data-value="squint">Squint</button>
+              </div>
+              <div id="slot-intensity"></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Posture</div>
+              <div id="slot-body"></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Head</div>
+              <div id="slot-head"></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Gaze</div>
+              <div id="slot-gaze"></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h">Appearance</div>
+              <div id="slot-appearance"></div>
+            </div>
+          </section>
         </div>
         <div id="dockFoot">
           <div id="summary"></div>
@@ -553,7 +643,7 @@
               <kbd>H</kbd>
             </dd>
             <dt>Switch control tab</dt>
-            <dd><kbd>1</kbd>–<kbd>4</kbd></dd>
+            <dd><kbd>1</kbd>–<kbd>5</kbd> · <kbd>6</kbd> Crew</dd>
             <dt>Toggle fullscreen</dt>
             <dd><i data-lucide="maximize" role="img" aria-label="Fullscreen button"></i></dd>
             <dt>Focus previous control</dt>

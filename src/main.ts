@@ -46,8 +46,24 @@ import {
   Dices,
   PanelRight,
   Rotate3d,
+  Users,
   Sparkles,
 } from 'lucide'
+import {
+  canTwist,
+  crewLimits,
+  crewRange,
+  presetsFor,
+  stationsFor,
+  hardHelmet,
+  crewIdentity,
+  defaultCrewPose,
+  type CrewPose,
+  type CrewPreset,
+  type CrewStation,
+} from './crew'
+import { identityName } from './crewIdentities'
+import { crewGaze } from './crewGaze'
 import { makeScene } from './scene'
 import { loadouts } from './loadouts'
 import { aircraftInfo } from './aircraftInfo'
@@ -106,6 +122,7 @@ const icons = {
   Dices,
   PanelRight,
   Rotate3d,
+  Users,
   Sparkles,
 }
 function selectedModel() {
@@ -189,9 +206,12 @@ function identify() {
   const rear = el<HTMLButtonElement>('rearInstruments')
   rear.hidden = rear.disabled = !model.views.rearInstruments
   parts.get('dive')!.node.hidden = !model.adjustableDive
+  configureCrew()
+  syncCrew()
 }
 function changeModel(next: Model) {
   if (!viewer || model === next) return
+  gaze.cancel()
   saved.set(model.id, { ...state })
   const previous = { ...state }
   Object.assign(state, saved.get(next.id) ?? next.defaults, filmOverrides)
@@ -389,11 +409,6 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 function baseline(id: Key) {
   return id === 'archiveCondition' ? model.defaults.archiveCondition : edits.original(id)
 }
-function isEdited(id: Key) {
-  return id === 'archiveCondition'
-    ? state.archiveCondition !== model.defaults.archiveCondition
-    : edits.edited(id)
-}
 function changed(id: Key) {
   sliders.get(id)?.()
   syncScene()
@@ -437,6 +452,35 @@ function slider(
   slot: string,
   percent = false,
 ) {
+  const control = bindSlider(id, label, icon, min, max, step, unit, slot, percent, {
+    value: () => state[id],
+    original: () => baseline(id),
+    set: (value) => setValue(id, value),
+    reset: () => resetValue(id),
+  })
+  sliders.set(id, control.sync)
+  parts.set(id, control)
+}
+// Crew values belong to the selected person. They use the same readouts, typed
+// entry and reset buttons as scene controls, but have their own preset defaults.
+function bindSlider(
+  id: string,
+  label: string,
+  icon: string,
+  min: number,
+  max: number,
+  step: number,
+  unit: (v: number) => string,
+  slot: string,
+  percent: boolean,
+  source: {
+    range?(): { min: number; max: number }
+    value(): number
+    original(): number
+    set(value: number): void
+    reset(): void
+  },
+) {
   const archive = id === 'archiveCondition'
   const node = document.createElement('div')
   node.className = archive ? 'ctl stopped' : 'ctl'
@@ -475,19 +519,28 @@ function slider(
       stop.textContent = name
       stop.style.setProperty('--at', String(at))
       stop.dataset.at = String(at)
-      stop.onclick = () => setValue(id, at)
+      stop.onclick = () => source.set(at)
       stops.push(stop)
       row.append(stop)
     }
     node.append(row)
   }
   function sync() {
-    const value = state[id]
+    if (source.range) {
+      const bounds = source.range()
+      if (bounds.min !== min || bounds.max !== max) {
+        min = bounds.min
+        max = bounds.max
+        Object.assign(input, { min, max })
+      }
+    }
+    const value = source.value()
+    const original = source.original()
     const text = unit(value)
     input.value = String(value)
     input.setAttribute('aria-valuetext', text)
-    range.style.setProperty('--frac', String((value - min) / (max - min)))
-    range.style.setProperty('--def', String(clamp((baseline(id) - min) / (max - min), 0, 1)))
+    range.style.setProperty('--frac', String((value - min) / (max - min || 1)))
+    range.style.setProperty('--def', String(clamp((original - min) / (max - min || 1), 0, 1)))
     if (archive) {
       el('archiveValue').textContent = text
       const near = stops.reduce((a, b) =>
@@ -495,13 +548,13 @@ function slider(
       )
       for (const stop of stops) stop.setAttribute('aria-pressed', String(stop === near))
     } else if (val) val.textContent = text
-    const edited = isEdited(id)
+    const edited = value !== original
     if (mod) mod.hidden = !edited
     if (reset) reset.hidden = !edited
   }
-  input.oninput = () => setValue(id, input.valueAsNumber)
-  input.ondblclick = () => resetValue(id)
-  if (reset) reset.onclick = () => resetValue(id)
+  input.oninput = () => source.set(input.valueAsNumber)
+  input.ondblclick = source.reset
+  if (reset) reset.onclick = source.reset
   if (val) {
     const label = val
     label.onclick = () => {
@@ -509,7 +562,7 @@ function slider(
       box.type = 'text'
       box.className = 'val'
       box.inputMode = 'decimal'
-      box.value = unit(state[id])
+      box.value = unit(source.value())
       box.setAttribute('aria-label', 'Type a value for ' + node.querySelector('label')!.textContent)
       label.replaceWith(box)
       box.focus()
@@ -522,7 +575,7 @@ function slider(
         box.replaceWith(label)
         if (commit && parsed !== undefined) {
           const snapped = Math.round(clamp(parsed, min, max) / step) * step
-          setValue(id, Number(snapped.toFixed(4)))
+          source.set(Number(snapped.toFixed(4)))
         } else sync()
         if (refocus) label.focus()
       }
@@ -541,8 +594,7 @@ function slider(
     }
   }
   el(slot).append(node)
-  sliders.set(id, sync)
-  parts.set(id, { node, input, val })
+  return { node, input, val, sync }
 }
 const percent = (v: number) => Math.round(100 * v) + '%'
 const signed = (v: number, digits = 0) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(digits)
@@ -558,6 +610,176 @@ slider('lens', 'Focal length', 'focus', 24, 120, 1, (v) => v + ' mm', 'slot-lens
 slider('exposure', 'Exposure', 'sun-medium', -2, 2, 0.1, (v) => signed(v, 1) + ' EV', 'slot-lens')
 slider('aperture', 'Aperture', 'aperture', 1.4, 16, 0.1, (v) => 'ƒ/' + v.toFixed(1), 'slot-lens')
 slider('archiveCondition', 'Archive condition', 'film', 0, 1, 0.01, archiveLabel, 'slot-archive')
+
+// Keep the selected station and coordinated pose while switching aircraft.
+// The scene owns each person's overrides, including any gaze chosen in the view.
+const selectedStation = new Map<string, CrewStation>()
+let station: CrewStation = stationsFor(model.id)[0]
+let crewEdited = false
+const crewPreset = el<HTMLSelectElement>('crewPreset')
+const crewMask = el<HTMLSelectElement>('crewMask')
+const crewVisible = el<HTMLInputElement>('crewVisible')
+const crewVisor = el<HTMLInputElement>('crewVisor')
+const expression = segmented('crewExpression')
+const portrait = el<HTMLButtonElement>('crewPortrait')
+const lookAt = el<HTMLButtonElement>('crewLook')
+const resetStation = el<HTMLButtonElement>('resetStation')
+let stationButtons: HTMLButtonElement[] = []
+function configureCrew() {
+  const slots = stationsFor(model.id)
+  station = selectedStation.get(model.id) ?? slots[0]
+  const choices = presetsFor(model.id)
+  crewPreset.replaceChildren(...choices.map((name) => new Option(name, name)))
+  crewPreset.value = viewer?.crewPresetName() ?? choices[0]
+  el('crewMaskRow').hidden = model.id === 'uh1h'
+  el('crewVisorLabel').textContent = hardHelmet(model.id) ? 'Visor up' : 'Goggles up'
+  stationButtons = slots.map((name) => {
+    const button = document.createElement('button')
+    button.textContent = name
+    button.onclick = () => {
+      gaze.cancel()
+      station = name
+      selectedStation.set(model.id, station)
+      syncCrew()
+      if (preset.value === 'portrait' && crewVisible.checked) framePerson()
+    }
+    return button
+  })
+  el('crewStations').replaceChildren(...stationButtons)
+}
+const originalPose = (name = station) => defaultCrewPose(name, crewPreset.value as CrewPreset, model.id)
+const crewPose = (name = station) => viewer?.crewPose(name) ?? originalPose(name)
+function setCrew(patch: Partial<CrewPose>) {
+  photoJob?.abort()
+  viewer?.editCrew(station, patch)
+  syncCrew()
+}
+function crewSlider(key: keyof typeof crewLimits, label: string, icon: string, slot: string) {
+  const { min, max } = crewRange(station, key, model.id)
+  const strength = crewLimits[key] === 1
+  return bindSlider(
+    'crew-' + key,
+    label,
+    icon,
+    min,
+    max,
+    strength ? 0.01 : 1,
+    strength ? percent : key === 'age' ? (v) => v + ' yr' : (v) => signed(v) + '°',
+    slot,
+    strength,
+    {
+      range: () => crewRange(station, key, model.id),
+      value: () => crewPose()[key],
+      original: () => originalPose()[key],
+      set: (value) => setCrew({ [key]: value }),
+      reset: () => setCrew({ [key]: originalPose()[key] }),
+    },
+  )
+}
+const lean = crewSlider('lean', 'Lean forward', 'rotate-3d', 'slot-body')
+const sideLean = crewSlider('sideLean', 'Lean sideways', 'compass', 'slot-body')
+const twist = crewSlider('twist', 'Torso twist', 'rotate-3d', 'slot-body')
+const intensity = crewSlider('intensity', 'Intensity', 'sliders-horizontal', 'slot-intensity')
+const crewSliders = [
+  lean,
+  sideLean,
+  twist,
+  intensity,
+  crewSlider('yaw', 'Head turn', 'compass', 'slot-head'),
+  crewSlider('pitch', 'Head tilt', 'rotate-3d', 'slot-head'),
+  crewSlider('eyeYaw', 'Eyes left / right', 'eye', 'slot-gaze'),
+  crewSlider('eyePitch', 'Eyes up / down', 'eye', 'slot-gaze'),
+  crewSlider('age', 'Age', 'clock-3', 'slot-appearance'),
+  crewSlider('fatigue', 'Fatigue', 'eye', 'slot-appearance'),
+  crewSlider('perspiration', 'Perspiration', 'droplets', 'slot-appearance'),
+  crewSlider('grime', 'Grime', 'wind', 'slot-appearance'),
+]
+function syncCrew() {
+  crewEdited = crewPreset.selectedIndex > 0
+  const slots = stationsFor(model.id)
+  const pose = crewPose()
+  for (const [i, button] of stationButtons.entries()) {
+    const name = slots[i]
+    const current = crewPose(name)
+    const initial = originalPose(name)
+    const edited = (Object.keys(initial) as (keyof CrewPose)[]).some((key) => current[key] !== initial[key])
+    button.setAttribute('aria-pressed', String(name === station))
+    button.classList.toggle('modified', edited)
+    button.classList.toggle('absent', !current.visible)
+    button.title = [name, !current.visible && 'Hidden', edited && 'Edited'].filter(Boolean).join(' · ')
+    if (name === station) resetStation.disabled = !edited
+    crewEdited ||= edited
+  }
+  const title = identityName(crewIdentity(model.id, station))
+  el('crewIdentity').textContent = title.startsWith('Illustrative')
+    ? title
+    : title + ' · portrait interpretation'
+  crewMask.value = pose.mask
+  crewVisible.checked = pose.visible
+  portrait.disabled = lookAt.disabled = !pose.visible
+  crewVisor.checked = pose.visorUp
+  expression.value = pose.expression
+  intensity.node.hidden = pose.expression === 'neutral'
+  twist.node.hidden = !canTwist(station, model.id)
+  for (const control of crewSliders) control.sync()
+  syncDock()
+}
+crewPreset.onchange = () => {
+  gaze.cancel()
+  photoJob?.abort()
+  viewer?.crewPreset(crewPreset.value as CrewPreset)
+  syncCrew()
+}
+resetStation.onclick = () => {
+  gaze.cancel()
+  photoJob?.abort()
+  viewer?.resetCrew(station)
+  syncCrew()
+}
+crewVisible.onchange = () => {
+  gaze.cancel()
+  setCrew({ visible: crewVisible.checked })
+  if (crewVisible.checked && preset.value === 'portrait') framePerson()
+}
+crewMask.onchange = () => setCrew({ mask: crewMask.value as CrewPose['mask'] })
+crewVisor.onchange = () => setCrew({ visorUp: crewVisor.checked })
+expression.onchange = () => setCrew({ expression: expression.value as CrewPose['expression'] })
+// A fully expanded phone sheet covers the camera and leaves no room to pick a target.
+function revealCrewView() {
+  if (!upright.matches || sheet !== 'full') return
+  sheet = 'half'
+  layout()
+}
+function framePerson() {
+  if (!viewer) return
+  gaze.cancel()
+  revealCrewView()
+  clearFocus()
+  viewer.portrait(station)
+  preset.value = 'portrait'
+  update(false, 'keepView')
+}
+portrait.onclick = framePerson
+const gaze = crewGaze(canvas, el('crewReticle'), {
+  pose: crewPose,
+  edit: setCrew,
+  pick(x, y) {
+    photoJob?.abort()
+    viewer?.crewLookAt(station, x, y)
+    syncCrew()
+  },
+  changed(active) {
+    lookAt.setAttribute('aria-pressed', String(active))
+    lookAt.querySelector('span')!.textContent = active ? 'Cancel' : 'Look at'
+    const hint = el('crewTargetHint')
+    hint.hidden = !active
+    if (active) {
+      revealCrewView()
+      hint.scrollIntoView({ block: 'nearest' })
+    }
+  },
+})
+lookAt.onclick = gaze.toggle
 
 // Time of day is dragged along the sun's path across the sky.
 const sunArc = el('sunArc')
@@ -660,7 +882,8 @@ const preset = {
   set value(next: string) {
     viewChoice = next
     for (const b of viewButtons) b.setAttribute('aria-pressed', String(b.dataset.view === next))
-    el('viewState').textContent = next === 'custom' ? 'Free orbit' : next === 'random' ? 'Random' : ''
+    el('viewState').textContent =
+      next === 'portrait' ? station : next === 'custom' ? 'Free orbit' : next === 'random' ? 'Random' : ''
   },
 }
 preset.value = 'formation'
@@ -802,7 +1025,7 @@ weatherButtons.forEach(
 const view = el('view')
 const readout = el('readout')
 readout.innerHTML = '<span></span><span></span>'
-const tabNames = ['sky', 'aircraft', 'look', 'photo'] as const
+const tabNames = ['sky', 'aircraft', 'look', 'photo', 'crew'] as const
 type DockTab = (typeof tabNames)[number]
 type Tab = DockTab | 'tune'
 const tabs = Array.from(el('tabs').querySelectorAll<HTMLButtonElement>('[role=tab]'))
@@ -811,6 +1034,7 @@ function syncDock() {
   const dirty: Record<DockTab, boolean> = {
     sky: edits.anyEdited(skyKeys),
     aircraft: edits.anyEdited(aircraftKeys) || loadout.selectedIndex > 0,
+    crew: crewEdited,
     look:
       state.film !== model.defaults.film ||
       state.archiveCondition !== model.defaults.archiveCondition ||
@@ -910,6 +1134,7 @@ el('closeHints').onclick = () => hints.close()
 const dock = el('dock')
 let tab: Tab = 'sky'
 function selectTab(name: Tab, focus = false) {
+  if (tab === 'crew' && name !== tab) gaze.cancel()
   tab = name
   for (const t of tabs) {
     const on = t.dataset.tab === name
@@ -932,9 +1157,11 @@ function openTab(name: Tab, focus = false) {
   layout()
 }
 for (const t of tabs) {
-  t.onclick = () => openTab(t.dataset.tab as Tab)
+  // Tune remembers its previous tab, which can disappear on an aircraft change.
+  t.onclick = () => openTab(t.hidden ? 'aircraft' : (t.dataset.tab as Tab))
   t.onkeydown = (e) => {
-    const index = tabs.indexOf(t)
+    const available = tabs.filter((button) => !button.hidden)
+    const index = available.indexOf(t)
     const next =
       e.key === 'ArrowRight'
         ? index + 1
@@ -943,12 +1170,12 @@ for (const t of tabs) {
           : e.key === 'Home'
             ? 0
             : e.key === 'End'
-              ? tabs.length - 1
+              ? available.length - 1
               : undefined
     if (next === undefined || e.ctrlKey || e.altKey || e.metaKey) return
     e.preventDefault()
     e.stopPropagation()
-    openTab(tabs[(next + tabs.length) % tabs.length].dataset.tab as Tab, true)
+    openTab(available[(next + available.length) % available.length].dataset.tab as Tab, true)
   }
 }
 function toggleDock() {
@@ -968,6 +1195,7 @@ el('grab').onclick = () => {
 }
 
 function layout() {
+  if (hudHidden || hidden) gaze.cancel()
   const entering = isPhoto && !wasPhoto,
     leaving = !isPhoto && wasPhoto
   wasPhoto = isPhoto
@@ -1014,6 +1242,13 @@ function resetCamera() {
   viewer?.reset()
 }
 const resetters: Record<DockTab, () => void> = {
+  crew() {
+    gaze.cancel()
+    photoJob?.abort()
+    crewPreset.selectedIndex = 0
+    viewer?.resetCrew()
+    syncCrew()
+  },
   sky() {
     edits.reset(skyKeys)
     update(false, 'keepView')
@@ -1175,6 +1410,11 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog.open) return
+  if (e.key === 'Escape' && gaze.active) {
+    e.preventDefault()
+    gaze.cancel()
+    return
+  }
   if (e.key === 'Backspace' || e.key === '+' || e.key === '=' || e.key === '-') {
     if (e.defaultPrevented || e.isComposing) return
     if (
@@ -1218,14 +1458,17 @@ window.addEventListener('keydown', (e) => {
     return
   }
   const key = e.key.toLowerCase()
-  if (key >= '1' && key <= '5' && key.length === 1 && !e.shiftKey) {
+  const shortcut = tabs.find(
+    (t) => !t.hidden && t.getAttribute('aria-keyshortcuts')?.split(' ').includes(key),
+  )
+  if (shortcut && !e.shiftKey) {
     if (
       e.target instanceof HTMLElement &&
       e.target.matches('input:not([type=range]):not([type=checkbox]),select,textarea')
     )
       return
     e.preventDefault()
-    if (!e.repeat) openTab(Number(key) === 5 ? 'tune' : tabNames[Number(key) - 1])
+    if (!e.repeat) openTab(shortcut.dataset.tab as Tab)
     return
   }
   if (key === 'f' || key === 'c') {
@@ -1270,6 +1513,7 @@ window.addEventListener('resize', dimensions)
 // is requested. The same routes work in the offline HTML and on Pages.
 let started = false
 function navigate() {
+  gaze.cancel()
   if (hints.open) hints.close()
   const next = selectedModel()
   // The collection hides the viewer without invalidating its WebGL scene.
@@ -1336,6 +1580,7 @@ function startViewer() {
   )
     .then(async (scene) => {
       viewer = scene
+      syncCrew()
       if (loadout.selectedIndex > 0) viewer.setLoadout(loadout.selectedIndex)
       el('renderChoice').hidden = !viewer.canTrace
       layout()

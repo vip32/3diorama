@@ -161,7 +161,8 @@ export function cockpit(parent: T.Group) {
     armour,
   ).name = 'Head armour'
   // Tub walls inside the sill, floor, coaming deck and the rear bulkhead.
-  const floor = 0.06
+  // Recess the floor below the rudder bar and heel troughs.
+  const floor = -0.21
   for (const s of [-1, 1]) {
     mesh(
       grid(40, 6, (u, v) => {

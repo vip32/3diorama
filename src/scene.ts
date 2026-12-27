@@ -15,6 +15,8 @@ import { cloudTransmittance } from './cloudShadow'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
+import { crewSession, stationsFor, type CrewStation, type CrewPose, type CrewPreset } from './crew'
+import { aircraftCrew } from './crewPortrait'
 import { mountLoadouts } from './loadouts'
 import { aircraftFinish, buildFinish, weatheringLevels } from './finish'
 import { aircraftShadows, highCloud, shadowResponse } from './shadows'
@@ -529,6 +531,10 @@ export async function makeScene(
   })
   const probe = new T.CubeCamera(0.77, 13, shell)
   let canopy: Hood
+  const savedCrew = new Map<string, ReturnType<typeof crewSession>>()
+  let crew: ReturnType<typeof crewSession>
+  let stations: ReturnType<typeof aircraftCrew> | undefined
+  let portraitStation: CrewStation | undefined
   let pilot: T.Object3D
   let applyLoadout: ReturnType<typeof mountLoadouts>
   let loadoutIndex = 0
@@ -627,15 +633,19 @@ export async function makeScene(
     queued = 0
   const focusPoint = new T.Vector3()
   let focussed = false
-  function visible(part: T.Object3D | null): boolean {
-    return !part || (part.visible && visible(part.parent))
+  function visible(part: T.Object3D | null, excluded?: T.Object3D): boolean {
+    return !part || (part !== excluded && part.visible && visible(part.parent, excluded))
   }
-  function focus(x: number, y: number) {
+  function pickRay(x: number, y: number) {
+    camera.updateMatrixWorld()
     const ray = new T.Raycaster()
     ray.setFromCamera(new T.Vector2(x, y), camera)
     // Raycaster distances are radial. Clip against the same plane used for the photograph.
     ray.near = camera.near / ray.ray.direction.dot(camera.getWorldDirection(new T.Vector3()))
-    const hit = ray
+    return ray
+  }
+  function focus(x: number, y: number) {
+    const hit = pickRay(x, y)
       .intersectObject(bank)
       .find((h) => visible(h.object) && h.object.name !== 'Propeller exposure' && h.object !== canopy)
     if (!hit) return false
@@ -887,6 +897,7 @@ export async function makeScene(
   }
   let seatInView: T.Object3D | undefined
   let hiddenCrew: T.Object3D | undefined
+  const clipped = new Set<T.Object3D>()
   const toCamera = new T.Vector3(),
     aft = new T.Vector3()
   function clipForeground() {
@@ -898,8 +909,15 @@ export async function makeScene(
     aft.set(1, 0, 0).applyQuaternion(bank.quaternion)
     const inside = distance < 1.4 && toCamera.dot(aft) > 0.5 ? seatInView : undefined
     if (inside !== hiddenCrew) {
-      if (hiddenCrew) for (const part of hiddenCrew.children) part.visible = true
-      if (inside) for (const part of inside.children) part.visible = part.name === 'Hands on controls'
+      for (const part of clipped) part.visible = true
+      clipped.clear()
+      if (inside)
+        for (const part of inside.children) {
+          if (part.visible && part.name !== 'Hands on controls') {
+            clipped.add(part)
+            part.visible = false
+          }
+        }
       hiddenCrew = inside
       renderer.shadowMap.needsUpdate = true
     }
@@ -956,6 +974,12 @@ export async function makeScene(
     for (const image of textures) image.dispose()
     bank.clear()
     bank.add(aircraft)
+    portraitStation = undefined
+    const previous = savedCrew.get(next.id)
+    crew = previous ?? crewSession(next.id)
+    savedCrew.set(next.id, crew)
+    stations = aircraftCrew(aircraft, next.id)
+    if (previous) for (const station of stationsFor(next.id)) stations(station).apply(crew.pose(station))
     pilot = aircraft.getObjectByName('Pilot')!
     loadoutIndex = 0
     applyLoadout = selectFit
@@ -1028,6 +1052,7 @@ export async function makeScene(
   let offset: CameraOffset | undefined
   // Distances are derived from the sensor gate and the framing of each lens.
   function preset(name: string, cameraOffset?: CameraOffset) {
+    portraitStation = undefined
     angle = name
     offset = cameraOffset
     state.lens = angle === 'formation' && !offset ? model.defaults.lens : model.views[angle][4]
@@ -1038,18 +1063,57 @@ export async function makeScene(
   function reset() {
     preset('formation')
   }
+  function poseChanged(station?: CrewStation) {
+    if (!stations) return
+    for (const slot of station ? [station] : stationsFor(model.id)) stations(slot).apply(crew.pose(slot))
+    renderer.shadowMap.needsUpdate = true
+    shellKey = ''
+    if (initial && portraitStation && (!station || station === portraitStation)) frame()
+    interactive()
+    invalidate()
+  }
+  function portrait(station: CrewStation) {
+    if (!stations) return
+    angle = 'pilot'
+    offset = undefined
+    portraitStation = station
+    state.lens = stations(station).framing().lens
+    clearFocus()
+    frame()
+    project()
+  }
+  function crewLookAt(station: CrewStation, x: number, y: number) {
+    if (!stations) return
+    const slot = stations(station)
+    const ray = pickRay(x * 2 - 1, 1 - y * 2)
+    const hit = ray
+      .intersectObject(bank)
+      .find(
+        ({ object }) =>
+          visible(object, slot.person) && object !== canopy && object.name !== 'Propeller exposure',
+      )
+    // A panorama supplies only a direction. A distant point on its ray
+    // avoids parallax when the target is picked from a close portrait.
+    const point = hit?.point ?? ray.ray.at(10000, new T.Vector3())
+    crew.lookAt(station, slot.direction(point))
+    poseChanged(station)
+  }
   function frame() {
     // The close views focus on the instruments or the crew through the glazing.
     const rear = angle === 'rearInstruments'
     const instruments = angle === 'instruments' || rear
     seatInView = rear ? bank.getObjectByName('Backseater') : instruments ? pilot : undefined
-    controls.minDistance = instruments ? 0.1 : 2
+    const portrait = portraitStation && stations?.(portraitStation).framing()
+    controls.minDistance = instruments ? 0.1 : portrait ? 0.34 : 2
     camera.up.set(0, 1, 0)
     if (instruments) camera.up.applyQuaternion(bank.quaternion)
     controls.target.set(...model.target)
     const freeW = width - inset,
       freeH = height - vertical
-    const [az, elev, span, extent, nominalLens] = model.views[angle]
+    const [az, elev, nominalSpan, nominalHeight, lens] = model.views[angle]
+    const span = portrait?.span ?? nominalSpan
+    const extent = portrait?.height ?? nominalHeight
+    const nominalLens = portrait?.lens ?? lens
     if (angle === 'cockpit') {
       controls.target.set(...model.cockpit).applyQuaternion(bank.quaternion)
     }
@@ -1059,7 +1123,8 @@ export async function makeScene(
       const panel = bank.getObjectByName(rear ? 'Rear instrument panel' : 'Instrument panel')!
       panel.localToWorld(controls.target.set(0, 0.034 + rise, 0))
     }
-    if (angle === 'pilot') {
+    if (portrait) controls.target.copy(portrait.centre)
+    else if (angle === 'pilot') {
       // Aim in the pilot's seat frame, including the Phantom's nested cockpit.
       pilot.localToWorld(controls.target.set(-0.055, 0.432, 0.055))
     }
@@ -1074,7 +1139,8 @@ export async function makeScene(
       Math.PI / 2 - elev - (offset?.elevation ?? 0),
       az + (offset?.bearing ?? 0),
     )
-    if (angle === 'underside' || angle === 'pilot' || instruments) axis.applyQuaternion(bank.quaternion)
+    if (portrait) axis.copy(portrait.axis)
+    else if (angle === 'underside' || angle === 'pilot' || instruments) axis.applyQuaternion(bank.quaternion)
     if (angle !== 'cockpit' && angle !== 'pilot' && !instruments) {
       const right = new T.Vector3().crossVectors(camera.up, axis).normalize()
       const up = new T.Vector3().crossVectors(axis, right)
@@ -1292,6 +1358,22 @@ export async function makeScene(
     settled,
     canTrace,
     calibration,
+    crewPose: (name: CrewStation) => crew.pose(name),
+    crewPresetName: () => crew.preset(),
+    portrait,
+    crewLookAt,
+    editCrew(station: CrewStation, patch: Partial<CrewPose>) {
+      crew.edit(station, patch)
+      poseChanged(station)
+    },
+    crewPreset(name: CrewPreset) {
+      crew.select(name)
+      poseChanged()
+    },
+    resetCrew(station?: CrewStation) {
+      crew.reset(station)
+      poseChanged(station)
+    },
     setLoadout(index: number) {
       if (!applyLoadout || index === loadoutIndex) return
       applyLoadout(index)

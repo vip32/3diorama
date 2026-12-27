@@ -2,9 +2,34 @@ import * as T from 'three'
 import { assemble } from './flightKit'
 import { grid, paint, workshop, type P } from './geometry'
 import { pan } from './uh1hShape'
+import type { Grip } from './crewContacts'
 
 const { PI, cos, sin } = Math
-const station = 3.69
+const station = 3.69,
+  gun = 1.323
+const support = 0.665,
+  railZ = 1.197,
+  railRadius = 0.069
+const seatY = 1.15,
+  seatZ = 0.717
+
+// Both installations rotate with their occupants. A positive hand index is
+// always the wearer's left, even in the starboard doorway.
+function bar(hand: number, dy: number): P {
+  return [hand * 0.1, gun + dy, 1.02]
+}
+const gripRadius = 0.016
+export const doorStation = {
+  position: (side: number): P => [station, seatY, side * seatZ],
+  grip(hand: number): Grip {
+    const local = (dy: number): P => {
+      const [x, y, z] = bar(hand, dy)
+      return [seatZ - z, y - seatY, x]
+    }
+    return { start: local(-0.031), end: local(0.059), radius: gripRadius }
+  },
+  foot: { x: seatZ - railZ, y: support - seatY, radius: railRadius },
+}
 
 // The two guns are handed alike. Rotate the complete installation so the
 // feed stays on the gunner's left and the canvas catcher on the right.
@@ -23,12 +48,10 @@ function mount(s: number) {
   const canvas = paint('#857e59', 0.88, 0.03)
   const trim = paint('#76704f', 0.78, 0.07)
   const yellow = paint('#d4ad46', 0.67, 0.11)
-  const support = 0.665
   const pivot = 1.473
-  const gun = 1.323
 
   // The rolled cross tube is carried on two curved saddles under the doorway.
-  rod([-0.256, support, 1.197], [0.256, support, 1.197], 0.069, olive, 0.069, 24)
+  rod([-0.256, support, railZ], [0.256, support, railZ], railRadius, olive, railRadius, 24)
   for (const a of [-1, 1]) {
     const x = 0.232 * a
     const base = (u: number, v: number, h: number): P => {
@@ -189,15 +212,15 @@ function mount(s: number) {
       [
         [a * 0.02, gun, 1.114],
         [a * 0.09, gun + 0.066, 1.078],
-        [a * 0.1, gun + 0.063, 1.02],
-        [a * 0.1, gun - 0.031, 1.02],
+        bar(a, 0.063),
+        bar(a, -0.031),
         [a * 0.09, gun - 0.026, 1.08],
         [a * 0.02, gun, 1.115],
       ],
       0.009,
       parker,
     )
-    rod([a * 0.1, gun - 0.031, 1.02], [a * 0.1, gun + 0.059, 1.02], 0.016, black)
+    rod(bar(a, -0.031), bar(a, 0.059), gripRadius, black)
     for (const z of [1.144, 1.182, 1.264, 1.379, 1.47])
       rod([a * 0.037, gun - 0.006, z], [a * 0.043, gun - 0.006, z], 0.007, steel, 0.007, 8)
   }
