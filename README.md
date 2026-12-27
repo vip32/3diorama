@@ -83,6 +83,7 @@ Choose **Aircraft → Loadout** to change the stores on the current aircraft. Tr
 | F-8E | Four Sidewinders | One on each upper rail or empty rails |
 | F-105D | Sixteen M117s | Six M117s and two 450 US gal tanks, or empty racks |
 | A-1H | Six bombs and two tanks | Bombs only, tanks only or empty racks |
+| UH-1H | Slick with two M60D door guns | M21 study or Bushranger with twin M60s at each door. Both add two M134 miniguns and two seven-tube M158 pods. |
 
 These are still poses. The Stuka and Phantom hold their released bombs in place relative to the aircraft. Alternate fits illustrate possible configurations and different moments in flight. They do not establish the load carried by a particular serial on a particular date.
 
@@ -434,6 +435,10 @@ The [rotor head, blade sections and stabilizer bar](src/uh1hRotors.ts) follow [N
 A [D Troop photograph of 224](https://www.centaursinvietnam.org/WarStories/WarStoryPhotos/PinballWizard224TayNinh.jpg) shows the parked wipers and roof fittings. The [Army manual’s ventilation diagram and description](https://milviz.com/Online_products/Manuals/UH-1H_Flight_Manual.pdf#page=59), [lighting section](https://milviz.com/Online_products/Manuals/UH-1H_Flight_Manual.pdf#page=62) and [general arrangement](https://milviz.com/Online_products/Manuals/UH-1H_Flight_Manual.pdf#page=73) guide the four air scoops, separate pitot and aerials, coloured and white position lights, searchlight and landing light. Their precise positions and the hole spacing in the chin-window frames are estimates.
 
 The [flight manual, figures 2-3 through 2-5](https://milviz.com/Online_products/Manuals/UH-1H_Flight_Manual.pdf#page=76) guides the [flight deck](src/uh1hPanel.ts) and armoured seats. The [four crew](src/uh1hCrew.ts) wear [SPH-4 helmets](https://www.awm.gov.au/collection/C988499) with boom microphones. The [M23 mounts and M60D door guns](src/uh1hDoors.ts), seat arrangement, crew poses, instrumentation, radio fit and small service stencils are representative.
+
+**Aircraft → Loadout** defaults to **Slick**, the fit in the static GLB. **Gunship · M21 study** keeps the single M60D at each door. [Greg Goebel’s photograph](https://en.wikipedia.org/wiki/File:Avhuey_05.jpg) shows the armament on a short-cabin UH-1C. For the [long-cabin installation](src/uh1hGunship.ts), Vietnam photographs of Australian UH-1Hs guide the [forward miniguns and exposed rocket tubes](https://www.awm.gov.au/collection/C385710) and the [floor boxes, curved feed chutes and pods below the rear gun stations](https://www.awm.gov.au/collection/C1127751).
+
+**Bushranger · twin M60s** keeps the miniguns and rockets and replaces both M23 installations with [paired M60s](src/uh1hTwins.ts) on a single post per door. [No. 9 Squadron photographs](https://raafdocumentary.com/no-9-squadron-raaf-iroquois-gunships/) show the curved metal guides and shared cradle. [Norman Cooper’s in-flight view](https://www.awm.gov.au/collection/C284873) shows the open ammunition boxes and two exposed belts. The grips and foot supports fit the existing crew poses. Both gunship studies retain 237’s U.S. Army markings, crew and airframe. Only the slick is documented for 237.
 
 ### Messerschmitt Bf 109 F-2
 

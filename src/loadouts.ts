@@ -7,13 +7,17 @@ import { mountedStukaBomb } from './stuka'
 import { addIl2Rockets } from './ilyushin'
 import { addF105Tanks } from './f105dTanks'
 import { addP51Tanks } from './p51Tanks'
+import { addHueyGunship } from './uh1hGunship'
+import { addTwinDoorGuns } from './uh1hTwins'
 import type { AircraftId } from './settings'
+
+type StoreBuilder = (group: Group, aircraft: Group) => void
 
 export interface Loadout {
   id: string
   label: string
   hide?: (part: Object3D) => boolean
-  add?: (group: Group, aircraft: Group) => void
+  add?: StoreBuilder | StoreBuilder[]
 }
 
 const named =
@@ -56,6 +60,16 @@ export const loadouts: Partial<Record<AircraftId, Loadout[]>> = {
     { id: 'tanks', label: '2 fuel tanks', hide: named('500 lb GP bomb') },
     { id: 'bombs', label: '6 bombs', hide: named('Auxiliary fuel tank') },
     { id: 'empty', label: 'Empty racks', hide: named('500 lb GP bomb', 'Auxiliary fuel tank') },
+  ],
+  uh1h: [
+    { id: 'slick', label: 'Slick · 2 door guns' },
+    { id: 'gunship', label: 'Gunship · M21 study', add: addHueyGunship },
+    {
+      id: 'bushranger',
+      label: 'Bushranger · twin M60s',
+      hide: named('Port M23 and M60D', 'Starboard M23 and M60D'),
+      add: [addHueyGunship, addTwinDoorGuns],
+    },
   ],
   mig21: [
     { id: 'patrol', label: '2 R-3S + centre tank' },
@@ -115,22 +129,29 @@ export function prepareLoadouts(root: Group, choices: Loadout[]) {
     }
     return parts
   })
+  // Both Huey gunships use the same forward guns and rocket pods. Keep
+  // just one copy in the scene and in the baked vertex stream.
+  const built = new Map<StoreBuilder, Group>()
   const additions = choices.map(({ add, label }) => {
-    if (!add) return
-    const group = new Group()
-    group.name = label
-    add(group, root)
-    group.visible = false
-    root.add(group)
-    return group
+    const builders = !add ? [] : Array.isArray(add) ? add : [add]
+    return builders.map((build) => {
+      const existing = built.get(build)
+      if (existing) return existing
+      const group = new Group()
+      group.name = label
+      build(group, root)
+      group.visible = false
+      root.add(group)
+      built.set(build, group)
+      return group
+    })
   })
   let current = 0
   return (index: number) => {
     for (const part of hidden[current]) part.visible = true
     for (const part of hidden[index]) part.visible = false
-    additions.forEach((group, i) => {
-      if (group) group.visible = i === index
-    })
+    for (const group of additions[current]) group.visible = false
+    for (const group of additions[index]) group.visible = true
     current = index
   }
 }

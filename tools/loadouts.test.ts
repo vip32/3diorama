@@ -12,6 +12,7 @@ import { externalStores as fishbed } from '../src/mig21Details'
 import { externalStores as phantom } from '../src/phantomDetails'
 import { sidewinders } from '../src/f8eStores'
 import { tanks } from '../src/p38Tanks'
+import { doorMounts } from '../src/uh1hDoors'
 import type { AircraftId } from '../src/settings'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
@@ -35,6 +36,7 @@ function check(id: AircraftId, build: (root: Group) => void, names: string[], co
     assert.deepEqual(actual, counts[index], id + ' ' + choices[index].id)
     assert(meshes > 0, 'mounting hardware should remain on ' + id)
   }
+  return root
 }
 
 test('jet loadouts keep the correct tanks, rails and pylons', () => {
@@ -122,6 +124,35 @@ test('alternate WWII stores appear only in their respective fits', () => {
     select(0)
     assert.equal(visible(), 0)
     assert(released.visible)
+  }
+})
+
+test('both Huey gunships share external stores and swap complete door stations', () => {
+  const root = check(
+    'uh1h',
+    doorMounts,
+    [
+      'Port M23 and M60D',
+      'Starboard M23 and M60D',
+      'M134 minigun and ammunition feed',
+      'M158 seven-tube rocket pod',
+      'Port twin M60s',
+      'Starboard twin M60s',
+      'M60 door gun',
+    ],
+    [
+      [1, 1, 0, 0, 0, 0, 0],
+      [1, 1, 2, 2, 0, 0, 0],
+      [0, 0, 2, 2, 1, 1, 4],
+    ],
+  )
+  // Hidden duplicates would bloat both the scene and every lighting patch.
+  for (const name of ['M134 minigun and ammunition feed', 'M158 seven-tube rocket pod'])
+    assert.equal(root.getObjectsByProperty('name', name).length, 2)
+  for (const side of ['Port', 'Starboard']) {
+    const station = root.getObjectByName(side + ' twin M60s')!
+    assert.equal(station.getObjectsByProperty('name', 'M60 door gun').length, 2)
+    assert.equal(station.getObjectsByProperty('name', 'Twin pintle and belts').length, 1)
   }
 })
 
