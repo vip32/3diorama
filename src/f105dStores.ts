@@ -115,7 +115,7 @@ function makeStore() {
   return store
 }
 
-function pylonPaint() {
+export function pylonPaint() {
   const p = sheet(2.7, 0.54, 356, 62234)
   p.rect('#aaa89d', 0, 0, 2.7, 0.54)
   p.metal.fillStyle = '#8491cb'

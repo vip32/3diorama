@@ -5,8 +5,10 @@ import { Box3, BoxGeometry, DoubleSide, Group, Mesh, Raycaster, Vector3 } from '
 import { aerials } from '../src/bf110'
 import { cockpit } from '../src/bf110Details'
 import { keel } from '../src/bf110Shape'
-import { applyOcclusion, transferStride } from '../src/occlusion'
-import { bombFit, loadout, rackName } from '../src/bf110Stores'
+import { deflateSync } from 'three/addons/libs/fflate.module.js'
+import { mountLoadouts } from '../src/loadouts'
+import { transferStride } from '../src/occlusion'
+import { bombFit, rackName } from '../src/bf110Stores'
 import { chord, span, tailSpan } from '../src/bf110WingShape'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
@@ -67,15 +69,22 @@ test('changing the Bf 110 fit replaces the rack shadow and restores the original
   root.add(fuselage, wing, rack)
   const next = transferStride * fuselage.geometry.attributes.position.count
   const data = new Uint8Array(2 * next).fill(127)
-  applyOcclusion(root, data)
-  const toggle = loadout(root, new Uint32Array([205, (next + 10) * 256 + 242, (next + 11) * 256 + 68]))
-  assert(toggle(false))
+  const delta = new Uint8Array(data.length)
+  delta[0] = 127 ^ 205
+  delta[next + 10] = 127 ^ 242
+  delta[next + 11] = 127 ^ 68
+  const toggle = mountLoadouts(root, 'bf110', data, (file) => {
+    assert.equal(file, 'bf110-fornebu.bin')
+    return deflateSync(delta)
+  })!
+  toggle(1)
   assert(!rack.visible)
-  assert(!toggle(false))
   assert.equal(fuselage.geometry.getAttribute('color').array[0], 205)
   assert.equal(wing.geometry.getAttribute('color').array[3], 242)
-  assert.equal(data[next + 11], 68)
-  assert(toggle(true))
+  const sky = wing.geometry.getAttribute('blockedSky')
+  assert.equal(sky.getX(1), 68 / 255)
+  toggle(0)
+  assert.equal(sky.getX(1), 127 / 255)
   assert(rack.visible)
   assert(data.every((b) => b === 127))
   assert.equal(wing.geometry.getAttribute('color').array[3], 127)

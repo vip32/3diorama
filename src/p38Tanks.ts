@@ -62,9 +62,12 @@ export function tanks(root: T.Group) {
     const assembly = new T.Group()
     assembly.name = (s > 0 ? 'Port' : 'Starboard') + ' 150 US gal drop tank'
     root.add(assembly)
-    const { mesh, rod, tube, block } = workshop(assembly)
+    const tank = new T.Group()
+    tank.name = '150 US gal drop tank'
+    assembly.add(tank)
+    const body = workshop(tank)
     const z = 1.253 * s
-    mesh(
+    body.mesh(
       grid(92, 56, (u, v) => {
         const x = nose + length * (0.5 - 0.5 * Math.cos(Math.PI * u)),
           r = radius(x)
@@ -73,7 +76,7 @@ export function tanks(root: T.Group) {
       tankSkin(s),
     ).name = 'Pressed tank shell'
     for (const side of [1, -1]) {
-      mesh(
+      body.mesh(
         grid(
           92,
           6,
@@ -92,8 +95,33 @@ export function tanks(root: T.Group) {
         rib,
       ).name = 'Tank flange'
     }
+    const a = 3.59
+    const capY = centre + Math.sqrt(radius(a) ** 2 - 0.108 ** 2)
+    body.rod([a, capY - 0.022, z + 0.099 * s], [a - 0.006, capY + 0.01, z + 0.112 * s], 0.05, rib, 0.047, 28)
+    body.rod(
+      [a - 0.006, capY + 0.009, z + 0.112 * s],
+      [a - 0.007, capY + 0.016, z + 0.115 * s],
+      0.039,
+      metal,
+      0.038,
+      28,
+    )
+    body.block([a - 0.008, capY + 0.018, z + 0.116 * s], [0.046, 0.009, 0.009], rubber, 0.003)
+    // Fuel coupling ahead of the forward shackle.
+    body.tube(
+      [
+        [3.777, centre + radius(3.777) - 0.015, z],
+        [3.776, -0.468, z],
+        [3.854, -0.424, z],
+        [3.863, -0.38, z],
+      ],
+      0.017,
+      rubber,
+    )
+
     // The rack saddle bears on the wing. Each foot reaches the actual
     // curvature of the tank, with paired pads on each side.
+    const { mesh, rod, block } = workshop(assembly)
     const bottom = -0.458
     mesh(
       grid(
@@ -120,28 +148,5 @@ export function tanks(root: T.Group) {
         rod([x, y + 0.021, z + side * 0.134], [x, y - 0.005, z + side * 0.127], 0.029, rubber, 0.033)
       }
     }
-    const a = 3.59
-    const capY = centre + Math.sqrt(radius(a) ** 2 - 0.108 ** 2)
-    rod([a, capY - 0.022, z + 0.099 * s], [a - 0.006, capY + 0.01, z + 0.112 * s], 0.05, rib, 0.047, 28)
-    rod(
-      [a - 0.006, capY + 0.009, z + 0.112 * s],
-      [a - 0.007, capY + 0.016, z + 0.115 * s],
-      0.039,
-      metal,
-      0.038,
-      28,
-    )
-    block([a - 0.008, capY + 0.018, z + 0.116 * s], [0.046, 0.009, 0.009], rubber, 0.003)
-    // Fuel coupling ahead of the forward shackle.
-    tube(
-      [
-        [3.777, centre + radius(3.777) - 0.015, z],
-        [3.776, -0.468, z],
-        [3.854, -0.424, z],
-        [3.863, -0.38, z],
-      ],
-      0.017,
-      rubber,
-    )
   }
 }

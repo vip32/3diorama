@@ -623,3 +623,17 @@ export function buildStuka() {
     Math.PI / 2
   return model
 }
+
+// In the carried position the nose rests inside the swing arms. The
+// suspension lug bridges the narrow gap between the case and the belly.
+export function mountedStukaBomb(group: T.Group, aircraft: T.Group) {
+  const bomb = aircraft.getObjectByName('Released bomb')!.clone()
+  bomb.name = 'Centreline bomb'
+  bomb.position.set(3.78, -0.886, 0)
+  bomb.rotation.z = 0
+  group.add(bomb)
+  const { block, rod } = workshop(group)
+  const steel = paint('#52534a', 0.47, 0.65)
+  block([3.68, -0.7, 0], [0.151, 0.073, 0.068], steel, 0.012).name = 'Suspension lug'
+  rod([3.68, -0.694, -0.053], [3.68, -0.694, 0.053], 0.014, steel)
+}

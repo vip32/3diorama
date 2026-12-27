@@ -3,12 +3,13 @@ import { Canvas, Path2D, createCanvas } from '@napi-rs/canvas'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { Box3, Vector3, Mesh, CanvasTexture, BufferGeometry } from 'three'
 import { validateBytes } from 'gltf-validator'
-import { writeFile, mkdir } from 'node:fs/promises'
+import { deflateSync } from 'three/addons/libs/fflate.module.js'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { skinMap, slopeScale } from '../src/skin'
 import { models } from '../src/models'
-import { rackName } from '../src/bf110Stores'
+import { lightingFile, loadouts, prepareLoadouts } from '../src/loadouts'
 import { bakeOcclusion } from './occlusion'
-import { applyOcclusion } from '../src/occlusion'
+import { applyOcclusion, solidParts, transferSize, transferStride } from '../src/occlusion'
 import assert from 'node:assert/strict'
 
 // Canvas textures use the same metre-coordinate drawing code as the viewer.
@@ -96,20 +97,50 @@ assert(targets.length, 'Unknown model')
 for (const model of targets) {
   console.log('Building', model.name)
   const aircraft = model.build()
-  const ao = bakeOcclusion(aircraft)
-  if (model.id === 'bf110') {
-    // All optional meshes come last. Store just the changed lighting bytes
-    // of the shared airframe, indexed by a 24-bit offset into the main bake.
-    const rack = aircraft.getObjectByName(rackName)!
-    assert.equal(rack, aircraft.children.at(-1))
-    aircraft.remove(rack)
-    const clean = bakeOcclusion(aircraft)
-    aircraft.add(rack)
-    assert(clean.length < 2 ** 24 && clean.length < ao.length)
-    const patch: number[] = []
-    for (let i = 0; i < clean.length; i++) if (clean[i] !== ao[i]) patch.push(i * 256 + clean[i])
-    await writeFile('assets/bf110-fornebu.bin', new Uint32Array(patch))
+  const patchesOnly = process.argv[3] === '--loadouts'
+  const ao = patchesOnly ? await readFile('assets/' + model.occlusion) : bakeOcclusion(aircraft)
+  const choices = loadouts[model.id]
+  if (patchesOnly) {
+    assert(choices, 'No alternate loadouts for ' + model.id)
+    assert.equal(ao.length, transferSize(solidParts(aircraft)), 'Rebuild the base model first')
   }
+  if (choices) {
+    const original = aircraft.children.length
+    const select = prepareLoadouts(aircraft, choices)
+    const parts = solidParts(aircraft)
+    const sizes = parts.map((part) => part.geometry.attributes.position.count * transferStride)
+    const total = transferSize(parts)
+    for (let i = 1; i < choices.length; i++) {
+      const fit = choices[i]
+      console.log('Lighting', fit.label)
+      select(i)
+      const visible = new Set<Mesh>()
+      aircraft.traverseVisible((part) => {
+        if (part instanceof Mesh) visible.add(part)
+      })
+      const baked = bakeOcclusion(
+        aircraft,
+        parts.filter((part) => visible.has(part)),
+      )
+      // Delta against the original bake, in stable vertex order. Hidden
+      // meshes keep their original bytes and appended stores start at zero.
+      const delta = new Uint8Array(total)
+      let src = 0,
+        dest = 0
+      for (const [j, part] of parts.entries()) {
+        const end = dest + sizes[j]
+        if (visible.has(part)) {
+          for (; dest < end; dest++) delta[dest] = baked[src++] ^ (ao[dest] ?? 0)
+        }
+        dest = end
+      }
+      assert.equal(src, baked.length)
+      await writeFile('assets/' + lightingFile(model.id, fit), deflateSync(delta))
+    }
+    select(0)
+    if (aircraft.children.length > original) aircraft.remove(...aircraft.children.slice(original))
+  }
+  if (patchesOnly) continue
   applyOcclusion(aircraft, ao, false)
   await writeFile('assets/' + model.occlusion, ao)
   aircraft.traverse((mesh) => {

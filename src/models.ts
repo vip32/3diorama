@@ -144,7 +144,7 @@ export const models: Model[] = [
     era: 'Winter 1942–43',
     badge: 'cross',
     article:
-      'A dive bomber over the industrial bank of the Volga, moments after release. Worn winter whitewash reveals the darker camouflage beneath. The second crew member faces aft under the long glazed hood.',
+      'A dive bomber over the industrial bank of the Volga. Its centreline cradle swung the bomb clear of the propeller. Worn winter whitewash reveals the darker camouflage beneath. The second crew member faces aft under the long glazed hood.',
     reference: [
       'Ju 87D in the RAF Museum archives',
       'https://www.rafmuseum.org.uk/our-collection/supporting-research/archive-exhibitions/ju-87d/',
@@ -265,7 +265,7 @@ export const models: Model[] = [
     era: '1966',
     badge: 'usaf',
     article:
-      'Four bombs fall away as a Phantom banks over a river valley in central Vietnam. Tan and two shades of green break up the jet’s outline against the forest. Behind the wing, the bare titanium panels around the twin exhausts have darkened with heat.',
+      'A Phantom banks over a river valley in central Vietnam. Tan and two shades of green break up the jet’s outline against the forest. Behind the wing, the bare titanium panels around the twin exhausts have darkened with heat.',
     reference: [
       'F-4C at the National Museum of the U.S. Air Force',
       'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/2929390/mcdonnell-douglas-f-4c-phantom-ii/',
@@ -310,7 +310,7 @@ export const models: Model[] = [
     era: '1966–67',
     badge: 'vpaf',
     article:
-      'A MiG-21PF of the 921st Fighter Regiment turns in towards an American strike formation over the Red River delta, its centreline tank still in place. Ground controllers brought the unpainted fighters in fast from behind for a single pass with two R-3S heat-seeking missiles. Each bare alloy panel has its own tone, and heat has darkened the tail around the afterburner.',
+      'A MiG-21PF of the 921st Fighter Regiment turns in towards an American strike formation over the Red River delta. Ground controllers brought the unpainted fighters in fast from behind for a single pass with two R-3S heat-seeking missiles. Each bare alloy panel has its own tone, and heat has darkened the tail around the afterburner.',
     reference: [
       'MiG-21PF at the National Museum of the U.S. Air Force',
       'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/195970/mikoyan-gurevich-mig-21pf-fishbed-d/',
@@ -354,7 +354,7 @@ export const models: Model[] = [
     era: '1968',
     badge: 'vnaf',
     article:
-      'An F-5A of the 522nd Fighter Squadron banks over the rice fields near Biên Hòa. The black and yellow checks wrap around the rear fuselage. Painted fuel tanks cap the wings, with a silver napalm canister and an olive-drab bomb under each wing.',
+      'An F-5A of the 522nd Fighter Squadron banks over the rice fields near Biên Hòa. The black and yellow checks wrap around the rear fuselage. Painted fuel tanks cap the wings. A 1968 photograph shows a silver napalm canister and an olive-drab bomb below one wing.',
     note: 'The markings follow a profile of 66-9131. The stores are based on a 1968 loading photograph at Biên Hòa. The flight and the pairing of the load with this serial are illustrative.',
     reference: [
       'F-5A at Pearl Harbor Aviation Museum',
@@ -399,7 +399,7 @@ export const models: Model[] = [
     era: '1967',
     badge: 'usaf',
     article:
-      'Checkmate 110 banks over the Gulf of Tonkin on combat air patrol from USS Bon Homme Richard. The variable-incidence wing is down for cruise. Two pale Sidewinders on each side of the fuselage leave the swept wings clear.',
+      'Checkmate 110 banks over the Gulf of Tonkin on combat air patrol from USS Bon Homme Richard. The variable-incidence wing is down for cruise. Y-shaped launchers on the fuselage leave the swept wings clear.',
     note: 'Bureau number 150923 wears VF-211’s chequered rudder, NP tail code and period U.S. national markings. The patrol, pilot and coastline are illustrative.',
     reference: [
       'Crusader at the National Naval Aviation Museum',
@@ -412,7 +412,7 @@ export const models: Model[] = [
     span: 10.8712,
     length: 16.606,
     engine: 'Pratt & Whitney J57-P-20A',
-    configuration: 'Single seat, four Sidewinders',
+    configuration: 'Single seat, variable-incidence wing',
     build: buildCrusader,
     file: 'F-8E-Crusader',
     occlusion: 'f8e.bin',
@@ -444,7 +444,7 @@ export const models: Model[] = [
     era: 'Mid-1960s',
     badge: 'usaf',
     article:
-      'A silver Thunderchief banks over the forested ridges of Laos. Six M117 bombs hang beneath the fuselage, four under each inner wing and one on each outboard pylon. The forward-swept intakes feed a single J75 turbojet.',
+      'A silver Thunderchief banks over the forested ridges of Laos. In the full-load photograph, six M117s hang beneath the fuselage, four under each inner wing and one on each outboard pylon. The forward-swept intakes feed a single J75 turbojet.',
     note: 'The markings and full load follow a USAF photograph of 62-4234. The flight is imagined. Over Vietnam, the inner stations usually carried fuel tanks.',
     reference: [
       'Thunderchief at the Smithsonian',
@@ -457,7 +457,7 @@ export const models: Model[] = [
     span: 10.642,
     length: 19.634,
     engine: 'Pratt & Whitney J75-P-19W',
-    configuration: 'Single seat, sixteen M117 bombs',
+    configuration: 'Single seat, five external stations',
     build: buildThunderchief,
     file: 'F-105D-Thunderchief',
     occlusion: 'f105d.bin',
@@ -489,7 +489,7 @@ export const models: Model[] = [
     era: 'October 1966',
     badge: 'usaf',
     article:
-      'Skyraider 409 of VA-176, the Thunderbolts, flies over the Gulf of Tonkin from USS Intrepid. A red lightning bolt sweeps up the fin from the squadron’s yellow bee. The broad folding wings carry six bombs and a pair of fuel tanks, and the eighteen-cylinder radial leaves dark exhaust trails along the fuselage.',
+      'Skyraider 409 of VA-176, the Thunderbolts, flies over the Gulf of Tonkin from USS Intrepid. A red lightning bolt sweeps up the fin from the squadron’s yellow bee. The broad wings fold just beyond the inner pylons. The eighteen-cylinder radial leaves dark exhaust trails along the fuselage.',
     note: 'The markings depict BuNo 137543 before the squadron’s air combat of 9 October. The load, distant carrier and flight are illustrative.',
     reference: [
       'Skyraider at the National Naval Aviation Museum',
@@ -667,7 +667,7 @@ export const models: Model[] = [
     badge: 'usaaf',
     article:
       'Maj. Richard A. "Pete" Peterson of the 357th Fighter Group shepherds a crippled B-17 home from Hamburg on 25 October 1944. Hurry Home Honey, P-51D-15-NA 44-14868 of the 364th Fighter Squadron, crosses the plain of the Weser in bare metal with the group\'s red and yellow nose, an olive drab anti-glare panel, the codes C5-T and the invasion stripes still under the fuselage.',
-    note: 'William Poveroff photographed the aircraft from the waist window of the B-17 Sugah on that mission. The nose colours are washed out in his photograph and follow other 357th aircraft. The starboard codes, red name and wing insignia placement are reconstructed. The tanks are gone, leaving the racks under the wings. Behind the pilot are the SCR-522 radio and battery.',
+    note: 'William Poveroff photographed the aircraft from the waist window of the B-17 Sugah on that mission. The nose colours are washed out in his photograph and follow other 357th aircraft. The starboard codes, red name and wing insignia placement are reconstructed. The photograph shows empty racks under the wings. The outbound tank option is illustrative. Behind the pilot are the SCR-522 radio and battery.',
     reference: [
       "William Poveroff's photograph of Hurry Home Honey, 25 October 1944",
       'https://commons.wikimedia.org/wiki/File:Hurry_Home_Honey_P-51_inflight.jpg',
@@ -712,7 +712,7 @@ export const models: Model[] = [
     era: 'Early 1944',
     badge: 'usaaf',
     article:
-      'Two long-range tanks hang between the engines of Jeanne as she crosses the Lower Rhine on bomber escort. The shark mouths on the chin intakes and white triangles on the fins belong to Roy Scrutchfield’s KI-R, a P-38J-10-LO of the 55th Fighter Squadron, 20th Fighter Group, based at King’s Cliffe. Each top hat beside the cockpit records an escort mission.',
+      'Jeanne crosses the Lower Rhine on bomber escort. The shark mouths on the chin intakes and white triangles on the fins belong to Roy Scrutchfield’s KI-R, a P-38J-10-LO of the 55th Fighter Squadron, 20th Fighter Group, based at King’s Cliffe. Each top hat beside the cockpit records an escort mission.',
     note: 'The markings of 42-67505 follow period photographs of the unit and published profiles. The script colour, cockpit fittings and tank finish are estimates. This is a representative flight. National markings follow wartime practice.',
     reference: [
       'P-38Js over Europe, scheme D on page 10',
@@ -725,7 +725,7 @@ export const models: Model[] = [
     span: 15.85,
     length: 11.53,
     engine: 'Two Allison V-1710s, -89 and -91',
-    configuration: 'Twin booms, two 150 US gallon drop tanks',
+    configuration: 'Twin booms, centre-section tank racks',
     build: buildP38,
     file: 'P-38J-10-LO',
     occlusion: 'p38.bin',

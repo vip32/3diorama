@@ -2,53 +2,11 @@ import * as T from 'three'
 import { assemble } from './flightKit'
 import { grid, paint, section, workshop } from './geometry'
 import { sheet } from './paint'
-import { solidParts, transferStride } from './occlusion'
 import { rlm65 } from './bf110Paint'
 
 // A separate, removable interpretation of the later C fighter-bomber fit.
 // The whole saddle comes off with the two stores for the Fornebu aircraft.
 export const rackName = 'Fighter-bomber fit'
-// The forward fuselage and wing roots see the saddle when it is fitted.
-// Swap their baked lighting in place, keeping the original GPU buffers.
-// Run after applyOcclusion and before optics adds the two propeller discs.
-export function loadout(root: T.Group, patch: Uint32Array) {
-  const rack = root.getObjectByName(rackName)!
-  const changes: ((loaded: boolean) => void)[] = []
-  let index = 0,
-    base = 0
-  for (const part of solidParts(root)) {
-    const geometry = part.geometry
-    const limit = base + geometry.attributes.position.count * transferStride
-    const start = index
-    while (index < patch.length && patch[index] >>> 8 < limit) index++
-    if (start !== index) {
-      const transfer = geometry.getAttribute('blockedSky') as T.InterleavedBufferAttribute
-      const color = geometry.getAttribute('color')
-      const offsets = patch.subarray(start, index)
-      const origin = base
-      const original = Uint8Array.from(offsets, (entry) => transfer.data.array[(entry >>> 8) - origin])
-      changes.push((loaded) => {
-        for (let i = 0; i < offsets.length; i++) {
-          const local = (offsets[i] >>> 8) - origin
-          const value = loaded ? original[i] : offsets[i] & 255
-          transfer.data.array[local] = value
-          if (local % transferStride === 0)
-            color.array.fill(value, (3 * local) / transferStride, (3 * local) / transferStride + 3)
-        }
-        transfer.data.needsUpdate = true
-        color.needsUpdate = true
-      })
-    }
-    base = limit
-  }
-  if (index !== patch.length) throw Error('Rebuild Bf 110 loadout lighting with npm run model -- bf110.')
-  return (loaded: boolean) => {
-    if (rack.visible === loaded) return false
-    for (const apply of changes) apply(loaded)
-    rack.visible = loaded
-    return true
-  }
-}
 
 const profile = [
   [0, 0.003],

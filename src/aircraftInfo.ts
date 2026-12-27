@@ -117,7 +117,7 @@ export function aircraftInfo(dialog: HTMLDialogElement) {
       dialog.close()
   }
 
-  return (model: Model) => {
+  return (model: Model, loadout?: string) => {
     el('airframe').textContent = model.maker + ' ' + model.name
     el('description').textContent = model.article
     const note = el('note')
@@ -127,6 +127,8 @@ export function aircraftInfo(dialog: HTMLDialogElement) {
     el<HTMLAnchorElement>('reference').href = model.reference[1]
     el('engine').textContent = model.engine
     el('configuration').textContent = model.configuration
+    el('loadoutLabel').hidden = el('currentLoadout').hidden = !loadout
+    el('currentLoadout').textContent = loadout ?? ''
     el('spanLabel').textContent = model.rotors ? 'Rotor diameter' : 'Wingspan'
     el('span').textContent = (model.rotors?.diameter ?? model.span).toFixed(2) + ' m'
     el('lengthLabel').textContent = model.rotors ? 'Length as posed' : 'Length'

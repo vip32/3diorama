@@ -49,6 +49,7 @@ import {
   Sparkles,
 } from 'lucide'
 import { makeScene } from './scene'
+import { loadouts } from './loadouts'
 import { aircraftInfo } from './aircraftInfo'
 import { panelEdits } from './panelEdits'
 import { dayPhase, sunHeight, timeAtElevation } from './sunPath'
@@ -177,7 +178,10 @@ function identify() {
     era: model.era,
   }
   for (const [id, value] of Object.entries(labels)) el(id).textContent = value
-  updateInfo(model)
+  const choices = loadouts[model.id] ?? []
+  el('loadoutRow').hidden = !choices.length
+  loadout.replaceChildren(...choices.map((fit) => new Option(fit.label, fit.id)))
+  selectLoadout(savedLoadouts.get(model.id) ?? 0)
   const siblings = modelsInCollection(models, model.collection)
   el('switchName').textContent = model.name
   el('switchCount').textContent = siblings.indexOf(model) + 1 + ' / ' + siblings.length
@@ -185,8 +189,6 @@ function identify() {
   const rear = el<HTMLButtonElement>('rearInstruments')
   rear.hidden = rear.disabled = !model.views.rearInstruments
   parts.get('dive')!.node.hidden = !model.adjustableDive
-  el('bf110Loadout').hidden = model.id !== 'bf110'
-  if (model.id === 'bf110') viewer?.setBf110Stores(bf110Fit.value === 'study')
 }
 function changeModel(next: Model) {
   if (!viewer || model === next) return
@@ -336,11 +338,20 @@ function selectFilm(style: FilmStyle) {
   syncDock()
   syncPanel?.()
 }
-const bf110Fit = el<HTMLSelectElement>('bf110Fit')
-bf110Fit.onchange = () => {
-  if (model.id !== 'bf110') return
+const loadout = el<HTMLSelectElement>('loadout')
+const savedLoadouts = new Map<Model['id'], number>()
+function selectLoadout(index: number) {
+  const fit = loadouts[model.id]?.[index]
+  if (fit) {
+    viewer?.setLoadout(index)
+    loadout.selectedIndex = index
+    savedLoadouts.set(model.id, index)
+  }
+  updateInfo(model, fit?.label)
+}
+loadout.onchange = () => {
   clearFocus()
-  viewer?.setBf110Stores(bf110Fit.value === 'study')
+  selectLoadout(loadout.selectedIndex)
   syncDock()
 }
 const guides = el<HTMLInputElement>('guides')
@@ -799,7 +810,7 @@ const tabs = Array.from(el('tabs').querySelectorAll<HTMLButtonElement>('[role=ta
 function syncDock() {
   const dirty: Record<DockTab, boolean> = {
     sky: edits.anyEdited(skyKeys),
-    aircraft: edits.anyEdited(aircraftKeys) || (model.id === 'bf110' && bf110Fit.value !== 'study'),
+    aircraft: edits.anyEdited(aircraftKeys) || loadout.selectedIndex > 0,
     look:
       state.film !== model.defaults.film ||
       state.archiveCondition !== model.defaults.archiveCondition ||
@@ -1008,9 +1019,9 @@ const resetters: Record<DockTab, () => void> = {
     update(false, 'keepView')
   },
   aircraft() {
-    if (model.id === 'bf110') {
-      bf110Fit.value = 'study'
-      viewer?.setBf110Stores(true)
+    if (loadout.selectedIndex > 0) {
+      clearFocus()
+      selectLoadout(0)
     }
     edits.reset(aircraftKeys)
     update(false, 'keepView')
@@ -1325,6 +1336,7 @@ function startViewer() {
   )
     .then(async (scene) => {
       viewer = scene
+      if (loadout.selectedIndex > 0) viewer.setLoadout(loadout.selectedIndex)
       el('renderChoice').hidden = !viewer.canTrace
       layout()
       await rendering()

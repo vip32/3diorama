@@ -15,7 +15,7 @@ import { cloudTransmittance } from './cloudShadow'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
-import { applyOcclusion } from './occlusion'
+import { mountLoadouts } from './loadouts'
 import { aircraftFinish, buildFinish, weatheringLevels } from './finish'
 import { aircraftShadows, highCloud, shadowResponse } from './shadows'
 import salient from '../assets/salient.png'
@@ -29,7 +29,6 @@ import barbarossa from '../assets/barbarossa.webp'
 import strips from '../assets/fields.webp'
 import kanal from '../assets/kanal.webp'
 import boulonnais from '../assets/boulonnais.webp'
-import { loadout } from './bf110Stores'
 import oslofjord from '../assets/oslofjord.webp'
 import fjordwater from '../assets/fjordwater.webp'
 import rhine from '../assets/rhine.webp'
@@ -531,8 +530,8 @@ export async function makeScene(
   const probe = new T.CubeCamera(0.77, 13, shell)
   let canopy: Hood
   let pilot: T.Object3D
-  let bf110Stores: ReturnType<typeof loadout> | undefined
-  let storesVisible = true
+  let applyLoadout: ReturnType<typeof mountLoadouts>
+  let loadoutIndex = 0
   const finish = aircraftFinish()
   let rotorExposure: RotorExposure | undefined
   let setOptics: ReturnType<typeof optics>
@@ -723,7 +722,7 @@ export async function makeScene(
       uniforms.infrared.value,
       uniforms.reconnaissance.value,
       model.id,
-      storesVisible,
+      loadoutIndex,
       skyKey,
       shellKey,
       skyInputs(state),
@@ -935,7 +934,8 @@ export async function makeScene(
   function mount(next: Model) {
     // Live tuning can raise any weathering level, so the finish is always adjustable.
     const aircraft = buildFinish(true, next.build)
-    applyOcclusion(aircraft, embeddedBytes(maps['../assets/' + next.occlusion]))
+    const read = (file: string) => embeddedBytes(maps['../assets/' + file])
+    const selectFit = mountLoadouts(aircraft, next.id, read(next.occlusion), read)
     shadows.mount(aircraft)
     finish.mount(aircraft)
     // Only keep one aircraft resident. The environment and its render targets
@@ -957,11 +957,8 @@ export async function makeScene(
     bank.clear()
     bank.add(aircraft)
     pilot = aircraft.getObjectByName('Pilot')!
-    storesVisible = true
-    bf110Stores =
-      next.id === 'bf110'
-        ? loadout(aircraft, new Uint32Array(embeddedBytes(maps['../assets/bf110-fornebu.bin']).buffer))
-        : undefined
+    loadoutIndex = 0
+    applyLoadout = selectFit
     model = next
     const side = Math.ceil(Math.max(model.span, model.length) * 0.53)
     Object.assign(sun.shadow.camera, { left: -side, right: side, top: side, bottom: -side })
@@ -995,10 +992,13 @@ export async function makeScene(
     rotorExposure = model.rotors?.exposure(aircraft)
     setOptics = optics(aircraft, dome.texture, probe, model)
     shellKey = ''
+    updateOutline(aircraft)
+  }
+  function updateOutline(aircraft: T.Object3D) {
     outline.length = 0
     aircraft.updateWorldMatrix(true, true)
     const unbank = bank.quaternion.clone().invert()
-    aircraft.traverse((part) => {
+    aircraft.traverseVisible((part) => {
       if (!(part instanceof T.Mesh) || part.name === 'Propeller exposure') return
       const position = part.geometry.attributes.position
       for (let i = 0; i < position.count; i += 29)
@@ -1292,9 +1292,13 @@ export async function makeScene(
     settled,
     canTrace,
     calibration,
-    setBf110Stores(visible: boolean) {
-      if (!bf110Stores?.(visible)) return
-      storesVisible = visible
+    setLoadout(index: number) {
+      if (!applyLoadout || index === loadoutIndex) return
+      applyLoadout(index)
+      loadoutIndex = index
+      // Account for released bombs in automatic framing, preserving free orbit.
+      updateOutline(bank.children[0])
+      if (initial) frame()
       shellKey = ''
       renderer.shadowMap.needsUpdate = true
       invalidate()

@@ -90,6 +90,60 @@ const tail = [
   [2.485, 10.338, 10.465, 0.307, 0.006],
 ]
 
+const rails = [3.414, 3.913]
+function railPosition(t: number) {
+  const [le, , y, depth] = section(wing, t)
+  return { le, y, depth, by: y - depth * 0.51 - 0.089 }
+}
+
+// Straight-wing two-seater. Each pair hangs from the two existing rails,
+// with the fins clear of the lower flange at the back of the channel.
+export function addIl2Rockets(root: T.Group) {
+  const green = paint('#4b503b', 0.59, 0.34)
+  const steel = paint('#635f54', 0.48, 0.64)
+  const soot = paint('#262522')
+  const rocket = new T.Group()
+  rocket.name = 'RS-82'
+  const { rod, mesh, block } = workshop(rocket)
+  const profile = [
+    [0, 0.005],
+    [0.036, 0.023],
+    [0.106, 0.041],
+    [0.19, 0.041],
+    [0.56, 0.041],
+    [0.593, 0.03],
+  ]
+  mesh(
+    grid(32, 24, (u, v) => {
+      const x = u * 0.593
+      const r = section(profile, x)[0]
+      return [x, r * Math.sin(tau * v), r * Math.cos(tau * v), u, v]
+    }),
+    green,
+  )
+  rod([-0.009, 0, 0], [0.018, 0, 0], 0.005, steel, 0.014)
+  rod([0.589, 0, 0], [0.612, 0, 0], 0.03, steel, 0.035)
+  rod([0.612, 0, 0], [0.613, 0, 0], 0.026, soot)
+  for (const x of [0.17, 0.41]) {
+    rod([x - 0.009, 0, 0], [x + 0.009, 0, 0], 0.042, steel)
+    block([x, 0.048, 0], [0.043, 0.021, 0.023], steel, 0.003)
+  }
+  for (let i = 0; i < 4; i++) {
+    const fin = mesh(
+      grid(2, 2, (u, v) => [0.443 + u * 0.152 + v * (0.058 - u * 0.047), 0.035 + v * 0.065, 0, u, v]),
+      green,
+    )
+    fin.rotation.x = ((i + 0.5) * tau) / 4
+  }
+  for (const t of rails)
+    for (const s of sides) {
+      const { le, by } = railPosition(t)
+      const store = rocket.clone()
+      store.position.set(le + 0.869, by - 0.117, s * t)
+      root.add(store)
+    }
+}
+
 export function buildIl2() {
   const plane = new T.Group()
   plane.name = 'Ilyushin Il-2 · Kursk'
@@ -358,9 +412,8 @@ export function buildIl2() {
     rod([1.781, -0.249, z], [1.786, -0.249, z], 0.022, carbon)
     rod([2.429, -0.274, 2.304 * s], [2.61, -0.274, 2.304 * s], 0.034, metal)
     rod([2.427, -0.274, 2.304 * s], [2.432, -0.274, 2.304 * s], 0.021, carbon)
-    for (const t of [3.414, 3.913]) {
-      const [le, , y, depth] = section(wing, t)
-      const by = y - depth * 0.51 - 0.089
+    for (const t of rails) {
+      const { le, y, depth, by } = railPosition(t)
       for (const d of [0.382, 1.02]) rod([le + d, y - depth * 0.285, t * s], [le + d, by, t * s], 0.026, grey)
       block([le + 0.719, by, t * s], [1.208, 0.037, 0.081], grey, 0.005)
       block([le + 0.719, by - 0.033, t * s], [1.193, 0.041, 0.039], metal, 0.004)

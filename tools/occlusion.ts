@@ -34,9 +34,8 @@ function reflectance(material: MeshStandardMaterial) {
 
 // Trace a deterministic cosine-weighted hemisphere at each exterior vertex.
 // Weight nearby blockers more than distant ones so the direct sun can move freely.
-export function bakeOcclusion(root: Group) {
+export function bakeOcclusion(root: Group, parts = solidParts(root)) {
   root.updateMatrixWorld(true)
-  const parts = solidParts(root)
   const world = new BufferGeometry()
   const vertices: number[] = [],
     indices: number[] = [],

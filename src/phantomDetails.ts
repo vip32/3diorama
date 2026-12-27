@@ -303,3 +303,17 @@ export function externalStores(parent: T.Group) {
   bomb(9.01, -4.126, 0.61, 0.077, 0.33)
   bomb(12.42, -5.61, -0.39, 0.121, -0.49)
 }
+
+// The same four stores before release. Leave the two wing tanks in place
+// and seat the cases against the angled shoes on the centreline carrier.
+export function mountedPhantomBombs(group: T.Group, aircraft: T.Group) {
+  const store = aircraft.getObjectByName('M117 · released')!
+  for (const x of [7.985, 10.335])
+    for (const s of sides) {
+      const bomb = store.clone()
+      bomb.name = 'M117 · mounted'
+      bomb.position.set(x, -1.26, s * 0.435)
+      bomb.rotation.set(0, 0, 0)
+      group.add(bomb)
+    }
+}

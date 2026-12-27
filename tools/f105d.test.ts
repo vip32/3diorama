@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { Box3, Group, Raycaster, Vector3 } from 'three'
 import { stores } from '../src/f105dStores'
+import { addF105Tanks } from '../src/f105dTanks'
 import { wingHeight } from '../src/f105dPlan'
 import { body, muzzle, shell, hull } from '../src/f105dShape'
 import { section } from '../src/geometry'
@@ -21,6 +22,39 @@ test('the Thunderchief gun trough is recessed on the port cheek alone', () => {
     assert.equal(shell(x, v, -1, false)[2], -z)
   }
   assert(depth > 0.055 && depth < 0.071)
+})
+
+test('the 450 US gal tanks fit the inboard stations and clear the centre and outer pylons', () => {
+  const root = new Group()
+  stores(root)
+  addF105Tanks(root)
+  root.updateMatrixWorld(true)
+  const pair = root.getObjectByName('450 US gal wing tanks')!
+  assert.equal(pair.children.length, 2)
+  const centre = new Box3().setFromObject(root.getObjectByName('Centreline rack')!, true)
+  for (const [side, z] of [
+    ['Port', 2.58],
+    ['Starboard', -2.58],
+  ] as const) {
+    const tank = pair.getObjectByName(side + ' 450 US gal tank')!
+    const bounds = new Box3().setFromObject(tank, true)
+    const outer = new Box3().setFromObject(root.getObjectByName(side + ' outer pylon')!, true)
+    assert(!bounds.intersectsBox(centre) && !bounds.intersectsBox(outer))
+    const shell = tank.getObjectByName('450 US gal tank shell')!
+    const fairing = tank.getObjectByName('Tank fairing')!
+    const size = new Box3().setFromObject(shell, true).getSize(new Vector3())
+    assert(Math.abs(size.z - 29 * 0.0254) < 0.001)
+    assert(Math.abs(size.x - 227.55 * 0.0254 * Math.cos(Math.PI / 60)) < 0.002)
+    for (const x of [11.235, 11.97, 12.699]) {
+      const skin = wingHeight(x, z, -1)
+      const ray = new Raycaster(new Vector3(x, skin + 0.1, z), new Vector3(0, -1, 0))
+      const hits = ray.intersectObject(fairing)
+      const shoulder = ray.intersectObject(shell)[0].point.y
+      assert(hits[0].point.y >= skin && hits[0].point.y < skin + 0.04)
+      const bottom = hits.at(-1)!.point.y
+      assert(bottom < shoulder && bottom > shoulder - 0.04)
+    }
+  }
 })
 
 test('the Thunderchief carries sixteen separate M117s on five connected stations', () => {

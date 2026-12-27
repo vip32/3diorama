@@ -1,0 +1,183 @@
+import { Group, type Object3D } from 'three'
+import { inflateSync } from 'three/addons/libs/fflate.module.js'
+import { applyOcclusion, solidParts, transferSize, transferStride } from './occlusion'
+import { rackName } from './bf110Stores'
+import { mountedPhantomBombs } from './phantomDetails'
+import { mountedStukaBomb } from './stuka'
+import { addIl2Rockets } from './ilyushin'
+import { addF105Tanks } from './f105dTanks'
+import { addP51Tanks } from './p51Tanks'
+import type { AircraftId } from './settings'
+
+export interface Loadout {
+  id: string
+  label: string
+  hide?: (part: Object3D) => boolean
+  add?: (group: Group, aircraft: Group) => void
+}
+
+const named =
+  (...names: string[]) =>
+  (part: Object3D) =>
+    names.includes(part.name)
+
+// The first entry always matches the static GLB and the original scene.
+// Keep the mounting hardware unless this fit replaces the entire carrier.
+export const loadouts: Partial<Record<AircraftId, Loadout[]>> = {
+  il2: [
+    { id: 'empty', label: 'Empty rails' },
+    { id: 'rockets', label: '4 RS-82 rockets', add: addIl2Rockets },
+  ],
+  bf110: [
+    { id: 'study', label: 'Fighter-bomber · study' },
+    { id: 'fornebu', label: 'Fornebu · 9 April', hide: named(rackName) },
+  ],
+  p51: [
+    { id: 'return', label: 'Empty racks' },
+    { id: 'escort', label: '2 × 75 gal tanks', add: addP51Tanks },
+  ],
+  p38: [
+    { id: 'escort', label: '2 × 150 gal tanks' },
+    { id: 'empty', label: 'Empty racks', hide: named('150 US gal drop tank') },
+  ],
+  f5a: [
+    { id: 'mixed', label: '2 bombs + 2 canisters' },
+    { id: 'napalm', label: '2 napalm canisters', hide: named('Olive-drab bomb') },
+    { id: 'bombs', label: '2 bombs', hide: named('Napalm canister') },
+    { id: 'empty', label: 'Wingtip tanks only', hide: named('Napalm canister', 'Olive-drab bomb') },
+  ],
+  f8e: [
+    { id: 'patrol', label: '4 Sidewinders' },
+    { id: 'pair', label: '2 Sidewinders', hide: named('Lower AIM-9D Sidewinder') },
+    { id: 'empty', label: 'Empty rails', hide: named('Lower AIM-9D Sidewinder', 'Upper AIM-9D Sidewinder') },
+  ],
+  a1h: [
+    { id: 'strike', label: '6 bombs + 2 tanks' },
+    { id: 'tanks', label: '2 fuel tanks', hide: named('500 lb GP bomb') },
+    { id: 'bombs', label: '6 bombs', hide: named('Auxiliary fuel tank') },
+    { id: 'empty', label: 'Empty racks', hide: named('500 lb GP bomb', 'Auxiliary fuel tank') },
+  ],
+  mig21: [
+    { id: 'patrol', label: '2 R-3S + centre tank' },
+    { id: 'missiles', label: '2 R-3S missiles', hide: named('PTB-490') },
+    { id: 'tank', label: 'Centre tank only', hide: named('R-3S missile') },
+    { id: 'empty', label: 'Empty rails', hide: named('R-3S missile', 'PTB-490') },
+  ],
+  f105d: [
+    { id: 'full', label: '16 M117 bombs' },
+    {
+      id: 'range',
+      label: '6 M117s + 2 tanks',
+      hide: (part) =>
+        part.name === 'Port inner rack' ||
+        part.name === 'Starboard inner rack' ||
+        (part.name === 'M117 · 750 lb' && part.parent?.name.endsWith(' outer pylon') === true),
+      add: addF105Tanks,
+    },
+    { id: 'empty', label: 'Empty racks', hide: named('M117 · 750 lb') },
+  ],
+  f4: [
+    { id: 'release', label: '4 bombs falling' },
+    {
+      id: 'mounted',
+      label: '4 M117s on rack',
+      hide: named('M117 · released'),
+      add: mountedPhantomBombs,
+    },
+    { id: 'empty', label: 'Wing tanks only', hide: named('M117 · released') },
+  ],
+  stuka: [
+    { id: 'release', label: 'Bomb falling' },
+    {
+      id: 'mounted',
+      label: 'Bomb on cradle',
+      hide: named('Released bomb'),
+      add: mountedStukaBomb,
+    },
+    { id: 'empty', label: 'Empty rack', hide: named('Released bomb') },
+  ],
+}
+
+export function lightingFile(id: AircraftId, fit: Loadout) {
+  return id + '-' + fit.id + '.bin'
+}
+
+// Build any alternate stores once, at the end of the original vertex stream.
+// The baker and viewer use the very same visibility rules and ordering.
+export function prepareLoadouts(root: Group, choices: Loadout[]) {
+  const hidden = choices.map(({ hide }) => {
+    const parts: Object3D[] = []
+    if (hide) {
+      root.traverse((part) => {
+        if (hide(part)) parts.push(part)
+      })
+      if (!parts.length) throw Error('Missing removable stores on ' + root.name)
+    }
+    return parts
+  })
+  const additions = choices.map(({ add, label }) => {
+    if (!add) return
+    const group = new Group()
+    group.name = label
+    add(group, root)
+    group.visible = false
+    root.add(group)
+    return group
+  })
+  let current = 0
+  return (index: number) => {
+    for (const part of hidden[current]) part.visible = true
+    for (const part of hidden[index]) part.visible = false
+    additions.forEach((group, i) => {
+      if (group) group.visible = i === index
+    })
+    current = index
+  }
+}
+
+// Patches are compressed XOR differences from the static aircraft, never
+// from the previously selected fit. Reuse the live geometry and GPU buffers.
+export function mountLoadouts(
+  root: Group,
+  id: AircraftId,
+  base: Uint8Array,
+  read: (file: string) => Uint8Array,
+) {
+  const choices = loadouts[id]
+  if (!choices) {
+    applyOcclusion(root, base)
+    return
+  }
+  if (transferSize(solidParts(root)) !== base.length)
+    throw Error('Rebuild occlusion with npm run model -- ' + id)
+  const select = prepareLoadouts(root, choices)
+  const parts = solidParts(root)
+  const live = new Uint8Array(transferSize(parts))
+  live.set(base)
+  applyOcclusion(root, live)
+  return (index: number) => {
+    const delta = index === 0 ? undefined : inflateSync(read(lightingFile(id, choices[index])))
+    if (delta && delta.length !== live.length)
+      throw Error('Rebuild loadout lighting with npm run model -- ' + id)
+    let offset = 0
+    for (const { geometry } of parts) {
+      const transfer = geometry.getAttribute('blockedSky')
+      const color = geometry.getAttribute('color')
+      const end = offset + color.count * transferStride
+      let changed = false
+      for (let i = offset; i < end; i++) {
+        const value = (base[i] ?? 0) ^ (delta?.[i] ?? 0)
+        if (value === live[i]) continue
+        changed = true
+        live[i] = value
+        if (i % transferStride === 0) {
+          const start = 3 * ((i - offset) / transferStride)
+          color.array.fill(value, start, start + 3)
+        }
+      }
+      if (changed) transfer.needsUpdate = color.needsUpdate = true
+      offset = end
+    }
+    select(index)
+  }
+}

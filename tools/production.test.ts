@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'vite'
 import { models } from '../src/models'
+import { lightingFile, loadouts } from '../src/loadouts'
 
 test('the offline viewer embeds the collection, photo gallery and opt-in tuning without the project writer', async () => {
   const bundle = await build({ logLevel: 'silent', build: { write: false } })
@@ -46,6 +47,13 @@ test('the offline viewer embeds the collection, photo gallery and opt-in tuning 
   for (const file of artwork) {
     const data = readFileSync('assets/' + file, 'base64')
     assert(page.source.includes('data:image/webp;base64,' + data), 'Missing offline artwork ' + file)
+  }
+  for (const { id } of models) {
+    for (const fit of loadouts[id]?.slice(1) ?? []) {
+      const file = lightingFile(id, fit)
+      const data = readFileSync('assets/' + file, 'base64')
+      assert(page.source.includes(data), 'Missing offline loadout lighting ' + file)
+    }
   }
   const references = 'assets/references'
   const photos = readdirSync(references).filter((file) => file.endsWith('.jpg'))

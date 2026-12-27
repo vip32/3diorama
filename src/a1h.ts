@@ -665,7 +665,14 @@ export function stores(root: T.Group) {
           rod([xx, h - 0.069, z + 0.082 * e], [xx, h - 0.049, z + 0.091 * e], 0.022, dark)
         }
       }
+      assemble(group, rack, 1)
       if (loaded) {
+        // Keep the entire store separate from the pylon and its sway braces.
+        const store = new T.Group()
+        store.name = tank ? 'Auxiliary fuel tank' : '500 lb GP bomb'
+        group.add(store)
+        const parts = new T.Group()
+        const { mesh, rod } = workshop(parts)
         const y = h - (tank ? 0.384 : 0.174)
         const start = x - (tank ? 1.546 : 1.034)
         const rows = tank
@@ -731,8 +738,8 @@ export function stores(root: T.Group) {
             rod(at(0, 1, 0), at(1, 1, 0), 0.006, olive)
           }
         }
+        assemble(store, parts, 1)
       }
-      assemble(group, rack, 1)
       if (!tank) {
         // Pivot the complete rack and its load at the wing attachment.
         const tilt = -side * Math.atan(0.054)

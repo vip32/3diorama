@@ -148,9 +148,11 @@ export function sidewinders(root: T.Group) {
       for (const x of [5.892, 6.037, 6.637, 7.208, 7.367]) {
         rod([x, y - 0.048, s * 0.916], [x, y + 0.048, s * 0.916], 0.012, steel, 0.012, 8)
       }
-      const missile = store.clone()
-      missile.position.set(h > 0 ? 4.824 : 4.892, y, z)
-      rack.add(missile)
+      const station = new T.Group()
+      station.name = h > 0 ? 'Upper AIM-9D Sidewinder' : 'Lower AIM-9D Sidewinder'
+      station.position.set(h > 0 ? 4.824 : 4.892, y, z)
+      station.add(store.clone())
+      rack.add(station)
     }
     assemble(rack, parts, 1)
   }

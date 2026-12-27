@@ -10,11 +10,15 @@ export function solidParts(root: Group) {
   return parts
 }
 
+export function transferSize(parts: Mesh[]) {
+  return parts.reduce((n, m) => n + m.geometry.attributes.position.count * transferStride, 0)
+}
+
 // Smooth indirect shadowing travels with the model, including in the GLB.
 // Duplicate geometry only where an instance needs distinct lighting.
 export function applyOcclusion(root: Group, data: Uint8Array, live = true) {
   const parts = solidParts(root)
-  if (parts.reduce((n, m) => n + m.geometry.attributes.position.count, 0) * transferStride !== data.length)
+  if (transferSize(parts) !== data.length)
     throw Error('Airframe geometry changed. Rebuild occlusion with npm run model.')
   const seen = new Set()
   let offset = 0

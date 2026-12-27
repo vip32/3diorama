@@ -139,9 +139,9 @@ export function externalStores(root: T.Group) {
     silver = aluminium(),
     green = drab(),
     pylon = pylonPaint()
-  function body(rows: number[][], x: number, y: number, z: number, mat: T.Material, label: string) {
+  function body(parent: T.Group, rows: number[][], x: number, y: number, z: number, mat: T.Material) {
     const len = rows.at(-1)![0]
-    workshop(root).mesh(
+    return workshop(parent).mesh(
       grid(
         66,
         48,
@@ -153,11 +153,11 @@ export function externalStores(root: T.Group) {
         true,
       ),
       mat,
-    ).name = label
+    )
   }
   for (const s of sides) {
     const tz = s * 3.74
-    body(tip, 7.69, -0.154, tz, tipSkin, 'Wingtip fuel tank')
+    body(root, tip, 7.69, -0.154, tz, tipSkin).name = 'Wingtip fuel tank'
     rod([8.966, 0.018, tz], [8.966, 0.046, tz], 0.053, steel, 0.053, 24)
     for (const outer of [true, false]) {
       const z = s * (outer ? 2.908 : 2.159)
@@ -188,21 +188,27 @@ export function externalStores(root: T.Group) {
           rod([at, rail + 0.035, z + f * 0.06], [at, rail - 0.042, z + f * 0.094], 0.013, steel)
         }
       }
+      // The tip tanks, wing pylons and braces stay fitted on the return flight.
+      const store = new T.Group()
+      store.name = outer ? 'Napalm canister' : 'Olive-drab bomb'
+      root.add(store)
+      const fittings = new T.Group()
+      const detail = workshop(fittings)
       if (outer) {
-        body(canister, x, y, z, silver, 'Napalm canister')
+        body(store, canister, x, y, z, silver)
         for (const [a, d] of [
           [x, -1],
           [x + 3.09, 1],
         ]) {
-          rod([a - 0.005 * d, y, z], [a + 0.006 * d, y, z], 0.128, alloy, 0.124, 44)
-          rod([a + 0.004 * d, y, z], [a + 0.018 * d, y, z], 0.058, steel, 0.056, 32)
-          block([a + 0.019 * d, y, z], [0.021, 0.028, 0.195], alloy, 0.005)
-          rod([a + 0.02 * d, y, z], [a + 0.077 * d, y, z], 0.018, steel, 0.014)
+          detail.rod([a - 0.005 * d, y, z], [a + 0.006 * d, y, z], 0.128, alloy, 0.124, 44)
+          detail.rod([a + 0.004 * d, y, z], [a + 0.018 * d, y, z], 0.058, steel, 0.056, 32)
+          detail.block([a + 0.019 * d, y, z], [0.021, 0.028, 0.195], alloy, 0.005)
+          detail.rod([a + 0.02 * d, y, z], [a + 0.077 * d, y, z], 0.018, steel, 0.014)
         }
       } else {
-        body(bomb, x, y, z, green, 'Olive-drab bomb')
-        rod([x - 0.056, y, z], [x + 0.075, y, z], 0.022, steel, 0.039)
-        rod([x + 2.059, y, z], [x + 2.09, y, z], 0.099, olive, 0.097, 32)
+        body(store, bomb, x, y, z, green)
+        detail.rod([x - 0.056, y, z], [x + 0.075, y, z], 0.022, steel, 0.039)
+        detail.rod([x + 2.059, y, z], [x + 2.09, y, z], 0.099, olive, 0.097, 32)
         for (let i = 0; i < 4; i++) {
           const a = ((i + 0.5) * PI) / 2
           const at = (d: number, r: number, t: number): P => [
@@ -211,7 +217,7 @@ export function externalStores(root: T.Group) {
             z + r * sin(a) + t * cos(a),
           ]
           for (const f of sides) {
-            mesh(
+            detail.mesh(
               grid(3, 3, (u, v) => [
                 ...at(1.612 + 0.188 * v + (0.531 - 0.188 * v) * u, 0.08 + 0.085 * v, f * 0.036),
                 u,
@@ -219,14 +225,15 @@ export function externalStores(root: T.Group) {
               ]),
               olive,
             )
-            rod(at(1.8, 0.165, f * 0.036), at(2.143, 0.165, f * 0.036), 0.005, steel)
+            detail.rod(at(1.8, 0.165, f * 0.036), at(2.143, 0.165, f * 0.036), 0.005, steel)
           }
-          mesh(
+          detail.mesh(
             grid(3, 3, (u, v) => [...at(1.799 + 0.344 * u, 0.165, v * 0.072 - 0.036), u, v]),
             olive,
           )
         }
       }
+      assemble(store, fittings, 1)
     }
   }
   assemble(root, parts, 1)
