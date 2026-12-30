@@ -153,16 +153,35 @@ function foil(station: number[], t: number, face: number) {
   return [le + (te - le) * t, line + face * half * 2.96 * sqrt(t * (1 - t)) * (1 - 0.91 * t)]
 }
 
+// Solve each chord station against the tapering fuselage. Leave only
+// a few millimetres of overlap behind the skin, clear of the J57 liner.
+function rootStation(lo: number, hi: number, outside: (t: number) => boolean) {
+  for (let i = 0; i < 13; i++) {
+    const t = (lo + hi) / 2
+    if (outside(t)) hi = t
+    else lo = t
+  }
+  return lo
+}
+
 function stabilator(root: T.Group, s: number) {
   const { mesh } = workshop(root)
   const top = crusaderWing(s, true, true)
-  const inner = tail[0][0]
   for (const face of sides) {
+    // At the same chord fraction the top and bottom meet the curved
+    // fuselage at different spans. Preserve the planform at both roots.
+    const roots = Array.from({ length: 47 }, (_, i) =>
+      rootStation(tail[0][0], 0.8, (z) => {
+        const [x, y] = foil(section(tail, z), rolled(i / 46), face)
+        return z >= skin(x, y) - 0.011
+      }),
+    )
     mesh(
       grid(
         46,
         32,
         (u, v) => {
+          const inner = roots[Math.round(u * 46)]
           const z = inner + (tailTip - inner) * sin((v * PI) / 2)
           const [x, y] = foil(section(tail, z), rolled(u), face)
           return [x, y, s * z, ...tailUV(x, z)]
@@ -212,13 +231,20 @@ function verticalTail(root: T.Group, fittings: T.Group, metal: T.Material) {
   const cover = paint(chalk)
   hinge.name = 'Rudder hinge plates'
   const port = crusaderFin(1)
+  const roots = Array.from({ length: 81 }, (_, i) =>
+    rootStation(base, 1.1, (y) => {
+      const [x, , z] = finPoint(y, i / 80, 1)
+      return abs(z) >= skin(x, y + 0.009)
+    }),
+  )
   for (const s of sides) {
     mesh(
       grid(
         80,
         78,
         (u, v) => {
-          const [x, y, z] = finPoint(base + (cap - base) * sin((v * PI) / 2), u, s)
+          const rootY = roots[Math.round(u * 80)]
+          const [x, y, z] = finPoint(rootY + (cap - rootY) * sin((v * PI) / 2), u, s)
           return [x, y, z, ...finUV(x, y)]
         },
         s < 0,

@@ -311,6 +311,15 @@
                 <i data-lucide="plane"></i><label for="loadout">Loadout</label><span class="grow"></span>
                 <select id="loadout"></select>
               </div>
+              <div class="row" id="powerRow" hidden>
+                <i data-lucide="wind"></i><label for="enginePower">Engine power</label
+                ><span class="grow"></span>
+                <select id="enginePower">
+                  <option value="cruise">Cruise</option>
+                  <option value="military">Military · max dry</option>
+                  <option value="afterburner">Afterburner</option>
+                </select>
+              </div>
               <div class="row" id="verticalLoadRow" hidden>
                 <i data-lucide="arrow-down"></i><label for="verticalLoad">Hang load vertically</label
                 ><span class="grow"></span><input id="verticalLoad" type="checkbox" role="switch" checked />
@@ -399,6 +408,7 @@
                 <button data-view="nose">Head-on</button>
                 <button data-view="chase">Chase</button>
                 <button data-view="underside">Underside</button>
+                <button data-view="exhaust" id="exhaustView" hidden disabled>Exhaust</button>
                 <button id="randomView" title="Random scene and angle">
                   <i data-lucide="dices"></i>Random
                 </button>

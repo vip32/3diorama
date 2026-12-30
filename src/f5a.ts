@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { grid, paint, section, workshop, type P } from './geometry'
-import { assemble } from './flightKit'
+import { betweenPipes, twinJet } from './twinJets'
 import { cockpit } from './f5aDetails'
 import { bodyUV, freedomBody, freedomFin, freedomWing } from './f5aPaint'
 import { duct, fin, foil, hull, length, opening, tail, wing } from './f5aShape'
@@ -23,6 +23,24 @@ function inlet(x: number, v: number, s: number, scale = 1): P {
     (top + bottom + (top - bottom) * cos(a) * scale) * 0.5,
     s * (centre + (z - centre) * scale),
   ]
+}
+// Close only the spine between the nacelles. Keep the two J85 bores
+// open through the back plate and the adjacent fuselage panels.
+export function nacelle(root: T.Group, s: number, skin: T.Material, gunmetal: T.Material) {
+  const { mesh } = workshop(root)
+  mesh(
+    grid(
+      6,
+      56,
+      (u, v) => {
+        const [[x, y, z]] = hull(13.94, v, s)
+        return [x, y, betweenPipes('J85', x, y, z) * u, u, v]
+      },
+      s < 0,
+    ),
+    gunmetal,
+  )
+  intakes(root, s, skin)
 }
 function intakes(root: T.Group, s: number, mat: T.Material) {
   const { mesh, block, rod } = workshop(root)
@@ -86,50 +104,6 @@ function intakes(root: T.Group, s: number, mat: T.Material) {
   }
 }
 
-function jets(root: T.Group) {
-  const { mesh, rod, oval } = workshop(root)
-  const steel = paint('#7c807d', 0.38, 0.74),
-    carbon = paint('#181b1c', 0.76, 0.39),
-    black = paint('#090807', 0.88),
-    bronze = paint('#5f524a', 0.45, 0.67)
-  const colours = ['#64615b', '#6c6860', '#6c6d68', '#5c5a57', '#726a61'].map((c) => paint(c, 0.4, 0.72))
-  for (const s of sides) {
-    const z = s * 0.308
-    const point = (x: number, r: number, a: number): P => [x, r * cos(a), z + r * sin(a)]
-    for (const [x1, x2, r1, r2, m] of [
-      [13.903, 13.964, 0.299, 0.294, steel],
-      [13.964, 14.026, 0.294, 0.284, bronze],
-      [14.026, 14.05, 0.285, 0.283, steel],
-      [14.04, 14.297, 0.279, 0.233, carbon],
-      [14.3, 14.285, 0.235, 0.215, bronze],
-      [14.285, 13.953, 0.215, 0.252, carbon],
-    ] as const)
-      mesh(
-        grid(4, 80, (u, v) => [...point(x1 + (x2 - x1) * u, r1 + (r2 - r1) * u, tau * v), u, v], true),
-        m,
-      )
-    rod([13.93, 0, z], [13.964, 0, z], 0.257, black, 0.255, 64)
-    for (let i = 0; i < 20; i++) {
-      const a = (i * tau) / 20
-      mesh(
-        grid(
-          7,
-          4,
-          (u, v) => {
-            const x = 14.038 + 0.27 * u
-            return [...point(x, 0.286 - 0.05 * u + 0.003 * sin(PI * v), a + 0.305 * v), u, v]
-          },
-          true,
-        ),
-        colours[(i * 3 + Math.floor(i / 3)) % 5],
-      ).name = 'J85 nozzle petal'
-      rod(point(14.057, 0.284, a), point(14.273, 0.244, a), 0.006, bronze, 0.0028, 7)
-      rod(point(14.023, 0.238, a), point(14.272, 0.214, a), 0.006, carbon, 0.002, 6)
-      rod(point(13.969, 0.069, a), point(13.969, 0.222, a + 0.18), 0.006, carbon, 0.009, 6)
-    }
-    oval([13.966, 0, z], [0.068, 0.092, 0.092], carbon)
-  }
-}
 // The NASA plan shows paired raised fairings beside the fin. The dark
 // mouths and small side vents can also be seen on VNAF airframe 10515.
 function aftFittings(root: T.Group, skins: T.Material[]) {
@@ -256,7 +230,8 @@ export function bodyPanel(a: number, b: number, s: number, nose: boolean) {
     nose ? 108 : 56,
     (u, v) => {
       const arc = nose ? (v < 0.6 ? 0.5 * v : 0.3 + (v - 0.6) * 1.75) : v
-      const [[x, y, z]] = hull(a + (b - a) * u, arc, s)
+      const [[x, y, span]] = hull(a + (b - a) * u, arc, s)
+      const z = betweenPipes('J85', x, y, span)
       const uv = bodyUV(x, y, z)
       if (!nose || y < 0) return [x, y, z, ...uv]
       const { smoothstep } = T.MathUtils
@@ -330,19 +305,7 @@ export function buildFreedomFighter() {
         b = stations[j + 1]
       mesh(bodyPanel(a, b, s, j === 0), skins[i]).name = 'Freedom Fighter fuselage'
     }
-    mesh(
-      grid(
-        6,
-        56,
-        (u, v) => {
-          const [[x, y, z]] = hull(13.94, v, s)
-          return [x, y, z * u, u, v]
-        },
-        s < 0,
-      ),
-      gunmetal,
-    )
-    intakes(root, s, skins[i])
+    nacelle(root, s, skins[i], gunmetal)
     gunPort(root, s, steel, black)
     const light = paint(s > 0 ? '#ab3020' : '#287c57', 0.19, 0.25)
     light.emissive.copy(light.color).multiplyScalar(0.42)
@@ -367,9 +330,7 @@ export function buildFreedomFighter() {
   oval([7.83, -0.452, 0], [0.07, 0.028, 0.046], paint('#981d16', 0.21))
   surfaces(root)
   aftFittings(root, skins)
-  const exhausts = new T.Group()
-  jets(exhausts)
-  assemble(root, exhausts, 1)
+  for (const s of sides) twinJet(root, 'J85', s)
   externalStores(root)
   cockpit(root, skins)
   return root

@@ -65,6 +65,7 @@ import {
 import { identityName } from './crewIdentities'
 import { crewGaze } from './crewGaze'
 import { makeScene } from './scene'
+import { isJet, type JetPower } from './jetPower'
 import { loadouts } from './loadouts'
 import { aircraftInfo } from './aircraftInfo'
 import { panelEdits } from './panelEdits'
@@ -199,6 +200,8 @@ function identify() {
   el('loadoutRow').hidden = !choices.length
   loadout.replaceChildren(...choices.map((fit) => new Option(fit.label, fit.id)))
   selectLoadout(savedLoadouts.get(model.id) ?? 0)
+  el('powerRow').hidden = !isJet(model.id)
+  selectPower(savedPower.get(model.id) ?? 'cruise')
   const siblings = modelsInCollection(models, model.collection)
   modelSelect.replaceChildren(...siblings.map((item) => new Option(item.name, item.id)))
   modelSelect.value = model.id
@@ -207,6 +210,8 @@ function identify() {
   el('modelSwitch').hidden = siblings.length <= 1
   const rear = el<HTMLButtonElement>('rearInstruments')
   rear.hidden = rear.disabled = !model.views.rearInstruments
+  const exhaust = el<HTMLButtonElement>('exhaustView')
+  exhaust.hidden = exhaust.disabled = !model.views.exhaust
   parts.get('dive')!.node.hidden = !model.adjustableDive
   configureCrew()
   syncCrew()
@@ -364,6 +369,19 @@ function selectFilm(style: FilmStyle) {
   syncPanel?.()
 }
 const loadout = el<HTMLSelectElement>('loadout')
+const enginePower = el<HTMLSelectElement>('enginePower')
+const savedPower = new Map<Model['id'], JetPower>()
+function selectPower(power: JetPower) {
+  enginePower.value = power
+  if (isJet(model.id)) {
+    savedPower.set(model.id, power)
+    viewer?.setEnginePower(power)
+  }
+}
+enginePower.onchange = () => {
+  selectPower(enginePower.value as JetPower)
+  syncDock()
+}
 const verticalLoad = el<HTMLInputElement>('verticalLoad')
 verticalLoad.onchange = () => {
   viewer?.setVerticalLoad(verticalLoad.checked)
@@ -1047,6 +1065,7 @@ function syncDock() {
     aircraft:
       edits.anyEdited(aircraftKeys) ||
       loadout.selectedIndex > 0 ||
+      enginePower.value !== 'cruise' ||
       (model.id === 'ch47a' && !verticalLoad.checked),
     crew: crewEdited,
     look:
@@ -1276,6 +1295,7 @@ const resetters: Record<DockTab, () => void> = {
       clearFocus()
       selectLoadout(0)
     }
+    selectPower('cruise')
     edits.reset(aircraftKeys)
     update(false, 'keepView')
   },
@@ -1601,6 +1621,7 @@ function startViewer() {
       viewer = scene
       syncCrew()
       if (loadout.selectedIndex > 0) viewer.setLoadout(loadout.selectedIndex)
+      if (isJet(model.id)) viewer.setEnginePower(enginePower.value as JetPower)
       el('renderChoice').hidden = !viewer.canTrace
       layout()
       await rendering()

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { grid, paint, section, workshop, type P } from './geometry'
+import { nozzle } from './migNozzle'
 import { bodyUV, migBody, migFin, migKeel, migTail, migWing } from './mig21Paint'
 import { cockpit, externalStores, fuselage, hull, sill, surface } from './mig21Details'
 
@@ -97,47 +98,6 @@ function intake(parent: T.Group) {
     duct,
   )
   oval([2.4, 0, 0], [0.02, 0.4, 0.4], duct)
-}
-
-function nozzle(parent: T.Group) {
-  const { mesh, rod } = workshop(parent)
-  const heated = paint('#5d554e', 0.46, 0.8),
-    soot = paint('#24211f', 0.72, 0.5)
-  const steel = paint('#6f6a63', 0.38, 0.86),
-    blue = paint('#4c4d58', 0.42, 0.82)
-  const ring = (x: number, r: number, t: number): P => [x, 0.005 + r * Math.cos(t), r * Math.sin(t)]
-  // Afterburner shroud, then the convergent petals inside the lip.
-  mesh(
-    grid(10, 72, (u, v) => [...ring(12.86 + 0.16 * u, 0.452 - 0.012 * u, v * tau), u, v], true),
-    heated,
-  )
-  for (let i = 0; i < 18; i++) {
-    const t = (i * tau) / 18
-    mesh(
-      grid(5, 4, (u, v) => {
-        const r = 0.432 - 0.055 * u + 0.006 * Math.sin(Math.PI * v)
-        return [...ring(13.0 - 0.34 * u, r, t + v * 0.33), u, v]
-      }),
-      i % 2 ? blue : steel,
-    )
-  }
-  mesh(
-    grid(8, 64, (u, v) => [...ring(12.66 - 0.9 * u, 0.375 - 0.03 * u, v * tau), u, v], true),
-    soot,
-  )
-  for (const [x, r] of [
-    [12.1, 0.3],
-    [12.1, 0.18],
-  ]) {
-    const band = mesh(new T.TorusGeometry(r, 0.014, 7, 48), heated, [x, 0.005, 0])
-    band.rotation.y = Math.PI / 2
-  }
-  for (let i = 0; i < 8; i++) {
-    const t = (i * tau) / 8
-    rod(ring(12.1, 0.06, t), ring(12.1, 0.33, t), 0.009, heated, 0.009, 6)
-  }
-  rod([11.72, 0.005, 0], [11.76, 0.005, 0], 0.36, paint('#0f0d0c', 0.9), 0.36, 48)
-  rod([11.76, 0.005, 0], [11.98, 0.005, 0], 0.08, soot, 0.03)
 }
 
 // The PF three-view shows two pairs of forward-facing cooling scoops.

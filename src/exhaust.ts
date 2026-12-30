@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { isJet, jetOutlet, jetProfiles } from './jetPower'
 import type { AircraftId } from './settings'
 
 // Model-space outlet centres in metres, before the factory's origin offset.
@@ -10,7 +11,7 @@ const wakes: Record<
   AircraftId,
   [x: number, y: number, halfSpacing: number, radius: number, length: number, spread: number, angle: number]
 > = {
-  f4: [13.815, -0.213, 0.612, 0.415, 8.6, 0.09, 0.0027],
+  f4: [13.815, -0.213, 0.612, 0.415, 12.8, 0.09, 0.0027],
   uh1h: [6.097, 2.348, 0, 0.273, 2.25, 0.108, 0.0012],
   ah1g: [6.82, 1.976, 0, 0.242, 2.1, 0.108, 0.0012],
   ch47a: [13.69, 3.54, 1.345, 0.267, 2.4, 0.103, 0.0012],
@@ -41,6 +42,8 @@ export function exhaust() {
     wakeLens: { value: new T.Vector4() },
     wakeCone: { value: new T.Vector4() },
     wakeAngle: { value: 0 },
+    jetGas: { value: new T.Vector4() },
+    jetTint: { value: new T.Vector3() },
     wakeSplay: { value: 0 },
   }
   const local = new T.Matrix4()
@@ -48,9 +51,18 @@ export function exhaust() {
   const point = new T.Vector4()
   function update(camera: T.PerspectiveCamera, aircraft: Airframe, strength: number) {
     uniforms.wakeAngle.value = 0
-    if (strength <= 0) return
+    const gas = uniforms.jetGas.value.set(0, 0, 0, 0)
     const { id, root } = aircraft
-    const [x, y, spacing, radius, length, spread, angle] = wakes[id]
+    const engine = jetOutlet(root)
+    if (!engine && strength <= 0) return
+    const [lip, axis, separation, coldRadius, length, spread, angle] = wakes[id]
+    // The moving iris may be recessed inside a stationary outer shroud.
+    const x = engine?.outlet.end ?? lip
+    const y = engine?.outlet.y ?? axis
+    const spacing = engine ? Math.abs(engine.outlet.z) : separation
+    const radius = engine ? engine.outlet[engine.power] : coldRadius
+    const power = engine?.power
+    const heat = power === 'afterburner' ? 1.65 : power === 'military' ? 1.18 : engine ? 0.62 : 1
     // The short side stacks eject outboard before the slipstream draws
     // the hot gas aft. Parallel cones would run inside the wider cowling.
     // The Lightning’s two wakes follow the boom axes in the slipstream.
@@ -96,7 +108,19 @@ export function exhaust() {
     eye.y -= y
     uniforms.wakeCone.value.set(spacing, radius, length, spread)
     uniforms.wakeSplay.value = splay
-    uniforms.wakeAngle.value = angle * strength
+    uniforms.wakeAngle.value = angle * strength * heat
+    if (engine && isJet(id)) {
+      const profile = jetProfiles[id]
+      const lit = power === 'afterburner',
+        dry = power === 'military'
+      uniforms.jetTint.value.fromArray(profile.tint)
+      gas.set(
+        profile.smoke * (lit ? 0.04 : dry ? 1 : 0.26),
+        x - profile.holder,
+        lit ? profile.length : 0,
+        lit ? 1 : dry ? 0.021 : 0,
+      )
+    }
   }
   return { uniforms, update }
 }
@@ -106,6 +130,9 @@ export function exhaust() {
 export const exhaustShader = `
 uniform vec4 wakeBounds, wakeLens, wakeCone;
 uniform vec3 wakeEye;
+// Extinction, flameholder depth, luminous stream length, chamber brightness.
+uniform vec4 jetGas;
+uniform vec3 jetTint;
 uniform mat3 wakeRotation;
 uniform float wakeAngle, wakeSplay;
 
@@ -126,17 +153,13 @@ vec3 densityGradient(vec3 p){
     mix(v.z-v.x,v.w-v.y,s.x),mix(dz.x,dz.y,s.y));
 }
 
-vec3 plume(vec3 origin,vec3 ray,float limit,float side,float seed){
-  float radius=wakeCone.y, extent=wakeCone.z, spread=wakeCone.w;
-  float splay=side*wakeSplay;
-  origin.z-=side*wakeCone.x+splay*origin.x;
-  ray.z-=splay*ray.x;
+vec2 gasInterval(vec3 origin,vec3 ray,float limit,float radius,float extent,float spread){
   // Clip against both end planes and the first visible surface. Ray
   // parameters are camera depths in metres, not radial distances.
   float dx=abs(ray.x)<1.e-7 ? 1.e-7 : ray.x;
   vec2 ends=(vec2(0.,extent)-origin.x)/dx;
   float lo=max(zNear,min(ends.x,ends.y)), hi=min(limit,max(ends.x,ends.y));
-  if(hi<=lo)return vec3(0.);
+  if(hi<=lo)return vec2(0.);
   vec3 a=origin+ray*lo, b=origin+ray*hi;
   // Divide by the local cone radius. The projected line crosses a unit
   // circle, even looking straight along the jet. Undo that perspective
@@ -147,11 +170,20 @@ vec3 plume(vec3 origin,vec3 ray,float limit,float side,float seed){
   float center=-dot(p,d)/dd;
   vec2 closest=p+d*center;
   float span=1.-dot(closest,closest);
-  if(span<=0.)return vec3(0.);
+  if(span<=0.)return vec2(0.);
   float halfChord=sqrt(span/dd);
   vec2 uv=clamp(center+vec2(-halfChord,halfChord),0.,1.);
-  if(uv.x>=uv.y)return vec3(0.);
-  vec2 t=mix(vec2(lo),vec2(hi),uv*ra/mix(vec2(rb),vec2(ra),uv));
+  if(uv.x>=uv.y)return vec2(0.);
+  return mix(vec2(lo),vec2(hi),uv*ra/mix(vec2(rb),vec2(ra),uv));
+}
+
+vec3 plume(vec3 origin,vec3 ray,float limit,float side,float seed){
+  float radius=wakeCone.y, extent=wakeCone.z, spread=wakeCone.w;
+  float splay=side*wakeSplay;
+  origin.z-=side*wakeCone.x+splay*origin.x;
+  ray.z-=splay*ray.x;
+  vec2 t=gasInterval(origin,ray,limit,radius,extent,spread);
+  if(t.y<=t.x)return vec3(0.);
   float depthHere=.5*(t.x+t.y);
   vec3 at=origin+ray*depthHere;
   float r=radius+spread*at.x;
@@ -174,9 +206,17 @@ vec3 plume(vec3 origin,vec3 ray,float limit,float side,float seed){
   return g*density*(1.-smoothstep(.36,1.,footprint));
 }
 
+vec3 wakeRay(vec2 uv){
+  return vec3((uv*2.-1.+wakeLens.zw)/wakeLens.xy,-1.);
+}
+
+bool outsideWake(vec2 uv){
+  return any(lessThan(uv,wakeBounds.xy)) || any(greaterThan(uv,wakeBounds.zw));
+}
+
 vec2 refractedUV(vec2 uv,float z){
-  if(wakeAngle<=0. || any(lessThan(uv,wakeBounds.xy)) || any(greaterThan(uv,wakeBounds.zw)))return uv;
-  vec3 eyeRay=vec3((uv*2.-1.+wakeLens.zw)/wakeLens.xy,-1.);
+  if(wakeAngle<=0. || outsideWake(uv))return uv;
+  vec3 eyeRay=wakeRay(uv);
   vec3 ray=wakeRotation*eyeRay;
   float limit=1./z, spacing=wakeCone.x;
   vec3 g=plume(wakeEye,ray,limit,1.,7.);
@@ -193,5 +233,100 @@ vec2 refractedUV(vec2 uv,float z){
   for(int j=0;j<2;j++)for(int i=0;i<2;i++)
     nearest=min(nearest,texelFetch(depth,clamp(tap+ivec2(i,j),ivec2(0),last),0).r);
   return mix(1./zNear,1./zFar,nearest)>z+.002 ? uv : target;
+}
+
+// A stationary, aircraft-space field. The view and aperture can move
+// through the gas without changing the engine or the instant photographed.
+float eddy(vec3 p){
+  vec3 cell=floor(p), f=fract(p);
+  vec3 s=f*f*(3.-2.*f);
+  vec4 v=mix(wakeCorners(cell),wakeCorners(cell+vec3(0.,0.,1.)),s.z);
+  return mix(mix(v.x,v.y,s.x),mix(v.z,v.w,s.x),s.y);
+}
+
+// The dry J79 leaves a particularly conspicuous pair of carbon trails.
+// Approximate the optical thickness over the visible chord of each wake.
+float soot(vec3 o,vec3 ray,float limit,float seed){
+  vec2 t=gasInterval(o,ray,limit,wakeCone.y,wakeCone.z,wakeCone.w);
+  if(t.y<=t.x)return 0.;
+  vec3 p=o+ray*(.5*(t.x+t.y));
+  float r=wakeCone.y+wakeCone.w*p.x;
+  vec3 q=p*vec3(.78,2.,2.)/wakeCone.y+seed;
+  float streak=eddy(q)+.48*eddy(q*2.7);
+  float core=1.-smoothstep(.2,.98,length(p.yz)/r+.14*(streak-.7));
+  float fade=smoothstep(0.,1.4*wakeCone.y,p.x)*(1.-smoothstep(.22,1.,p.x/wakeCone.z));
+  return jetGas.x*core*fade*(.42+.88*streak)*min(3.,(t.y-t.x)*length(ray)*wakeCone.y/(r*r));
+}
+
+// Look through the moving throat to the first real surface. Intervening
+// flame gutters, centrebodies and stays break up the brighter chamber.
+// Reflected light on the liner falls away towards the cooler lip.
+vec3 chamber(vec3 o,vec3 ray,float limit,float seed){
+  float radius=wakeCone.y;
+  vec3 hit=o+ray*limit;
+  float d=-hit.x;
+  if(o.x<=0. || ray.x>=0. || d<-.012 || d>jetGas.y+.5)return vec3(0.);
+  float throat=length(o.yz-ray.yz*(o.x/ray.x))/radius;
+  float opening=1.-smoothstep(.985,1.04,throat);
+  if(opening<=0.)return vec3(0.);
+  vec3 p=hit/radius;
+  float r=length(p.yz);
+  float depth=clamp(d/jetGas.y,0.,1.);
+  float hot=smoothstep(.043,.106,d-jetGas.y)*(1.-smoothstep(.77,1.02,r));
+  float swirl=eddy(p*vec3(2.,5.,5.)+seed)+.32*eddy(p*13.-seed);
+  float metal=.037+.26*depth*depth+.11*smoothstep(.92,1.,depth);
+  float fire=hot*(.7+2.55*swirl)*(.12+.88*smoothstep(.075,.38,r));
+  return opening*jetGas.w*(vec3(1.,.232,.057)*metal*(.61+.62*swirl)
+    +(jetTint+vec3(0.,.11,.1)*swirl)*fire);
+}
+
+// Integrate emission over a depth-clipped volume outside the nozzle. The
+// expanding and contracting shock cells weaken as the shear layer spreads.
+vec3 reheat(vec3 o,vec3 ray,float limit,float seed){
+  float radius=wakeCone.y, extent=jetGas.z;
+  vec2 t=gasInterval(o,ray,limit,radius,extent,.032);
+  if(t.y<=t.x)return vec3(0.);
+  vec3 first=o+ray*t.x, stepRay=ray*((t.y-t.x)/12.);
+  vec2 energy=vec2(0.);
+  for(int i=0;i<12;i++){
+    vec3 p=(first+stepRay*(float(i)+.5))/radius;
+    float u=p.x*radius/extent;
+    float roll=eddy(p*vec3(1.7,5.,5.)+seed)-.5;
+    float r=length(p.yz)+(.085+.34*u)*roll;
+    // A continuous shear layer around a brighter train of compressions.
+    // The compressed core pinches between the progressively shorter cells.
+    float phase=p.x*(.47+.086*u)+.055*roll+.0007*seed;
+    float cell=abs(2.*fract(phase)-1.);
+    float edge=.875-.12*cell-.12*u;
+    float gas=1.-smoothstep(edge-.29-.16*u,edge+.09+.22*u,r);
+    float core=1.-smoothstep(.20,.49,r+.47*cell+.065*roll);
+    float stream=1.-smoothstep(.14,.66,r+.08*cell);
+    float fade=(1.-smoothstep(.07,1.,u))*(1.+.69*roll);
+    energy+=fade*vec2(gas*(1.-.72*u),(.24*stream+.76*core)*(1.-u));
+  }
+  // Limit veiling on axial shots, where the hot column fills the frame.
+  vec2 light=1.-exp(-energy*length(stepRay)/radius*.72);
+  float axial=abs(ray.x)/length(ray);
+  float veil=1.-.72*smoothstep(.55,1.,axial);
+  return veil*(jetTint*vec3(.46,.29,.45)*light.x
+    +mix(jetTint,vec3(1.,.63,.43),.48)*1.52*light.y);
+}
+
+vec3 exhaustLight(vec3 color,vec2 uv,float z){
+  if(jetGas.y<=0. || outsideWake(uv))return color;
+  vec3 ray=wakeRotation*wakeRay(uv);
+  float limit=1./z;
+  float smoke=0.;
+  vec3 emission=vec3(0.);
+  for(int i=0;i<2;i++){
+    if(i==1 && wakeCone.x==0.)break;
+    float seed=i==0 ? 13. : 59.;
+    vec3 o=wakeEye;
+    o.z+=i==0 ? -wakeCone.x : wakeCone.x;
+    smoke+=soot(o,ray,limit,seed);
+    if(jetGas.w>0.)emission+=chamber(o,ray,limit,seed);
+    if(jetGas.z>0.)emission+=reheat(o,ray,limit,seed);
+  }
+  return mix(vec3(.019,.017,.016),color,exp(-smoke))+emission;
 }
 `

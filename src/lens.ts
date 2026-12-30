@@ -140,6 +140,7 @@ void main(){
     float coc=quality>0. ? apertureScale*abs(z-focus) : 0.;
     color*=1.-contact*indirect*(1.-smoothstep(.8,4.,coc));
   }
+  if(!resolved)color=exhaustLight(color,uv,z);
   color=glazed(color,gl_FragCoord.xy);
   if(weight>0.){
     gl_FragColor=vec4(color,weight);

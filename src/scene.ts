@@ -17,6 +17,7 @@ import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
 import { crewSession, stationsFor, type CrewStation, type CrewPose, type CrewPreset } from './crew'
 import { aircraftCrew } from './crewPortrait'
+import { isJet, jetOutlet, setJetPower, type JetPower } from './jetPower'
 import { mountLoadouts } from './loadouts'
 import { suspendedLoads, hangLoads } from './ch47aCargo'
 import { aircraftFinish, buildFinish, weatheringLevels } from './finish'
@@ -750,6 +751,7 @@ export async function makeScene(
       uniforms.reconnaissance.value,
       model.id,
       loadoutIndex,
+      jetOutlet(bank.children[0])?.power,
       verticalLoad,
       skyKey,
       shellKey,
@@ -972,6 +974,7 @@ export async function makeScene(
     const aircraft = buildFinish(true, next.build)
     const read = (file: string) => embeddedBytes(maps['../assets/' + file])
     const selectFit = mountLoadouts(aircraft, next.id, read(next.occlusion), read)
+    if (isJet(next.id)) setJetPower(aircraft, 'cruise')
     lifts = next.id === 'ch47a' ? suspendedLoads(aircraft) : []
     hangLoads(lifts, bank.quaternion, verticalLoad)
     shadows.mount(aircraft, lifts)
@@ -1148,6 +1151,11 @@ export async function makeScene(
       // Aim in the pilot's seat frame, including the Phantom's nested cockpit.
       pilot.localToWorld(controls.target.set(-0.055, 0.432, 0.055))
     }
+    const exhaust = angle === 'exhaust' && jetOutlet(bank.children[0])
+    if (exhaust) {
+      const { end, y } = exhaust.outlet
+      bank.children[0].localToWorld(controls.target.set(end, y, 0))
+    }
     if (angle === 'profile') controls.target.set(0.37, -0.216, 0)
     if (angle === 'chase') controls.target.set(0.014, -0.24, 0.23)
     if (angle === 'underside') controls.target.set(-0.365, -0.148, 0).applyQuaternion(bank.quaternion)
@@ -1160,8 +1168,9 @@ export async function makeScene(
       az + (offset?.bearing ?? 0),
     )
     if (portrait) axis.copy(portrait.axis)
-    else if (angle === 'underside' || angle === 'pilot' || instruments) axis.applyQuaternion(bank.quaternion)
-    if (angle !== 'cockpit' && angle !== 'pilot' && !instruments) {
+    else if (angle === 'underside' || angle === 'pilot' || instruments || exhaust)
+      axis.applyQuaternion(bank.quaternion)
+    if (angle !== 'cockpit' && angle !== 'pilot' && !instruments && !exhaust) {
       const right = new T.Vector3().crossVectors(camera.up, axis).normalize()
       const up = new T.Vector3().crossVectors(axis, right)
       // A slung load can hang a fuselage length below the cabin. Centre the
@@ -1418,6 +1427,15 @@ export async function makeScene(
       // Account for released bombs in automatic framing, preserving free orbit.
       updateOutline(bank.children[0])
       if (initial) frame()
+      shellKey = ''
+      renderer.shadowMap.needsUpdate = true
+      invalidate()
+    },
+    setEnginePower(power: JetPower) {
+      const aircraft = bank.children[0]
+      if (!isJet(model.id) || jetOutlet(aircraft)?.power === power) return
+      setJetPower(aircraft, power)
+      updateOutline(aircraft)
       shellKey = ''
       renderer.shadowMap.needsUpdate = true
       invalidate()

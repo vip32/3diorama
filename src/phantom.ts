@@ -2,6 +2,7 @@ import * as T from 'three'
 import { grid, paint, section, workshop, type P } from './geometry'
 import { bodyUV, phantomBody, phantomFin, phantomTail, phantomWing } from './phantomPaint'
 import { crewStations, externalStores, glazing, hoodSteps, front, back } from './phantomDetails'
+import { betweenPipes, twinJet } from './twinJets'
 import { clearWells, sparrowWells } from './phantomWells'
 
 const tau = Math.PI * 2
@@ -77,7 +78,7 @@ export function bodyShell(parent: T.Group, s: number, skin: T.Material, black: T
           const edge = (high + low + (high - low) * Math.cos(angle) ** k) / 2
           const lift = (rail.low - edge) * rail.amount * (1 - T.MathUtils.smoothstep(theta - angle, 0, 0.66))
           const y = (high + low + (high - low) * signed(c, exponent)) / 2 + lift
-          const z = s * width * signed(Math.sin(theta), exponent)
+          const z = betweenPipes('J79', x, y, s * width * signed(Math.sin(theta), exponent))
           return [x, clearWells(x, y, z), z, ...bodyUV(x, y, z)]
         },
         s > 0,
@@ -249,75 +250,6 @@ export function intake(parent: T.Group, s: number, skin: T.Material) {
       skin,
     )
   }
-}
-
-function turbines(parent: T.Group, s: number) {
-  const { mesh, rod } = workshop(parent)
-  const alloy = paint('#686459', 0.54, 0.8),
-    heated = paint('#574e48', 0.48, 0.78)
-  const soot = paint('#232126', 0.68, 0.54),
-    steel = paint('#655e58', 0.39, 0.87)
-  const y = -0.213,
-    z = s * 0.612
-  function ring(x: number, r: number, t: number): P {
-    return [x, y + r * Math.cos(t), z + r * Math.sin(t)]
-  }
-  // Short J79 cans with a dark, recessed flame holder and individual petals.
-  const shroud = [
-    [12.7, 0.58],
-    [13.165, 0.544],
-    [13.195, 0.552],
-    [13.252, 0.545],
-    [13.288, 0.506],
-    [13.38, 0.503],
-    [13.8, 0.451],
-  ]
-  mesh(
-    grid(
-      39,
-      72,
-      (u, v) => {
-        const x = 12.7 + 1.1 * u
-        return [...ring(x, section(shroud, x)[0], v * tau), u, v]
-      },
-      true,
-    ),
-    heated,
-  )
-  mesh(
-    grid(9, 72, (u, v) => [...ring(13.806 - 0.565 * u, 0.414 + 0.031 * u, v * tau), u, v], true),
-    soot,
-  )
-  rod([13.247, y, z], [13.268, y, z], 0.448, paint('#100e0e', 0.86), 0.448, 64)
-  for (let i = 0; i < 24; i++) {
-    const t = (i * tau) / 24
-    mesh(
-      grid(
-        6,
-        5,
-        (u, v) => {
-          const r = 0.525 - 0.061 * u + 0.014 * Math.sin(Math.PI * v)
-          return [...ring(13.303 + 0.512 * u, r, t + v * 0.253), u, v]
-        },
-        true,
-      ),
-      i % 3 === 0 ? steel : heated,
-    )
-    rod(ring(13.31, 0.529, t), ring(13.77, 0.476, t), 0.009, alloy, 0.005, 7)
-    rod(ring(13.265, 0.082, t), ring(13.281, 0.388, t + 0.12), 0.009, heated, 0.016, 7)
-  }
-  for (const [x, r, m] of [
-    [13.185, 0.551, alloy],
-    [13.28, 0.529, steel],
-    [13.347, 0.54, alloy],
-    [13.81, 0.452, soot],
-    [13.29, 0.315, heated],
-    [13.29, 0.164, heated],
-  ] as const) {
-    const band = mesh(new T.TorusGeometry(r, 0.012, 7, 64), m, [x, y, z])
-    band.rotation.y = Math.PI / 2
-  }
-  rod([13.238, y, z], [13.356, y, z], 0.11, soot, 0.06)
 }
 
 const wing = [
@@ -496,7 +428,7 @@ export function buildPhantom() {
     bodyShell(root, s, skin, black)
     sparrowWells(root, s, skin)
     intake(root, s, skin)
-    turbines(root, s)
+    twinJet(root, 'J79', s)
     // Semi-flush fuselage lights under the ducts, with a third behind the rear hood.
     const [x, y, z] = duct(0.76, Math.PI - 0.21, s)
     oval([x, y, z], [0.082, 0.015, 0.064], metal).rotation.x = -s * 0.3
