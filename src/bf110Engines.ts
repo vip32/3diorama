@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { assemble } from './flightKit'
+import { exhaustSteel, stackUV } from './paint'
+import { pistonPort } from './pistonPower'
 import { rlm65, rlm70 } from './bf110Paint'
 import {
   bf110Prop,
@@ -30,8 +32,7 @@ function finishes() {
     cool: paint(rlm65, 0.458, 0.195),
     upper: paint(rlm70, 0.492, 0.189),
     dark: paint('#171916', 0.71, 0.23),
-    lips: paint('#896250', 0.412, 0.53),
-    steel: paint('#4b3935', 0.675, 0.51),
+    steel: exhaustSteel(),
     iron: paint('#565550', 0.39, 0.58),
     bright: paint('#88897e', 0.364, 0.51),
     core: paint('#302d26', 0.63, 0.386),
@@ -39,7 +40,6 @@ function finishes() {
   f.cool.name = 'Oil cooler bath'
   f.upper.name = 'Supercharger scoop'
   f.dark.name = 'Recesses and screens'
-  f.lips.name = 'Exhaust lips'
   f.steel.name = 'DB 601 A exhaust stubs'
   f.iron.name = 'Oil cooler fins'
   f.bright.name = 'Dural fittings'
@@ -135,7 +135,7 @@ function duct(group: T.Group, f: Finish, charger: boolean) {
 
 // Oblique fishtail outlets. A dark inner return on each lip gives the
 // openings real depth, especially in the view looking forward from aft.
-function stacks(group: T.Group, f: Finish, side: number, outer: boolean) {
+function stacks(engine: T.Group, group: T.Group, f: Finish, side: number, outer: boolean) {
   const { mesh } = workshop(group)
   const dir = outer ? 1 : -1
   const gap = 0.176
@@ -178,14 +178,19 @@ function stacks(group: T.Group, f: Finish, side: number, outer: boolean) {
         side * (z + d + (b - t) * scale * round(sin(TAU * v), 0.795)),
       ]
     }
-    mesh(
-      grid(13, 20, (u, v) => [...profile(u, v), u, v], side > 0),
-      f.steel,
+    // Let the hot oxide vary along the elbow and around the edge. A thin
+    // brighter line breaks the transition into the carbon-black throat.
+    const pipe = grid(13, 20, (u, v) => [...profile(u, v), 0.9 * u, v], side > 0)
+    const lip = grid(
+      2,
+      20,
+      (u, v) => [...profile(1, v, 0.005 * u), u === 0.5 ? 0.58 : 0.9 + 0.1 * u, v],
+      side > 0,
     )
-    mesh(
-      grid(2, 20, (u, v) => [...profile(1, v, 0.005 * u), u, v], side > 0),
-      f.lips,
-    )
+    for (const piece of [pipe, lip]) {
+      stackUV(piece, i, side)
+      mesh(piece, f.steel)
+    }
     mesh(
       grid(3, 20, (u, v) => [...profile(1 - u * 0.217, v, 0.005), u, v], side > 0),
       f.dark,
@@ -194,6 +199,11 @@ function stacks(group: T.Group, f: Finish, side: number, outer: boolean) {
       grid(1, 20, (u, v) => [...profile(0.783, v, 0.005, 1 - u), u, v], side > 0),
       f.dark,
     )
+    // Follow the last bend rather than the oblique cut of the lip. The
+    // 86 × 40 mm opening has the area of a roughly 60 mm round nozzle.
+    const mouth = profile(1, 0, 0, 0)
+    const tangent = new T.Vector3(...mouth).sub(new T.Vector3(...profile(0.98, 0, 0, 0)))
+    pistonPort(engine, mouth, 0.0302, tangent.toArray(), { aspect: 0.043 / 0.02 })
   }
 }
 
@@ -357,7 +367,7 @@ export function engines(root: T.Group) {
         ),
         mat,
       )
-      stacks(parts, f, side, outer)
+      stacks(engine, parts, f, side, outer)
       doors(parts, mat, side, f)
     }
     w.mesh(

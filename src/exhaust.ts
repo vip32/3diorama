@@ -1,14 +1,14 @@
 import * as T from 'three'
 import { isJet, jetOutlet, jetProfiles } from './jetPower'
+import { pistonExhaust, pistonShader } from './pistonExhaust'
+import { isPiston, type pistonProfiles } from './pistonPower'
 import type { AircraftId } from './settings'
 
 // Model-space outlet centres in metres, before the factory's origin offset.
-// Side stacks use the merged flow at the last pipe on each bank.
-// On the Lightning the outlets sit on top of the booms, pointing up.
 // A zero half-spacing denotes a single central nozzle. The downstream
 // lengths, spreading rates and angular deflections are appearance estimates.
 const wakes: Record<
-  AircraftId,
+  Exclude<AircraftId, keyof typeof pistonProfiles>,
   [x: number, y: number, halfSpacing: number, radius: number, length: number, spread: number, angle: number]
 > = {
   f4: [13.815, -0.213, 0.612, 0.415, 12.8, 0.09, 0.0027],
@@ -18,24 +18,15 @@ const wakes: Record<
   f105d: [19.634, 0, 0, 0.433, 9.1, 0.098, 0.003],
   f8e: [16.01, 0.2135, 0, 0.445, 8.2, 0.091, 0.0028],
   f5a: [14.308, 0, 0.308, 0.237, 6, 0.09, 0.0022],
-  a1h: [1.86, 0.072, 0.738, 0.097, 2.43, 0.153, 0.0011],
   mig21: [13.02, 0.005, 0, 0.432, 7.8, 0.095, 0.0029],
-  // Outer fishtail stacks turn upwards over the two wings.
-  bf110: [2.839, 0.062, 2.84, 0.057, 1.65, 0.119, 0.00094],
-  p38: [5.465, 0.52, 96 * 0.0254, 0.113, 2.28, 0.13, 0.0011],
-  p51: [2.115, 0.075, 0.49, 0.052, 1.68, 0.119, 0.00095],
-  hurricane: [1.875, 0.088, 0.554, 0.058, 1.61, 0.12, 0.001],
-  spitfire: [1.852, 0.094, 0.472, 0.06, 1.65, 0.12, 0.001],
-  bf109: [1.714, -0.058, 0.44, 0.05, 1.56, 0.12, 0.00097],
-  fw190: [1.96, -0.575, 0.429, 0.045, 1.58, 0.128, 0.00097],
-  il2: [2.239, 0.179, 0.613, 0.073, 1.89, 0.12, 0.0011],
-  stuka: [2.17, -0.141, 0.584, 0.067, 1.91, 0.12, 0.001],
 }
 
 export type Airframe = { id: AircraftId; root: T.Object3D }
 
 export function exhaust() {
+  const piston = pistonExhaust()
   const uniforms = {
+    ...piston.uniforms,
     wakeBounds: { value: new T.Vector4() },
     wakeEye: { value: new T.Vector3() },
     wakeRotation: { value: new T.Matrix3() },
@@ -44,17 +35,27 @@ export function exhaust() {
     wakeAngle: { value: 0 },
     jetGas: { value: new T.Vector4() },
     jetTint: { value: new T.Vector3() },
-    wakeSplay: { value: 0 },
   }
   const local = new T.Matrix4()
   const clip = new T.Matrix4()
   const point = new T.Vector4()
-  function update(camera: T.PerspectiveCamera, aircraft: Airframe, strength: number) {
-    uniforms.wakeAngle.value = 0
+  function update(camera: T.PerspectiveCamera, aircraft: Airframe, strength: number, time = 12) {
+    uniforms.wakeAngle.value = uniforms.portCount.value = 0
     const gas = uniforms.jetGas.value.set(0, 0, 0, 0)
     const { id, root } = aircraft
     const engine = jetOutlet(root)
-    if (!engine && strength <= 0) return
+    if (!engine && !isPiston(id) && strength <= 0) return
+    root.updateWorldMatrix(true, false)
+    local.copy(root.matrixWorld).invert().multiply(camera.matrixWorld)
+    clip.copy(local).invert().premultiply(camera.projectionMatrix)
+    const m = camera.projectionMatrix.elements
+    uniforms.wakeLens.value.set(m[0], m[5], m[8], m[9])
+    uniforms.wakeRotation.value.setFromMatrix4(local)
+    const eye = uniforms.wakeEye.value.setFromMatrixPosition(local)
+    if (isPiston(id)) {
+      uniforms.wakeAngle.value = strength * piston.update(id, root, clip, uniforms.wakeBounds.value, time)
+      return
+    }
     const [lip, axis, separation, coldRadius, length, spread, angle] = wakes[id]
     // The moving iris may be recessed inside a stationary outer shroud.
     const x = engine?.outlet.end ?? lip
@@ -63,13 +64,6 @@ export function exhaust() {
     const radius = engine ? engine.outlet[engine.power] : coldRadius
     const power = engine?.power
     const heat = power === 'afterburner' ? 1.65 : power === 'military' ? 1.18 : engine ? 0.62 : 1
-    // The short side stacks eject outboard before the slipstream draws
-    // the hot gas aft. Parallel cones would run inside the wider cowling.
-    // The Lightning’s two wakes follow the boom axes in the slipstream.
-    const splay = spacing === 0 || id === 'f4' || id === 'f5a' || id === 'p38' || id === 'ch47a' ? 0 : 0.095
-    root.updateWorldMatrix(true, false)
-    local.copy(root.matrixWorld).invert().multiply(camera.matrixWorld)
-    clip.copy(local).invert().premultiply(camera.projectionMatrix)
     // Conservative bounds of both tapered volumes on this aperture sample.
     // The full ray calculation runs only in the rectangle behind the engines.
     let inFront = false,
@@ -81,7 +75,7 @@ export function exhaust() {
       const r = radius + spread * distance
       for (const up of [-r, r])
         for (const side of [-1, 1]) {
-          point.set(x + distance, y + up, side * (spacing + distance * splay + r), 1).applyMatrix4(clip)
+          point.set(x + distance, y + up, side * (spacing + r), 1).applyMatrix4(clip)
           // A camera may be inside the plume. Retain the whole sensor when
           // the bounding volume crosses the eye plane.
           if (point.w <= 0) {
@@ -100,14 +94,9 @@ export function exhaust() {
     }
     if (!inFront || right <= left || top <= bottom) return
     uniforms.wakeBounds.value.set(left, bottom, right, top)
-    const m = camera.projectionMatrix.elements
-    uniforms.wakeLens.value.set(m[0], m[5], m[8], m[9])
-    uniforms.wakeRotation.value.setFromMatrix4(local)
-    const eye = uniforms.wakeEye.value.setFromMatrixPosition(local)
     eye.x -= x
     eye.y -= y
     uniforms.wakeCone.value.set(spacing, radius, length, spread)
-    uniforms.wakeSplay.value = splay
     uniforms.wakeAngle.value = angle * strength * heat
     if (engine && isJet(id)) {
       const profile = jetProfiles[id]
@@ -134,7 +123,7 @@ uniform vec3 wakeEye;
 uniform vec4 jetGas;
 uniform vec3 jetTint;
 uniform mat3 wakeRotation;
-uniform float wakeAngle, wakeSplay;
+uniform float wakeAngle;
 
 // Trilinear value noise with an analytic gradient. The gradient deflects
 // light across a density boundary, leaving uniform regions undistorted.
@@ -179,9 +168,7 @@ vec2 gasInterval(vec3 origin,vec3 ray,float limit,float radius,float extent,floa
 
 vec3 plume(vec3 origin,vec3 ray,float limit,float side,float seed){
   float radius=wakeCone.y, extent=wakeCone.z, spread=wakeCone.w;
-  float splay=side*wakeSplay;
-  origin.z-=side*wakeCone.x+splay*origin.x;
-  ray.z-=splay*ray.x;
+  origin.z-=side*wakeCone.x;
   vec2 t=gasInterval(origin,ray,limit,radius,extent,spread);
   if(t.y<=t.x)return vec3(0.);
   float depthHere=.5*(t.x+t.y);
@@ -192,9 +179,6 @@ vec3 plume(vec3 origin,vec3 ray,float limit,float side,float seed){
   density*=smoothstep(0.,radius,at.x)*(1.-smoothstep(.08,1.,at.x/extent));
   // Refraction moves a nearby subject much less than the ground at infinity.
   float separation=max(0.,1.-depthHere/limit);
-  // Keep the short turbulent boundary layer legible against the cowl.
-  // The clipped chord above still vanishes at the visible surface.
-  if(wakeSplay>0.)separation=sqrt(min(1.,3.*separation));
   density*=limit>.999*zFar ? 1. : separation;
   if(density<.001)return vec3(0.);
   float scale=1./(.052+.19*radius+.024*at.x);
@@ -202,7 +186,7 @@ vec3 plume(vec3 origin,vec3 ray,float limit,float side,float seed){
   vec3 q=at*vec3(.62,1.,1.)*scale+vec3(seed,13.,8.);
   vec3 g=densityGradient(q);
   g+=.59*(1.-smoothstep(.14,.55,footprint))*densityGradient(2.76*q.zxy+12.37).yzx;
-  g.x=g.x*.62-splay*g.z;
+  g.x*=.62;
   return g*density*(1.-smoothstep(.36,1.,footprint));
 }
 
@@ -214,13 +198,30 @@ bool outsideWake(vec2 uv){
   return any(lessThan(uv,wakeBounds.xy)) || any(greaterThan(uv,wakeBounds.zw));
 }
 
-vec2 refractedUV(vec2 uv,float z){
-  if(wakeAngle<=0. || outsideWake(uv))return uv;
+// A stationary, aircraft-space field. The view and aperture can move
+// through the gas without changing the engine or the instant photographed.
+float eddy(vec3 p){
+  vec3 cell=floor(p), f=fract(p);
+  vec3 s=f*f*(3.-2.*f);
+  vec4 v=mix(wakeCorners(cell),wakeCorners(cell+vec3(0.,0.,1.)),s.z);
+  return mix(mix(v.x,v.y,s.x),mix(v.z,v.w,s.x),s.y);
+}
+
+${pistonShader}
+vec2 refractedUV(vec2 uv,float z,out vec4 vapour){
+  vapour=vec4(0.);
+  if((wakeAngle<=0. && portCount==0) || outsideWake(uv))return uv;
   vec3 eyeRay=wakeRay(uv);
   vec3 ray=wakeRotation*eyeRay;
-  float limit=1./z, spacing=wakeCone.x;
-  vec3 g=plume(wakeEye,ray,limit,1.,7.);
-  if(spacing>0.)g+=plume(wakeEye,ray,limit,-1.,29.);
+  float limit=1./z;
+  vec3 g;
+  if(portCount>0){
+    g=pistonFlow(uv,ray,limit,vapour);
+    if(wakeAngle<=0.)return uv;
+  }else{
+    g=plume(wakeEye,ray,limit,1.,7.);
+    if(wakeCone.x>0.)g+=plume(wakeEye,ray,limit,-1.,29.);
+  }
   vec3 bend=g*wakeRotation;
   vec2 shift=(bend.xy+bend.z*eyeRay.xy)*(.5*wakeAngle)*wakeLens.xy;
   if(dot(shift,shift)<1.e-15)return uv;
@@ -233,15 +234,6 @@ vec2 refractedUV(vec2 uv,float z){
   for(int j=0;j<2;j++)for(int i=0;i<2;i++)
     nearest=min(nearest,texelFetch(depth,clamp(tap+ivec2(i,j),ivec2(0),last),0).r);
   return mix(1./zNear,1./zFar,nearest)>z+.002 ? uv : target;
-}
-
-// A stationary, aircraft-space field. The view and aperture can move
-// through the gas without changing the engine or the instant photographed.
-float eddy(vec3 p){
-  vec3 cell=floor(p), f=fract(p);
-  vec3 s=f*f*(3.-2.*f);
-  vec4 v=mix(wakeCorners(cell),wakeCorners(cell+vec3(0.,0.,1.)),s.z);
-  return mix(mix(v.x,v.y,s.x),mix(v.z,v.w,s.x),s.y);
 }
 
 // The dry J79 leaves a particularly conspicuous pair of carbon trails.
@@ -312,7 +304,8 @@ vec3 reheat(vec3 o,vec3 ray,float limit,float seed){
     +mix(jetTint,vec3(1.,.63,.43),.48)*1.52*light.y);
 }
 
-vec3 exhaustLight(vec3 color,vec2 uv,float z){
+vec3 exhaustLight(vec3 color,vec2 uv,float z,vec4 vapour){
+  if(portCount>0)return mix(vec3(.026,.023,.022),color,exp(-vapour.a))+vapour.rgb;
   if(jetGas.y<=0. || outsideWake(uv))return color;
   vec3 ray=wakeRotation*wakeRay(uv);
   float limit=1./z;

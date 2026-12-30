@@ -1,4 +1,5 @@
 import { flightKit } from './flightKit'
+import { exhaustBank } from './radialInlinePiston'
 import * as T from 'three'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { canopyFrames } from './canopy'
@@ -161,20 +162,6 @@ export function buildStuka() {
     for (const y of [0.458, 1.082, 1.648]) block([10.386, y, 0.082 * s], [0.064, 0.058, 0.024], green)
     block([1.573, -0.134, 0.45 * s], [1.253, 0.159, 0.043], black).rotation.y = -s * 0.036
     block([1.529, -0.032, 0.469 * s], [1.323, 0.023, 0.091], ash).rotation.y = -s * 0.035
-    for (let i = 0; i < 6; i++) {
-      const x = 1.035 + i * 0.196,
-        z = (0.434 + i * 0.006) * s
-      const exhaust: P[] = [
-        [x, -0.135, z],
-        [x + 0.017, -0.138, z + 0.059 * s],
-        [x + 0.137, -0.134, z + 0.113 * s],
-      ]
-      tube(exhaust, 0.062, iron).scale.y = 1.04
-      const tip = exhaust[2]
-      const end: P = [tip[0] + 0.018, -0.141, tip[2] + s * 0.007]
-      rod(tip, end, 0.064, steel, 0.067, 24)
-      rod(end, [end[0] + 0.002, end[1], end[2] + s * 0.001], 0.055, black, 0.056, 24)
-    }
     for (let j = 0; j < 4; j++)
       block([2.316 + j * 0.058, 0.259, 0.462 * s], [0.031, 0.127, 0.022], iron, 0.009).rotation.z = -0.16
     oval([2.814, -0.374, 0.433 * s], [0.113, 0.088, 0.083], slate)
@@ -188,6 +175,7 @@ export function buildStuka() {
       ash,
     )
   }
+  exhaustBank(model, 'Jumo 211')
   oval([1.897, 0.318, -0.441], [0.537, 0.135, 0.146], enamel)
   rod([1.378, 0.304, -0.493], [1.5, 0.304, -0.486], 0.125, ash, 0.14, 36)
   rod([1.372, 0.304, -0.493], [1.383, 0.304, -0.493], 0.11, black)

@@ -3,7 +3,7 @@ import * as T from 'three'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { canopyFrames } from './canopy'
 import { crewStation, instruments } from './instruments'
-import { exhaustSteel, stackUV } from './paint'
+import { exhaustBank } from './radialInlinePiston'
 import { armouredShell, stormWing, stabiliser, nacelle, ilSpinner, intake, lowerBlue } from './vvs'
 
 const tau = Math.PI * 2
@@ -155,9 +155,7 @@ export function buildIl2() {
   const steel = paint('#8a8b83', 0.36, 0.71),
     dark = paint('#141715', 0.51, 0.34),
     carbon = paint('#0c0e0d', 0.87, 0.02)
-  const oxide = exhaustSteel(),
-    stackLip = paint('#49433b', 0.72, 0.27),
-    blue = paint(lowerBlue, 0.48, 0.16),
+  const blue = paint(lowerBlue, 0.48, 0.16),
     rubber = paint('#23221e', 0.86, 0.02)
   const white = paint('#e2e0cc', 0.69, 0.035),
     red = paint('#ac2e1d'),
@@ -479,33 +477,59 @@ export function buildIl2() {
       0.013,
       grey,
     )
-    // Cowl latches and the six hollow, flared exhaust stubs of each bank.
-    const bank = oval([1.753, 0.176, s * 0.475], [0.612, 0.096, 0.043], carbon)
-    bank.rotation.y = -s * 0.037
-    for (let j = 0; j < 6; j++) {
-      const x = 1.257 + j * 0.169,
-        z = s * (0.47 + 0.006 * j)
-      const at: P = [x + 0.106, 0.18, z + 0.103 * s],
-        end: P = [x + 0.137, 0.179, z + 0.113 * s]
-      const stack = tube([[x, 0.178, z - 0.028 * s], [x + 0.013, 0.177, z + 0.047 * s], at], 0.067, oxide)
-      stackUV(stack.geometry, j, s)
-      rod(at, end, 0.067, stackLip, 0.073, 26)
-      rod(end, [end[0] + 0.002, 0.179, end[2] + s * 0.001], 0.057, carbon, 0.06, 26)
+    // Split steel facing over the cowl edges, fitted around the roots
+    // of the six welded pipes (1943 technical description, book 2, §2).
+    const cheek = (x: number, y: number, d: number): P => {
+      const [high, low, w, k] = section(body, x)
+      const c = signed((2 * y - high - low) / (high - low), 1 / k)
+      return [x, y, s * (w * (1 - c * c) ** (k * 0.5) + d)]
     }
+    const cutout = (x: number) => {
+      const offset = x - 1.257 - 0.169 * T.MathUtils.clamp(Math.round((x - 1.257) / 0.169), 0, 5)
+      return Math.sqrt(Math.max(0.004 ** 2, 0.057 ** 2 - offset ** 2))
+    }
+    for (const half of sides) {
+      const edge = (u: number, v: number, d: number): P => {
+        const x = 1.149 + 1.068 * u
+        const reach = cutout(x)
+        return cheek(x, 0.178 + half * (reach + v * (0.082 - reach)), d)
+      }
+      mesh(
+        grid(108, 4, (u, v) => [...edge(u, v, 0.0045), u, v], s !== half),
+        metal,
+      ).name = 'Split steel exhaust facing'
+      for (const v of [0, 1])
+        mesh(
+          grid(108, 1, (u, t) => [...edge(u, v, t * 0.0045), u, t]),
+          metal,
+        )
+      for (let i = 0; i < 7; i++) {
+        const x = 1.1725 + i * 0.169,
+          y = 0.178 + half * 0.065
+        rod(cheek(x, y, 0.003), cheek(x, y, 0.006), 0.005, steel, 0.004, 8)
+      }
+    }
+    mesh(
+      grid(48, 6, (u, v) => [...cheek(1.149 + u * 1.068, 0.178 + 0.146 * (v - 0.5), 0.0025), u, v], s < 0),
+      carbon,
+    )
+    // The upper return follows the facing, including the tighter
+    // curvature at its forward end, and folds back onto the skin.
     tube(
       [
-        [1.128, 0.281, s * 0.42],
-        [1.622, 0.288, s * 0.459],
-        [2.244, 0.284, s * 0.485],
+        cheek(1.149, 0.258, -0.002),
+        ...Array.from({ length: 13 }, (_, i) => cheek(1.151 + 0.0885 * i, 0.258, 0.005)),
+        cheek(2.217, 0.258, -0.002),
       ],
-      0.015,
+      0.006,
       steel,
-    )
+    ).name = 'Upper exhaust facing edge'
     for (let j = 0; j < 5; j++)
       block([1.249 + 0.237 * j, -0.076, s * (0.461 + 0.008 * j)], [0.069, 0.037, 0.019], metal, 0.005)
     for (let j = 0; j < 3; j++)
       block([2.53 + j * 0.056, 0.158, 0.53 * s], [0.029, 0.141, 0.032], dark).rotation.z = 0.21
   }
+  exhaustBank(plane, 'AM-38F')
   // Starboard screened intake and ventral cooler with individual louvers.
   oval([2.011, -0.302, -0.537], [0.395, 0.152, 0.147], charcoal)
   block([1.897, -0.305, -0.652], [0.388, 0.17, 0.041], dark)

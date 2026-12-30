@@ -65,7 +65,8 @@ import {
 import { identityName } from './crewIdentities'
 import { crewGaze } from './crewGaze'
 import { makeScene } from './scene'
-import { isJet, type JetPower } from './jetPower'
+import { isJet } from './jetPower'
+import type { EnginePower } from './pistonPower'
 import { loadouts } from './loadouts'
 import { aircraftInfo } from './aircraftInfo'
 import { panelEdits } from './panelEdits'
@@ -200,7 +201,13 @@ function identify() {
   el('loadoutRow').hidden = !choices.length
   loadout.replaceChildren(...choices.map((fit) => new Option(fit.label, fit.id)))
   selectLoadout(savedLoadouts.get(model.id) ?? 0)
-  el('powerRow').hidden = !isJet(model.id)
+  el('powerRow').hidden = !model.views.exhaust
+  enginePower.replaceChildren(
+    new Option('Cruise', 'cruise'),
+    ...(isJet(model.id)
+      ? [new Option('Military · max dry', 'military'), new Option('Afterburner', 'afterburner')]
+      : [new Option('Climb', 'climb'), new Option('Full power', 'full')]),
+  )
   selectPower(savedPower.get(model.id) ?? 'cruise')
   const siblings = modelsInCollection(models, model.collection)
   modelSelect.replaceChildren(...siblings.map((item) => new Option(item.name, item.id)))
@@ -216,16 +223,21 @@ function identify() {
   configureCrew()
   syncCrew()
 }
-function changeModel(next: Model) {
+async function changeModel(next: Model) {
   if (!viewer || model === next) return
-  gaze.cancel()
-  saved.set(model.id, { ...state })
-  const previous = { ...state }
-  Object.assign(state, saved.get(next.id) ?? next.defaults, filmOverrides)
+  let previous: Settings | undefined
   try {
-    viewer.select(next)
+    const assets = await viewer.prepareAircraft(next)
+    // Keep the current scene intact if navigation changed during the fetch.
+    if (next !== selectedModel()) return
+    gaze.cancel()
+    previous = { ...state }
+    saved.set(model.id, previous)
+    Object.assign(state, saved.get(next.id) ?? next.defaults, filmOverrides)
+    viewer.select(next, assets)
   } catch (error) {
-    Object.assign(state, previous)
+    if (next !== selectedModel()) return
+    if (previous) Object.assign(state, previous)
     console.error(error)
     message('Could not load this aircraft.')
     return
@@ -277,7 +289,8 @@ async function loadSelection() {
       if (!next || next === model) break
       await building(next)
       if (next !== selectedModel()) continue
-      changeModel(next)
+      await changeModel(next)
+      if (next !== selectedModel()) continue
       if (model !== next) {
         modelSelect.value = model.id
         history.replaceState(null, '', '#' + model.id)
@@ -370,16 +383,16 @@ function selectFilm(style: FilmStyle) {
 }
 const loadout = el<HTMLSelectElement>('loadout')
 const enginePower = el<HTMLSelectElement>('enginePower')
-const savedPower = new Map<Model['id'], JetPower>()
-function selectPower(power: JetPower) {
+const savedPower = new Map<Model['id'], EnginePower>()
+function selectPower(power: EnginePower) {
   enginePower.value = power
-  if (isJet(model.id)) {
+  if (model.views.exhaust) {
     savedPower.set(model.id, power)
     viewer?.setEnginePower(power)
   }
 }
 enginePower.onchange = () => {
-  selectPower(enginePower.value as JetPower)
+  selectPower(enginePower.value as EnginePower)
   syncDock()
 }
 const verticalLoad = el<HTMLInputElement>('verticalLoad')
@@ -1570,6 +1583,9 @@ function navigate() {
   stage.hidden = false
   collection.hidden = true
   catalogue.select(next.collection)
+  // Show the existing collection photograph while the first 3D frame is prepared.
+  if (entering || loading.hasAttribute('data-startup'))
+    view.style.setProperty('--aircraft-preview', 'url("' + catalogue.preview(next.id) + '")')
   if (!started) {
     started = true
     model = next
@@ -1593,6 +1609,9 @@ window.addEventListener('hashchange', navigate)
 navigate()
 
 function startViewer() {
+  // Vite's individual modules can fill the browser's default buffer before
+  // the first scenery request. Keep those requests visible to performance tools.
+  if (import.meta.env.DEV) performance.setResourceTimingBufferSize(1000)
   loading.textContent = 'Loading scenery…'
   makeScene(
     canvas,
@@ -1614,18 +1633,23 @@ function startViewer() {
         label.hidden = !visible
         if (visible) label.textContent = 'Refining · ' + Math.round((100 * done) / total) + '%'
       },
-      beforeBuild: () => building(model),
+      beforeBuild: () => {
+        if (import.meta.env.DEV) performance.mark('diorama-assets-ready')
+        return building(model)
+      },
     },
   )
     .then(async (scene) => {
+      if (import.meta.env.DEV) performance.mark('diorama-model-ready')
       viewer = scene
       syncCrew()
       if (loadout.selectedIndex > 0) viewer.setLoadout(loadout.selectedIndex)
-      if (isJet(model.id)) viewer.setEnginePower(enginePower.value as JetPower)
+      if (model.views.exhaust) viewer.setEnginePower(enginePower.value as EnginePower)
       el('renderChoice').hidden = !viewer.canTrace
       layout()
       await rendering()
       ready()
+      if (import.meta.env.DEV) performance.mark('diorama-ready')
       await loadSelection()
       import('./dev/panel').then(({ mountPanel }) => {
         syncPanel = mountPanel({

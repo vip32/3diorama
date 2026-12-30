@@ -5,12 +5,17 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { jetPipe, petals } from '../src/f105dEngine'
 import { setJetPower, variableNozzle, isJet, jetOutlet } from '../src/jetPower'
 import { exhaust } from '../src/exhaust'
+import { isPiston } from '../src/pistonPower'
 import { models } from '../src/models'
 
-test('only the five reheated jets offer an exhaust portrait', () => {
+test('exhaust portraits cover all five reheated jets and fixed-wing propeller aircraft', () => {
   const jets = models.filter((m) => isJet(m.id))
   assert.deepEqual(jets.map((m) => m.id).sort(), ['f105d', 'f4', 'f5a', 'f8e', 'mig21'])
-  for (const model of models) assert.equal(Boolean(model.views.exhaust), isJet(model.id))
+  for (const model of models) {
+    assert.equal(Boolean(model.views.exhaust), isJet(model.id) || !!model.prop)
+    assert.equal(Boolean(model.exhaustTarget), !!model.prop)
+    assert.equal(isPiston(model.id), !!model.prop)
+  }
 })
 
 test('J75 doors pivot nine degrees for reheat, clear the moving iris and close together', () => {

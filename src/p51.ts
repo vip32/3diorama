@@ -3,6 +3,7 @@ import { foil } from './bf109'
 import { assemble } from './flightKit'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
+import { pistonPort } from './pistonPower'
 import { cockpit, gunStations, hull, keelV, rackStation, semispan, skin, wing } from './p51Details'
 import { hamiltonBlade, p51Body, p51Fin, p51Scoop, p51Spinner, p51Tail, p51Wing } from './p51Paint'
 
@@ -440,11 +441,13 @@ function coolingOutlets(root: T.Group) {
 
 // Packard Merlin installation, ejector stacks and belly scoop.
 function engine(root: T.Group) {
-  const { mesh, block, oval, rod } = workshop(root)
+  const { mesh, block, tube, rod } = workshop(root)
   const core = paint('#141615', 0.9, 0.3),
     dark = paint('#232624', 0.7, 0.4)
   const black = paint('#101112', 0.85, 0.2)
   const exhaust = exhaustSteel()
+  const shroud = paint('#766e64', 0.58, 0.59)
+  const edge = paint('#62554f', 0.53, 0.56)
   for (const s of sides) {
     // The cowl front closes behind the spinner back plate.
     mesh(
@@ -459,22 +462,81 @@ function engine(root: T.Group) {
       ),
       dark,
     )
+    // The photographs of 44-14868 show the common shroud over the
+    // six elbows. Roll the edges down into the dark cowl recess.
+    const y0 = 0.075
+    const cover = (x: number, y: number) => {
+      const crown = Math.sqrt(Math.max(0, 1 - ((y - y0) / 0.067) ** 2))
+      const end = T.MathUtils.smoothstep(Math.min(x - 1.08, 2.17 - x), 0, 0.068)
+      return skin(x, y) + 0.022 * crown * end
+    }
+    mesh(
+      grid(
+        68,
+        18,
+        (u, v) => {
+          const d = 2 * v - 1,
+            inset = 0.032 * d ** 6
+          const x = 1.08 + inset + (1.09 - 2 * inset) * u,
+            y = y0 - 0.067 * d
+          return [x, y, s * cover(x, y), u, v]
+        },
+        s > 0,
+      ),
+      shroud,
+    ).name = 'Exhaust shroud'
     for (let j = 0; j < 6; j++) {
-      const x = 1.17 + 0.174 * j,
-        y0 = 0.075
-      const out = skin(x + 0.04, y0)
-      const pipe = (t: number, a: number, r: number): P => [
-        x + 0.075 * t,
-        y0 + 0.03 * r * sin(a) * (1 + 0.25 * t),
-        s * (out - 0.02 + 0.055 * t + 0.017 * r * cos(a)),
-      ]
+      const x = 1.137 + 0.174 * j
+      const bend = (t: number) => 0.37 + 0.79 * t
+      const out = skin(x + 0.108, y0)
+      const pipe = (t: number, a: number, r: number): P => {
+        const q = r * cos(a)
+        return [
+          x + 0.055 * t + 0.053 * t * t - q * cos(bend(t)),
+          y0 + 0.95 * r * sin(a),
+          s * (out - 0.014 + 0.13 * t - 0.032 * t * t + q * sin(bend(t))),
+        ]
+      }
+      // Shadow around each pierced opening follows the curved shield.
+      mesh(
+        grid(
+          2,
+          32,
+          (u, v) => {
+            const px = x + 0.028 + 0.061 * u * cos(TAU * v),
+              y = y0 + 0.045 * u * sin(TAU * v)
+            return [px, y, s * (cover(px, y) + 0.0012), u, v]
+          },
+          s < 0,
+        ),
+        dark,
+      )
       const stack = mesh(
-        grid(6, 20, (t, v) => [...pipe(t, v * TAU, 1 - 0.1 * t), t, v], s < 0),
+        grid(14, 32, (t, v) => [...pipe(t, v * TAU, 0.042 - 0.004 * t), t, v], s < 0),
         exhaust,
       )
       stack.name = 'Exhaust stack'
       stackUV(stack.geometry, j, s)
-      oval(pipe(1, 0, 0), [0.005, 0.03, 0.012], black)
+      pistonPort(stack, pipe(1, 0, 0), 0.034 * Math.sqrt(0.95), [sin(bend(1)), 0, s * cos(bend(1))], {
+        aspect: 0.95,
+      })
+      mesh(
+        grid(1, 32, (u, v) => [...pipe(1, v * TAU, 0.038 - 0.004 * u), u, v], s < 0),
+        edge,
+      )
+      mesh(
+        grid(
+          8,
+          32,
+          (u, v) => {
+            const d = Math.min((u * 8) / 7, 1)
+            return [...pipe(1 - 0.38 * d, v * TAU, u === 1 ? 0 : 0.034 + 0.0015 * d), u, v]
+          },
+          s > 0,
+        ),
+        black,
+      ).name = 'Exhaust bore'
+      tube([pipe(0.25, TAU / 4, 0.041), pipe(0.58, TAU / 4, 0.04), pipe(0.985, TAU / 4, 0.038)], 0.0014, edge)
     }
   }
   coolingOutlets(root)

@@ -27,6 +27,7 @@ import {
 } from './hurricanePaint'
 import { cockpit } from './hurricaneDetails'
 import { bayEnd, hurricaneWheel } from './hurricaneWheel'
+import { pistonPort } from './pistonPower'
 
 const { PI, sin, cos, abs, sqrt } = Math
 const tau = 2 * PI
@@ -276,11 +277,12 @@ function merlin(root: T.Group, skins: T.Material[]) {
       dark,
     ).name = 'Manifold slot'
     for (let j = 0; j < 3; j++) {
-      const origin = 0.955 + j * 0.317
+      // Keep the downstream end clear of the root of the next pair.
+      const origin = 1.006 + j * 0.317
       const pipe = (t: number, a: number, k = 1): P => {
         const turn = 0.22 + 1.24 * sin(t * 1.52)
         const w = 0.103 - 0.052 * sin(PI * t) + 0.002 * t
-        const x = origin + 0.286 * t - w * cos(a) * cos(turn) * k
+        const x = origin + 0.235 * t - w * cos(a) * cos(turn) * k
         const y = 0.094 - 0.006 * t + (0.054 - 0.02 * t + 0.013 * t ** 4) * k * sin(a)
         return [
           x,
@@ -298,10 +300,27 @@ function merlin(root: T.Group, skins: T.Material[]) {
       )
       shell.name = 'Exhaust stack'
       stackUV(shell.geometry, j, s)
+      // The angled mouth is elliptical. Use the actual plane of the
+      // rolled edge and the open area inside it for the efflux.
+      const turn = 0.22 + 1.24 * sin(1.52)
+      const width = 0.105 * Math.hypot(cos(turn), 0.7 * sin(turn))
+      pistonPort(shell, pipe(1, 0, 0), 0.93 * sqrt(width * 0.047), [0.7 * sin(turn), 0, s * cos(turn)], {
+        aspect: 0.047 / width,
+      })
       mesh(
-        grid(6, 32, (u, v) => [...pipe(1 - u * 0.35, tau * v, 0.93 - 0.68 * u), u, v], s > 0),
+        grid(
+          9,
+          32,
+          (u, v) => {
+            // Return from the outer lip into a continuous, recessed bore.
+            const d = Math.min(1, Math.max(0, (u * 9 - 1) / 7))
+            const r = u === 0 ? 1 : u === 1 ? 0 : 0.93 - 0.27 * d
+            return [...pipe(1 - 0.35 * d, tau * v, r), u, v]
+          },
+          s > 0,
+        ),
         dark,
-      )
+      ).name = 'Exhaust bore'
       tube(
         Array.from({ length: 33 }, (_, k) => pipe(1, (k * tau) / 32)),
         0.0034,

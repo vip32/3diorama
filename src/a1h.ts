@@ -2,6 +2,7 @@ import * as T from 'three'
 import { assemble } from './flightKit'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { sheet } from './paint'
+import { exhaustBank } from './radialInlinePiston'
 import { cockpit } from './a1hDetails'
 import { bladePaint, chalk, fuselage, gull, rudder, stabilizer, wingSkin } from './a1hPaint'
 import {
@@ -212,7 +213,6 @@ function powerplant(parts: T.Group) {
     dark = paint('#353739', 0.55, 0.47)
   const fin = paint('#726e68', 0.56, 0.5),
     steel = paint('#a4a295', 0.37, 0.69)
-  const barrel = paint('#73564b', 0.59, 0.48)
   const rim = paint('#5d6260', 0.363, 0.45),
     enamel = paint(gull),
     top = paint('#222322'),
@@ -256,21 +256,10 @@ function powerplant(parts: T.Group) {
         }
     }
   for (const s of sides) {
-    for (const [height, z] of [
-      [0.157, 0.648],
-      [-0.335, 0.589],
-    ]) {
-      for (let k = -1; k <= 1; k++) {
-        const y = height + k * 0.047
-        const lip = s * (z + 0.05 + 0.043 * (height < 0 ? k : -k) * 0.4)
-        rod([1.51, y, s * z], [1.882, y, lip], 0.034, barrel, 0.036)
-        rod([1.881, y, lip], [1.886, y, lip], 0.027, black)
-      }
-    }
     // Rearward-opening flaps overlap the forward ring.
     for (let i = 0; i < 12; i++) {
       const lo = (i * PI) / 12 + 0.003,
-        end = ((i + 1) * PI) / 12 - 0.003
+        end = i === 4 ? (s > 0 ? 1.237 : 1.174) : ((i + 1) * PI) / 12 - 0.003
       if (i === 5 || i === 7 || i === 8) continue
       mesh(
         grid(
@@ -782,6 +771,7 @@ export function buildSkyraider() {
   propeller(root)
   const parts = new T.Group()
   powerplant(parts)
+  exhaustBank(root, 'R-3350')
   fittings(parts)
   assemble(root, parts, 1)
   aerials(root)

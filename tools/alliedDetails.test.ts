@@ -106,6 +106,8 @@ test('Spitfire hood lugs reach the frame, compass clears the column and the thre
   for (const piece of compass.children) assert(!touches(part('Control column'), piece as Mesh))
   const ray = new Raycaster(new Vector3(4.113, 0.364, 0.065), new Vector3(-0.102, -0.206, 0).normalize())
   assert.equal(ray.intersectObject(aircraft)[0].object.name, 'Compass rose')
+  const card = (part('Compass rose').material as MeshStandardMaterial).map!.image as HTMLCanvasElement
+  assert.deepEqual([card.width, card.height], [300, 300])
   for (const name of ['Port elevator', 'Starboard elevator', 'Rudder']) {
     const rod = part(name + ' trim pushrod')
     const pivot = part(name + ' trim horn')

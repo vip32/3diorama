@@ -4,7 +4,7 @@ import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { BoxGeometry, Group, Mesh } from 'three'
 import { deflateSync } from 'three/addons/libs/fflate.module.js'
 import { transferStride } from '../src/occlusion'
-import { loadouts, mountLoadouts, prepareLoadouts } from '../src/loadouts'
+import { loadLighting, loadouts, mountLoadouts, prepareLoadouts } from '../src/loadouts'
 import { stores as skyraider } from '../src/a1h'
 import { stores as thunderchief } from '../src/f105dStores'
 import { externalStores as freedomFighter } from '../src/f5aStores'
@@ -16,6 +16,24 @@ import { doorMounts } from '../src/uh1hDoors'
 import type { AircraftId } from '../src/settings'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
+
+test('opening an aircraft only requests its own lighting and keeps its fits ready', async () => {
+  const reads: string[] = []
+  async function read(file: string) {
+    return Uint8Array.of(reads.push(file))
+  }
+  const spitfire = await loadLighting({ id: 'spitfire', occlusion: 'occlusion.bin' }, read)
+  assert.deepEqual(reads, ['occlusion.bin'])
+  assert.equal(spitfire('occlusion.bin')[0], 1)
+  assert.throws(() => spitfire('stuka.bin'), /Missing lighting/)
+
+  reads.length = 0
+  const stuka = await loadLighting({ id: 'stuka', occlusion: 'stuka.bin' }, read)
+  assert.equal(stuka('stuka-empty.bin')[0], 3)
+  assert.equal(stuka('stuka-mounted.bin')[0], 2)
+  assert.equal(stuka('stuka.bin')[0], 1)
+  assert.deepEqual(reads, ['stuka.bin', 'stuka-mounted.bin', 'stuka-empty.bin'])
+})
 
 function check(id: AircraftId, build: (root: Group) => void, names: string[], counts: number[][]) {
   const root = new Group()

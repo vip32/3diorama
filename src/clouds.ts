@@ -2,7 +2,6 @@ import * as T from 'three'
 import { cloudField, cloudShadow, cloudTransmittance } from './cloudShadow'
 import { scatter } from './daylight'
 import type { Settings } from './settings'
-import noiseUrl from '../assets/billows.bin?inline'
 
 export const viewRay = `
   uniform mat4 invProj;
@@ -13,10 +12,6 @@ export const viewRay = `
     st=position.xy*.5+.5;
     ray=(invProj*gl_Position).xyz*mat3(viewMatrix);
   }`
-
-export function embeddedBytes(uri: string) {
-  return Uint8Array.from(atob(uri.split(',')[1]), (c) => c.charCodeAt(0))
-}
 
 // The same rays drive the directional sky and the lighting panorama.
 export const skyDirection = `
@@ -94,8 +89,13 @@ void main(){
   gl_FragColor=vec4(color,1.-trans)*smoothstep(.01,.32,level);
 }`
 
-export function cloudVolume(software: boolean, half: boolean, sky: T.Texture) {
-  const noise = new T.Data3DTexture(embeddedBytes(noiseUrl), 128, 128, 128)
+export function cloudVolume(
+  software: boolean,
+  half: boolean,
+  sky: T.Texture,
+  field: Uint8Array<ArrayBuffer>,
+) {
+  const noise = new T.Data3DTexture(field, 128, 128, 128)
   noise.format = T.RedFormat
   noise.minFilter = noise.magFilter = T.LinearFilter
   noise.wrapS = noise.wrapT = noise.wrapR = T.RepeatWrapping

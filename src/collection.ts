@@ -41,6 +41,7 @@ export function mountCollection(entries: readonly Entry[], collections: Record<s
     query: '?url',
     import: 'default',
   })
+  const preview = (id: string) => previews['../assets/collection/models/' + id + '.webp']
 
   const storageKey = '3diorama.collection'
   for (const [id, name] of Object.entries(collections)) choice.add(new Option(name, id))
@@ -54,7 +55,7 @@ export function mountCollection(entries: readonly Entry[], collections: Record<s
   const cards = entries.map((entry) => {
     const link = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement
     link.href = '#' + entry.id
-    link.querySelector('img')!.src = previews['../assets/collection/models/' + entry.id + '.webp']
+    link.querySelector('img')!.src = preview(entry.id)
     link.querySelector('.model-maker')!.textContent = entry.maker
     link.querySelector('.model-title')!.textContent = entry.name
     link.querySelector('.model-setting span')!.textContent = [entry.setting, entry.era]
@@ -140,5 +141,5 @@ export function mountCollection(entries: readonly Entry[], collections: Record<s
     if (card && !card.link.hidden) card.link.focus({ preventScroll: true })
     else search.focus({ preventScroll: true })
   }
-  return { keydown, restore, select }
+  return { keydown, restore, select, preview }
 }

@@ -7,6 +7,7 @@ import { boomStation, end, hull, sideV, sheetHeight, vertical, nacelle, rudderTa
 import { boomPaint, finPaint } from './p38BoomPaint'
 import { oilDoors } from './p38OilDoors'
 import { bearingScoops, blastTube, shroudScoop } from './p38Scoops'
+import { pistonMotion, pistonPort } from './pistonPower'
 
 const { sin, cos, abs, sign, PI } = Math
 const TAU = 2 * PI
@@ -237,8 +238,8 @@ function cooler(group: T.Group, s: number, surface: T.Material, f: Finish) {
 // The GE exhaust collector lies in a dished heat shield on top of
 // each boom. Bearing scoops flank the forward manifold. The turbine
 // housing, pipe collars and wastegate remain exposed behind the wing.
-function turbo(group: T.Group, s: number, f: Finish) {
-  const { mesh, rod, tube, block } = workshop(group)
+function turbo(engine: T.Group, group: T.Group, s: number, f: Finish) {
+  const { mesh, rod, tube } = workshop(group)
   const x = 5.059
   const rim = (at: number, y: number, r: number, d: number, mat: T.Material, z = 0) => {
     mesh(new T.TorusGeometry(r, d, 8, 36), mat, [at, y, z]).rotation.x = PI / 2
@@ -253,18 +254,39 @@ function turbo(group: T.Group, s: number, f: Finish) {
     }),
     f.heat,
   )
-  // Form the rounded volute and flange, then set the dark turbine
-  // face down in it so the central grille reads under grazing light.
+  // The turbine discharges through an annulus around the cooling hood.
   rod([x, 0.392, 0], [x, 0.442, 0], 0.247, f.casting, 0.256, 48)
   rod([x, 0.436, 0], [x, 0.468, 0], 0.235, f.heat, 0.19, 48)
   rim(x, 0.473, 0.193, 0.068, f.pipe)
   rim(x, 0.52, 0.163, 0.012, f.edge)
   rod([x, 0.455, 0], [x, 0.488, 0], 0.148, f.shade, 0.148, 36)
-  rod([x, 0.486, 0], [x, 0.512, 0], 0.078, f.heat, 0.055, 24)
+  const inner = 0.087,
+    outer = 0.13
+  pistonPort(engine, [x, 0.511, 0], outer, [0, 1, 0], { kind: 'turbine', hub: inner / outer })
+  // Closely spaced, swept bucket edges below the casting lip. The
+  // count and sweep approximate their appearance in oblique views.
+  for (let i = 0; i < 56; i++) {
+    mesh(
+      grid(4, 3, (u, v) => {
+        const a = (TAU * i) / 56 + 0.11 * u + 0.05 * v * v
+        const r = inner - 0.003 + (outer - inner + 0.007) * u
+        return [x + r * sin(a), 0.487 + 0.021 * v + 0.003 * u, r * cos(a), u, v]
+      }),
+      f.heat,
+    )
+  }
+  rim(x, 0.508, outer + 0.005, 0.006, f.casting)
+  rod([x, 0.487, 0], [x, 0.517, 0], inner, f.casting, inner, 40)
+  rim(x, 0.515, inner, 0.004, f.edge)
+  mesh(
+    grid(8, 40, (u, v) => {
+      const r = inner * u
+      return [x + r * sin(TAU * v), 0.517 + 0.037 * (1 - u ** 3), r * cos(TAU * v), u, v]
+    }),
+    f.heat,
+  )
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * TAU
-    block([x + 0.106 * sin(a), 0.491, 0.106 * cos(a)], [0.006, 0.012, 0.062], f.casting, 0.002).rotation.y =
-      a + 0.31
     rod(
       [x + 0.168 * sin(a), 0.515, 0.168 * cos(a)],
       [x + 0.168 * sin(a), 0.536, 0.168 * cos(a)],
@@ -286,23 +308,78 @@ function turbo(group: T.Group, s: number, f: Finish) {
     rod([i, 0.492, 0], [i + 0.024, 0.492, 0], 0.072, f.casting)
   }
   bearingScoops(group, f.drab, f.shade)
-  rod([5.361, 0.409, 0], [5.49, 0.491, 0], 0.078, f.casting, 0.09)
-  rod([5.464, 0.484, 0], [5.465, 0.517, 0], 0.092, f.pipe, 0.107, 30)
-  rod([5.464, 0.517, 0], [5.465, 0.52, 0], 0.089, f.shade, 0.089, 30)
-  rim(5.465, 0.519, 0.097, 0.009, f.heat)
+  // The hood's cooling line runs forward to the port-side intake
+  // of each installation. It is separate from the aft bypass valve.
+  rod([x, 0.543, 0], [x, 0.561, 0], 0.033, f.casting, 0.029, 24)
   tube(
     [
-      [5.029, 0.541, 0],
-      [5.061, 0.6, -0.017 * s],
-      [5.174, 0.621, -0.108 * s],
-      [5.348, 0.546, -0.109 * s],
-      [5.39, 0.499, -0.06 * s],
+      [x, 0.55, 0],
+      [5.041, 0.583, 0.013],
+      [4.951, 0.586, 0.079],
+      [4.861, 0.576, 0.149],
+      [4.717, 0.511, 0.154],
+      [4.516, 0.487, 0.154],
+      [4.463, 0.42, 0.154],
     ],
     0.024,
     f.heat,
   )
-  rod([5.207, 0.539, 0.106 * s], [5.393, 0.554, 0.044 * s], 0.011, f.edge)
-  rod([5.398, 0.541, 0.041 * s], [5.451, 0.544, -0.044 * s], 0.014, f.casting)
+  wastegate(engine, group, f)
+}
+
+// Each bypass has a transverse butterfly. The disc, crank and pin
+// turn together while the control rod slides into its fixed sleeve.
+function wastegate(engine: T.Group, group: T.Group, f: Finish) {
+  const { mesh, rod } = workshop(group)
+  const gate = 5.465,
+    bore = 0.084,
+    disc = 0.081
+  rod([5.25, 0.408, 0], [gate, 0.383, 0], 0.061, f.casting, 0.067, 32)
+  const wall = (low: number, high: number, base: number, inside: boolean) =>
+    mesh(
+      grid(
+        3,
+        40,
+        (u, v) => {
+          const r = low + u * (high - low)
+          return [gate + r * sin(TAU * v), base + (0.518 - base) * u, r * cos(TAU * v), u, v]
+        },
+        !inside,
+      ),
+      inside ? f.casting : f.pipe,
+    )
+  wall(0.094, 0.104, 0.405, false)
+  wall(bore, bore, 0.444, true)
+  rod([gate, 0.423, 0], [gate, 0.444, 0], bore, f.shade, bore, 40)
+  mesh(new T.TorusGeometry(0.094, 0.01, 8, 40), f.heat, [gate, 0.518, 0]).rotation.x = PI / 2
+  const y = 0.49
+  const valve = new T.Group()
+  engine.add(valve)
+  valve.name = 'Wastegate crank assembly'
+  valve.position.set(gate, y, 0)
+  const moving = workshop(valve)
+  moving.rod([0, -0.002, 0], [0, 0.002, 0], disc, f.heat, disc, 40).name = 'Wastegate butterfly'
+  rod([gate, y, -0.113], [gate, y, 0.119], 0.007, f.casting)
+  for (const z of [-1, 1]) rod([gate, y, z * 0.096], [gate, y, z * 0.111], 0.015, f.heat, 0.013)
+  const px = 0.048 * sin(0.275),
+    py = 0.048 * cos(0.275)
+  moving.rod([0, 0, 0.116], [px, py, 0.116], 0.009, f.casting)
+  moving.rod([px, py, 0.104], [px, py, 0.136], 0.009, f.casting).name = 'Wastegate crank pin'
+  rod([5.218, 0.538, 0.127], [5.29, 0.538, 0.127], 0.012, f.casting)
+  const link = workshop(engine).rod([0, -0.105, 0], [0, 0.105, 0], 0.005, f.edge)
+  link.name = 'Wastegate pushrod'
+  // The three illustrative boost settings progressively close the bypass.
+  function setAngle(angle: number) {
+    valve.rotation.z = angle
+    const tip = new T.Vector3(px, py, 0.127).applyQuaternion(valve.quaternion).add(valve.position)
+    link.rotation.z = Math.atan2(tip.y - 0.538, tip.x - 5.29) - PI / 2
+    link.position.set(0, -0.105, 0).applyQuaternion(link.quaternion).add(tip)
+  }
+  setAngle(0.45)
+  pistonMotion(engine, (power) => setAngle(power === 'cruise' ? 0.45 : power === 'climb' ? 0.28 : 0.1))
+  // The equivalent opening follows the projected area of the actual disc.
+  const opening = () => Math.sqrt(bore ** 2 - disc ** 2 * cos(valve.rotation.z))
+  pistonPort(engine, [gate, 0.528, 0], opening, [0, 1, 0], { kind: 'bypass' })
 }
 
 // Same section for the fin skin and its fittings, in local boom coordinates.
@@ -437,7 +514,7 @@ export function booms(root: T.Group) {
       rod([3.188, -0.772, 0.194 * s], [3.632, -0.808, 0.194 * s], 0.013, f.lower)
     }
     intake(parts, dir, f)
-    turbo(parts, dir, f)
+    turbo(engine, parts, dir, f)
     if (dir < 0) {
       // SCR-695 IFF, aft of the starboard wheel bay. The AN-95's
       // mounting plate is inside the boom. Only the seal and 16-inch

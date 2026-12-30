@@ -83,6 +83,7 @@ export interface Model {
   views: Record<string, View>
   target: P
   cockpit: P
+  exhaustTarget?: P // unshifted aircraft stations for the close view of a piston engine
   probe: P
   wingSurface: number // representative upper wing height in metres for canopy reflections
   prop?: Propeller
@@ -127,7 +128,9 @@ export const models: Model[] = [
     probe: [-0.103, 0.897, 0],
     wingSurface: -0.05,
     prop: { x: 0.463, radius: 1.8, blades: 3, yellowTips: false },
+    exhaustTarget: [1.85, 0.18, 0.6],
     views: {
+      exhaust: [0.72, 0.17, 1.45, 0.75, 85],
       formation: [-0.7, 0.224, 12.6, 7.23, 52],
       cockpit: [-0.314, 0.216, 3.54, 2.1, 85],
       instruments: [Math.PI / 2, 0.305, 0.707, 0.401, 28],
@@ -169,7 +172,9 @@ export const models: Model[] = [
     probe: [0.083, 0.822, 0],
     wingSurface: -0.27,
     prop: { x: 0.482, radius: 1.82, blades: 3, yellowTips: false },
+    exhaustTarget: [1.74, -0.14, 0.57],
     views: {
+      exhaust: [0.66, 0.12, 1.57, 0.83, 85],
       formation: [-0.843, 0.186, 11.38, 7.44, 52],
       cockpit: [-0.31, 0.19, 3.664, 2.426, 85],
       instruments: [Math.PI / 2, 0.305, 0.67, 0.401, 28],
@@ -191,7 +196,7 @@ export const models: Model[] = [
     badge: 'raf',
     article:
       'This scene imagines MH434 above the English Channel in the markings of No. 222 Squadron. Built at Castle Bromwich in 1943, the aircraft carries the distinctive ZD-B codes.',
-    note: 'The paint follows the restored MH434. The camera, aerials and identification lamp follow wartime Mk IX installations. Their precise fit on this flight is illustrative.',
+    note: 'The paint follows the restored MH434. The fishtail exhausts, camera, aerials and identification lamp follow wartime Mk IX installations. Their precise fit on this flight is illustrative.',
     reference: ['History of MH434', 'https://ofmc.co.uk/supermarine-spitfire-ixb-mh434/history/'],
     span: 11.23,
     length: 9.47,
@@ -208,7 +213,9 @@ export const models: Model[] = [
     probe: [0, 0.565, 0],
     wingSurface: -0.34,
     prop: { x: 0.477, radius: 1.644, blades: 4, yellowTips: true },
+    exhaustTarget: [1.54, 0.094, 0.47],
     views: {
+      exhaust: [0.61, 0.16, 1.31, 0.67, 85],
       formation: [-0.596, 0.115, 10.36, 7.02, 46],
       cockpit: [-0.278, 0.229, 2.52, 1.42, 92],
       instruments: [Math.PI / 2, 0.305, 0.612, 0.401, 28],
@@ -248,7 +255,9 @@ export const models: Model[] = [
     probe: [-1.075, 0.73, 0],
     wingSurface: -0.35,
     prop: { x: 0.354, radius: 1.638, blades: 3, yellowTips: true },
+    exhaustTarget: [1.59, 0.088, 0.55],
     views: {
+      exhaust: [0.78, 0.19, 1.36, 0.72, 85],
       formation: [-0.705, 0.194, 11.18, 6.46, 57],
       cockpit: [-0.48, 0.19, 2.52, 1.4, 81],
       instruments: [Math.PI / 2, 0.435, 0.84, 0.475, 30],
@@ -519,7 +528,9 @@ export const models: Model[] = [
     probe: [-2.7, 1.35, 0],
     wingSurface: -0.32,
     prop: { x: 0.16, radius: 2.057, blades: 4, yellowTips: false, navyBands: true },
+    exhaustTarget: [1.98, -0.1, 0.73],
     views: {
+      exhaust: [0.53, 0.24, 1.66, 1.12, 85],
       formation: [-0.745, 0.12, 14.4, 8.48, 58],
       cockpit: [-0.49, 0.208, 3.98, 2.24, 79],
       pilot: [-0.22, 0.052, 1.08, 0.62, 88],
@@ -691,7 +702,9 @@ export const models: Model[] = [
     probe: [-0.83, 0.68, 0],
     wingSurface: -0.2,
     prop: { x: 0.36, radius: 1.5, blades: 3, yellowTips: false },
+    exhaustTarget: [1.52, -0.15, 0.46],
     views: {
+      exhaust: [0.63, 0.09, 1.4, 0.76, 85],
       formation: [-0.596, 0.115, 9.2, 6.3, 46],
       cockpit: [-0.278, 0.229, 2.3, 1.3, 92],
       instruments: [Math.PI / 2, 0.305, 0.6, 0.38, 28],
@@ -737,7 +750,9 @@ export const models: Model[] = [
     probe: [-0.7, 0.95, 0],
     wingSurface: -0.07,
     prop: { x: 0.43, radius: 1.65, blades: 3, yellowTips: false },
+    exhaustTarget: [2.01, 0.16, 0.61],
     views: {
+      exhaust: [0.87, 0.16, 1.13, 0.65, 85],
       formation: [-0.596, 0.115, 9.6, 6.4, 46],
       cockpit: [-0.278, 0.229, 2.4, 1.35, 92],
       instruments: [Math.PI / 2, 0.305, 0.6, 0.38, 28],
@@ -783,7 +798,9 @@ export const models: Model[] = [
     probe: [-0.67, 0.84, 0],
     wingSurface: -0.3,
     prop: { x: 0.5, radius: 1.7, blades: 4, yellowTips: true },
+    exhaustTarget: [1.72, 0.075, 0.49],
     views: {
+      exhaust: [0.71, 0.15, 1.33, 0.69, 85],
       formation: [-0.596, 0.115, 10.4, 6.9, 46],
       cockpit: [-0.278, 0.229, 2.5, 1.4, 92],
       instruments: [Math.PI / 2, 0.305, 0.62, 0.38, 28],
@@ -829,7 +846,9 @@ export const models: Model[] = [
     probe: [-2.28, 0.97, 0],
     wingSurface: 0.34,
     prop: lightningProp,
+    exhaustTarget: [5.13, 0.51, 2.4384],
     views: {
+      exhaust: [0.45, 0.97, 1.6, 0.91, 85],
       formation: [-0.769, 0.212, 12.85, 7.34, 56],
       cockpit: [-0.32, 0.38, 3.04, 1.85, 85],
       instruments: [Math.PI / 2, 0.262, 0.735, 0.42, 29],
@@ -872,7 +891,9 @@ export const models: Model[] = [
     probe: [-2.84, 1.235, 0],
     wingSurface: 0.176,
     prop: bf110Prop,
+    exhaustTarget: [2.39, 0.01, 2.84],
     views: {
+      exhaust: [0.24, 0.85, 1.63, 0.92, 85],
       formation: [-0.742, 0.145, 13.49, 7.92, 56],
       cockpit: [-0.22, 0.321, 4.7, 2.67, 87],
       instruments: [Math.PI / 2, 0.504, 0.867, 0.486, 27],

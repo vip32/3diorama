@@ -14,54 +14,16 @@ import { flights, velocity } from './plateFlight'
 import { cloudTransmittance } from './cloudShadow'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
-import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
+import { viewRay, skyDirection, cloudVolume } from './clouds'
 import { crewSession, stationsFor, type CrewStation, type CrewPose, type CrewPreset } from './crew'
 import { aircraftCrew } from './crewPortrait'
-import { isJet, jetOutlet, setJetPower, type JetPower } from './jetPower'
+import { isJet, jetOutlet, setJetPower } from './jetPower'
+import { pistonEngine, setPistonPower, type EnginePower } from './pistonPower'
 import { mountLoadouts } from './loadouts'
 import { suspendedLoads, hangLoads } from './ch47aCargo'
 import { aircraftFinish, buildFinish, weatheringLevels } from './finish'
 import { aircraftShadows, highCloud, shadowResponse } from './shadows'
-import salient from '../assets/salient.png'
-import kursk from '../assets/kursk.png'
-import aerial from '../assets/steppe.png'
-import valley from '../assets/vietnam.webp'
-import jungle from '../assets/jungle.webp'
-import delta from '../assets/delta.webp'
-import paddies from '../assets/paddies.webp'
-import barbarossa from '../assets/barbarossa.webp'
-import strips from '../assets/fields.webp'
-import kanal from '../assets/kanal.webp'
-import boulonnais from '../assets/boulonnais.webp'
-import oslofjord from '../assets/oslofjord.webp'
-import fjordwater from '../assets/fjordwater.webp'
-import rhine from '../assets/rhine.webp'
-import polders from '../assets/polders.webp'
-import weser from '../assets/weser.webp'
-import geest from '../assets/geest.webp'
-import dongnai from '../assets/dongnai.webp'
-import lowlands from '../assets/lowlands.webp'
-import tonkin from '../assets/tonkin.webp'
-import offshore from '../assets/offshore.webp'
-import karst from '../assets/karst.webp'
-import uplands from '../assets/uplands.webp'
-import tayninh from '../assets/tayninh.webp'
-import vamco from '../assets/vamco.webp'
-import riverplots from '../assets/riverplots.webp'
-import coral from '../assets/coral.webp'
-import grassland from '../assets/grassland.webp'
-import irrigation from '../assets/irrigation.webp'
-import yankee from '../assets/yankee.webp'
-import swell from '../assets/swell.webp'
-import dunkirk from '../assets/dunkirk.webp'
-import flotilla from '../assets/flotilla.webp'
-import river from '../assets/stalingrad.png'
-import streets from '../assets/volga.png'
-import channel from '../assets/channel.png'
-import nadir from '../assets/nadir.png'
-import weather from '../assets/weather.png'
-
-const maps = import.meta.glob<string>('../assets/*.bin', { eager: true, query: '?inline', import: 'default' })
+import { prepareAircraft, prepareScenery, type AircraftAssets } from './sceneAssets'
 const { degToRad } = T.MathUtils
 // This backdrop samples distant sky plates by view direction. The low and high
 // elevations fade out instead of sampling an adjacent row of the weather atlas.
@@ -408,106 +370,9 @@ export async function makeScene(
   for (const light of [sun, fill, rim]) light.layers.enable(1)
   const manager = new T.LoadingManager()
   manager.onProgress = (_, done, total) => progress.scenery(done, total)
-  const loader = new T.TextureLoader(manager)
-  const [
-    clouds,
-    atlas,
-    ground,
-    city,
-    streetsMap,
-    distant,
-    close,
-    fields,
-    ridges,
-    forest,
-    plain,
-    paddyMap,
-    russia,
-    stripMap,
-    coast,
-    hedges,
-    norwegianCoast,
-    fjordSurface,
-    lowerRhine,
-    meadows,
-    lowerSaxony,
-    farmland,
-    beach,
-    boats,
-    fieldsSouth,
-    rice,
-    gulf,
-    openSea,
-    headland,
-    patrolSea,
-    limestone,
-    highForest,
-    blackVirginMountain,
-    ricePlots,
-    riverBend,
-    riversideFields,
-    rubberTrees,
-    clearing,
-  ] = await Promise.all([
-    loader.loadAsync(channel),
-    loader.loadAsync(weather),
-    loader.loadAsync(nadir),
-    loader.loadAsync(river),
-    loader.loadAsync(streets),
-    loader.loadAsync(salient),
-    loader.loadAsync(kursk),
-    loader.loadAsync(aerial),
-    loader.loadAsync(valley),
-    loader.loadAsync(jungle),
-    loader.loadAsync(delta),
-    loader.loadAsync(paddies),
-    loader.loadAsync(barbarossa),
-    loader.loadAsync(strips),
-    loader.loadAsync(kanal),
-    loader.loadAsync(boulonnais),
-    loader.loadAsync(oslofjord),
-    loader.loadAsync(fjordwater),
-    loader.loadAsync(rhine),
-    loader.loadAsync(polders),
-    loader.loadAsync(weser),
-    loader.loadAsync(geest),
-    loader.loadAsync(dunkirk),
-    loader.loadAsync(flotilla),
-    loader.loadAsync(dongnai),
-    loader.loadAsync(lowlands),
-    loader.loadAsync(tonkin),
-    loader.loadAsync(offshore),
-    loader.loadAsync(yankee),
-    loader.loadAsync(swell),
-    loader.loadAsync(karst),
-    loader.loadAsync(uplands),
-    loader.loadAsync(tayninh),
-    loader.loadAsync(irrigation),
-    loader.loadAsync(vamco),
-    loader.loadAsync(riverplots),
-    loader.loadAsync(coral),
-    loader.loadAsync(grassland),
-  ])
-  // A single panorama with a tiled vertical aerial beneath it.
-  const plates = {
-    jungle: [ridges, forest],
-    delta: [plain, paddyMap],
-    barbarossa: [russia, stripMap],
-    kanal: [coast, hedges],
-    oslofjord: [norwegianCoast, fjordSurface],
-    rhine: [lowerRhine, meadows],
-    weser: [lowerSaxony, farmland],
-    dunkirk: [beach, boats],
-    dongnai: [fieldsSouth, rice],
-    tonkin: [gulf, openSea],
-    yankee: [headland, patrolSea],
-    karst: [limestone, highForest],
-    tayninh: [blackVirginMountain, ricePlots],
-    vamco: [riverBend, riversideFields],
-    coral: [rubberTrees, clearing],
-  }
+  const { clouds, atlas, ground, noise, kernels, aircraft } = await prepareScenery(model, manager)
   const air = daylight()
-  const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map)
+  const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map, noise)
   const reflected = screenReflections(renderer, software)
   const shadows = aircraftShadows(volume.noise, true, volume.shadow, reflected)
   const calibration = createCalibration(renderer, scene, invalidate)
@@ -628,6 +493,9 @@ export async function makeScene(
       dome.texture.needsPMREMUpdate = true
       skyKey = skyState
     }
+    // The cockpit probe needs six additional renders of the aircraft.
+    // The first software frame uses sky reflections until the probe is ready.
+    if (firstPreview) return
     if (planeState !== shellKey) {
       probe.position.set(...model.probe).applyQuaternion(bank.quaternion)
       const alpha = renderer.getClearAlpha()
@@ -682,8 +550,11 @@ export async function makeScene(
     lastDive = -100
   // On software WebGL, prioritise interaction latency. Always resolve the
   // final frame at display resolution, and photos at the requested size.
+  let firstPreview = software
+  const previewing = () => firstPreview || !!restoreTimer
+  const previewScale = () => Math.min(pixelRatio, Math.sqrt((software ? 176000 : 1750000) / (width * height)))
   function interactive() {
-    const scale = Math.min(pixelRatio, Math.sqrt((software ? 176000 : 1750000) / (width * height)))
+    const scale = previewScale()
     if (renderer.getPixelRatio() !== scale) renderer.setDrawingBufferSize(width, height, scale)
     clearTimeout(restoreTimer)
     restoreTimer = window.setTimeout(() => {
@@ -707,7 +578,7 @@ export async function makeScene(
         canvas,
         camera,
         focusDepth,
-        !!restoreTimer,
+        previewing(),
         (saved) => {
           try {
             appearance(saved)
@@ -734,7 +605,7 @@ export async function makeScene(
     volume.sample(sample?.index ?? 0, sample?.count ?? 1, sample?.shutter ?? 0, sample?.cloud ?? 0)
     if (!inspect) {
       measure('Sky', () => air.render(renderer))
-      measure('Reflections', () => reflections(state, !!restoreTimer))
+      measure('Reflections', () => reflections(state, previewing()))
     }
     calibration?.place(
       camera,
@@ -751,7 +622,7 @@ export async function makeScene(
       uniforms.reconnaissance.value,
       model.id,
       loadoutIndex,
-      jetOutlet(bank.children[0])?.power,
+      jetOutlet(bank.children[0])?.power ?? pistonEngine(bank.children[0])?.power,
       verticalLoad,
       skyKey,
       shellKey,
@@ -782,7 +653,7 @@ export async function makeScene(
           )
         : { eye: camera, residual: 1 }
       measure('Clouds', () =>
-        volume.render(renderer, view, state, uniforms.sunVector.value, !!restoreTimer, photo),
+        volume.render(renderer, view, state, uniforms.sunVector.value, previewing(), photo),
       )
       // Spread an enlarged backdrop over a fraction of a source pixel in
       // angular space. Reuse the aperture sample rather than blur the subject.
@@ -807,7 +678,7 @@ export async function makeScene(
           canopy,
           state,
           focusDepth,
-          !!restoreTimer,
+          previewing(),
           photo,
           lighting,
           false,
@@ -834,7 +705,7 @@ export async function makeScene(
       camera.layers.set(1)
       scene.background = new T.Color(0x303743)
       shadows.diagnostic.value = true
-      develop(scene, camera, canopy, state, focusDepth, !!restoreTimer, false, lighting, true)
+      develop(scene, camera, canopy, state, focusDepth, previewing(), false, lighting, true)
     } finally {
       shadows.diagnostic.value = false
       scene.background = background
@@ -844,11 +715,7 @@ export async function makeScene(
   const progressive = type === T.HalfFloatType
   const canTrace = progressive && !software
   const mobile = matchMedia('(pointer:coarse)').matches
-  const terrain = terrainDetail(
-    renderer,
-    new Float32Array(embeddedBytes(maps['../assets/terrain.bin']).buffer),
-    !software && !mobile,
-  )
+  const terrain = terrainDetail(renderer, kernels, !software && !mobile)
   let plateScale = 1
   let revision = 0
   let refining: Promise<void> | undefined
@@ -877,11 +744,11 @@ export async function makeScene(
     if (!queued)
       queued = requestAnimationFrame(() => {
         queued = 0
-        canvas.toggleAttribute('data-interactive', !!restoreTimer)
+        canvas.toggleAttribute('data-interactive', previewing())
         draw()
         // The comparison tool stores one matching reference frame. Keep
         // both sides on that identical quality tier while it is visible.
-        if (!progressive || restoreTimer || before || shadowView || exporting) return
+        if (!progressive || previewing() || before || shadowView || exporting) return
         const ticket = revision
         refining = refine(ticket).finally(() => {
           if (revision === ticket) refining = undefined
@@ -891,6 +758,12 @@ export async function makeScene(
   async function frameReady() {
     await new Promise(requestAnimationFrame)
     await gpuReady()
+    // Start the idle timer after the first frame is presented. A busy
+    // software renderer can spend longer than the timer compiling shaders.
+    if (firstPreview) {
+      firstPreview = false
+      interactive()
+    }
   }
   async function settled() {
     do {
@@ -969,12 +842,14 @@ export async function makeScene(
   // Sparse outline of the model, including the swept propeller. A fixed
   // distance alone clips the wingtips at large bank angles and narrow crops.
   const outline: T.Vector3[] = []
-  function mount(next: Model) {
+  let localPlates: T.Texture[] = []
+  function mount(next: Model, assets: AircraftAssets) {
     // Live tuning can raise any weathering level, so the finish is always adjustable.
     const aircraft = buildFinish(true, next.build)
-    const read = (file: string) => embeddedBytes(maps['../assets/' + file])
-    const selectFit = mountLoadouts(aircraft, next.id, read(next.occlusion), read)
+    const { lighting, plates } = assets
+    const selectFit = mountLoadouts(aircraft, next.id, lighting(next.occlusion), lighting)
     if (isJet(next.id)) setJetPower(aircraft, 'cruise')
+    if (next.prop) setPistonPower(aircraft, 'cruise')
     lifts = next.id === 'ch47a' ? suspendedLoads(aircraft) : []
     hangLoads(lifts, bank.quaternion, verticalLoad)
     shadows.mount(aircraft, lifts)
@@ -1013,10 +888,10 @@ export async function makeScene(
     renderer.shadowMap.needsUpdate = true
     const steppe = model.terrain === 'steppe'
     // Every single-panorama terrain shares the tropical projection.
-    const panorama = model.terrain in plates ? (model.terrain as keyof typeof plates) : undefined
+    const englishChannel = model.terrain === 'channel'
     uniforms.winter.value = model.terrain === 'river'
     uniforms.steppe.value = steppe
-    uniforms.tropical.value = !!panorama
+    uniforms.tropical.value = !englishChannel && !steppe && !uniforms.winter.value
     uniforms.muddyRiver.value = model.terrain === 'jungle' || model.terrain === 'delta'
     const look = plateLooks[model.terrain]
     uniforms.heightAGL.value = flights[model.terrain].height
@@ -1025,8 +900,9 @@ export async function makeScene(
     uniforms.plateMid.value = look.mid
     uniforms.plateWhite.value = look.shoulder
     terrain.reset()
-    const englishChannel = model.terrain === 'channel'
-    const [oblique, vertical] = panorama ? plates[panorama] : steppe ? [distant, fields] : [city, streetsMap]
+    for (const plate of localPlates) plate.dispose()
+    localPlates = plates
+    const [oblique, vertical, close] = plates
     uniforms.clouds.value = englishChannel ? terrain.resolve(clouds) : clouds
     uniforms.atlas.value = englishChannel ? terrain.resolve(atlas, 3) : atlas
     uniforms.nadir.value = englishChannel ? terrain.resolve(ground, 2) : ground
@@ -1151,10 +1027,12 @@ export async function makeScene(
       // Aim in the pilot's seat frame, including the Phantom's nested cockpit.
       pilot.localToWorld(controls.target.set(-0.055, 0.432, 0.055))
     }
-    const exhaust = angle === 'exhaust' && jetOutlet(bank.children[0])
+    const exhaust = angle === 'exhaust'
     if (exhaust) {
-      const { end, y } = exhaust.outlet
-      bank.children[0].localToWorld(controls.target.set(end, y, 0))
+      const jet = jetOutlet(bank.children[0])
+      if (jet) controls.target.set(jet.outlet.end, jet.outlet.y, 0)
+      else if (model.exhaustTarget) controls.target.set(...model.exhaustTarget)
+      bank.children[0].localToWorld(controls.target)
     }
     if (angle === 'profile') controls.target.set(0.37, -0.216, 0)
     if (angle === 'chase') controls.target.set(0.014, -0.24, 0.23)
@@ -1222,7 +1100,7 @@ export async function makeScene(
       1.75,
       software ? Math.max(1, Math.sqrt(1500000 / (width * height))) : 2,
     )
-    renderer.setDrawingBufferSize(width, height, pixelRatio)
+    renderer.setDrawingBufferSize(width, height, firstPreview ? previewScale() : pixelRatio)
     project()
     if (initial) frame()
   }
@@ -1389,15 +1267,16 @@ export async function makeScene(
     }
   }
   await progress.beforeBuild()
-  mount(model)
+  mount(model, aircraft)
   update()
-  function select(next: Model) {
-    mount(next)
+  function select(next: Model, assets: AircraftAssets) {
+    mount(next, assets)
     angle = 'formation'
     update()
     reset()
   }
   return {
+    prepareAircraft,
     select,
     zoom,
     frameReady,
@@ -1431,10 +1310,20 @@ export async function makeScene(
       renderer.shadowMap.needsUpdate = true
       invalidate()
     },
-    setEnginePower(power: JetPower) {
+    setEnginePower(power: EnginePower) {
       const aircraft = bank.children[0]
-      if (!isJet(model.id) || jetOutlet(aircraft)?.power === power) return
-      setJetPower(aircraft, power)
+      if (model.prop) {
+        if (power === 'military' || power === 'afterburner' || pistonEngine(aircraft)?.power === power) return
+        setPistonPower(aircraft, power)
+        if (!pistonEngine(aircraft)?.adjust.length) {
+          invalidate()
+          return
+        }
+      } else {
+        if (!isJet(model.id) || power === 'climb' || power === 'full' || jetOutlet(aircraft)?.power === power)
+          return
+        setJetPower(aircraft, power)
+      }
       updateOutline(aircraft)
       shellKey = ''
       renderer.shadowMap.needsUpdate = true

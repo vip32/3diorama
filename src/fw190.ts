@@ -2,6 +2,7 @@ import * as T from 'three'
 import { foil } from './bf109'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
+import { pistonPort } from './pistonPower'
 import { cowlAngle, mg17 } from './mg17'
 import { cockpit, fuelAccess, hull, semispan, sideV, skin, wing } from './fw190Details'
 import { fw190Body, fw190Fin, fw190Tail, fw190Wing, spinner70, vdmBlade } from './fw190Paint'
@@ -144,11 +145,16 @@ function engine(root: T.Group, skins: T.Material[]) {
   const exhaust = exhaustSteel()
   function stub(y: number, z: number, ry: number, rz: number, index: number, side: number) {
     const round = (n: number) => Math.sign(n) * Math.abs(n) ** 0.72
-    const sectionAt = (x: number, r: number, a: number): P => [
-      x,
-      y + ry * r * round(Math.sin(a)),
-      z + rz * r * round(Math.cos(a)),
-    ]
+    const sectionAt = (x: number, r: number, a: number): P => {
+      // Start the pipes inside the narrower forward cowl, then turn out
+      // through the slot. A straight extrusion exposes their cut ends.
+      const inset = 0.024 * (1 - smooth(x, 1.764, 1.848))
+      return [
+        x,
+        y + ry * r * round(Math.sin(a)) + (y < 0 ? inset : 0),
+        z + rz * r * round(Math.cos(a)) - (y > 0 ? side * inset : 0),
+      ]
+    }
     const stack = mesh(
       grid(7, 24, (u, v) => {
         // Turn the aft edge inward for a narrow steel lip around the throat.
@@ -164,6 +170,10 @@ function engine(root: T.Group, skins: T.Material[]) {
       grid(2, 24, (t, v) => [...sectionAt(1.865 + 0.025 * t, Math.min(0.81, t * 1.62), v * TAU), t, v], true),
       black,
     )
+    // The side jets turn up and out over the root fillet. The five lower
+    // jets follow the underside of the cowl between the wheel wells.
+    const flow: P = y > 0 ? [1, 0.15, 0.25 * side] : [1, -0.14, 0.2 * z]
+    pistonPort(root, sectionAt(1.89, 0, 0), 0.0235, flow, { aspect: ry / rz })
   }
   for (const [i, s] of sides.entries()) {
     // Rolled lip, scaled from the cowl section at its front edge.

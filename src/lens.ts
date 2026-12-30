@@ -124,7 +124,8 @@ void main(){
   vec2 radial=st-.5;
   float seed=noise(gl_FragCoord.xy);
   float z=rangeAt(st);
-  vec2 uv=resolved ? st : refractedUV(st,z);
+  vec4 vapour=vec4(0.);
+  vec2 uv=resolved ? st : refractedUV(st,z,vapour);
   if(any(notEqual(uv,st)))z=rangeAt(uv);
   vec4 sharp=textureLod(negative,uv,0.);
   bool surface=z>1.001/zFar;
@@ -140,7 +141,7 @@ void main(){
     float coc=quality>0. ? apertureScale*abs(z-focus) : 0.;
     color*=1.-contact*indirect*(1.-smoothstep(.8,4.,coc));
   }
-  if(!resolved)color=exhaustLight(color,uv,z);
+  if(!resolved)color=exhaustLight(color,uv,z,vapour);
   color=glazed(color,gl_FragCoord.xy);
   if(weight>0.){
     gl_FragColor=vec4(color,weight);
@@ -316,7 +317,7 @@ export function lens(
     uniforms.stock.value = filmStyles.indexOf(filmStyle)
     uniforms.archiveCondition.value = state.archiveCondition
     uniforms.pixel.value.set(1 / w, 1 / h)
-    if (airframe) heat.update(camera, airframe(), drag || inspect ? 0 : state.shimmer)
+    if (airframe) heat.update(camera, airframe(), drag || inspect ? 0 : state.shimmer, state.time)
     // Print-only edits reuse the negative. The lighting key includes the
     // two aerial processes that also change the terrain response.
     const key = [

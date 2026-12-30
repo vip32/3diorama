@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { exhaust } from '../src/exhaust'
 import { exposureSample, sampleCamera } from '../src/settle'
-import { factory, type AircraftId } from '../src/settings'
+import { pistonPort, setPistonPower } from '../src/pistonPower'
 
 test('a cropped aperture sample sees both J79 exhausts in the banked and diving airframe', () => {
   const bank = new T.Group(),
@@ -42,13 +42,13 @@ test('a cropped aperture sample sees both J79 exhausts in the banked and diving 
   }
 })
 
-test('model switches reset nozzle spacing and widening, and piston streams stay short', () => {
+test('model switches reset jet and helicopter nozzle spacing and widening', () => {
   const camera = new T.PerspectiveCamera(65, 1, 0.04, 180)
   camera.position.set(9, 0, 20)
   camera.updateMatrixWorld()
   const root = new T.Group()
   const wake = exhaust()
-  const { wakeAngle, wakeCone, wakeSplay } = wake.uniforms
+  const { wakeAngle, wakeCone } = wake.uniforms
   wake.update(camera, { id: 'mig21', root }, 1)
   const angle = wakeAngle.value
   assert(angle > 0)
@@ -56,50 +56,25 @@ test('model switches reset nozzle spacing and widening, and piston streams stay 
   assert(wakeCone.value.z > 6)
   wake.update(camera, { id: 'f5a', root }, 1)
   assert.equal(wakeCone.value.x, 0.308)
-  assert.equal(wakeSplay.value, 0)
   assert.equal(wakeCone.value.z, 6)
   wake.update(camera, { id: 'f8e', root }, 1)
   assert.equal(wakeCone.value.x, 0)
-  assert.equal(wakeSplay.value, 0)
   assert.equal(wakeCone.value.z, 8.2)
   wake.update(camera, { id: 'f105d', root }, 1)
   assert.equal(wakeCone.value.x, 0)
-  assert.equal(wakeSplay.value, 0)
   assert.equal(wakeCone.value.z, 9.1)
   wake.update(camera, { id: 'uh1h', root }, 1)
   assert.equal(wakeCone.value.x, 0)
-  assert.equal(wakeSplay.value, 0)
   assert.equal(wakeCone.value.z, 2.25)
-  for (const id of Object.keys(factory) as AircraftId[]) {
-    if (id === 'ah1g' || id === 'ch47a') {
-      wake.update(camera, { id, root }, 1)
-      assert.equal(wakeCone.value.x, id === 'ah1g' ? 0 : 1.345)
-      assert.equal(wakeCone.value.z, id === 'ah1g' ? 2.1 : 2.4)
-      assert.equal(wakeSplay.value, 0)
-      continue
-    }
-    if (id === 'mig21' || id === 'f4' || id === 'f5a' || id === 'f8e' || id === 'f105d' || id === 'uh1h')
-      continue
+  for (const id of ['ah1g', 'ch47a'] as const) {
     wake.update(camera, { id, root }, 1)
-    assert(wakeAngle.value > 0 && wakeAngle.value < angle * 0.5)
-    assert(wakeCone.value.x > 0 && wakeCone.value.y > 0)
-    assert(wakeCone.value.w > 0)
-    if (id === 'p38') {
-      // The turbo outlets are on the boom centrelines, 96 in to either side.
-      assert(Math.abs(wakeCone.value.x - 2.4384) < 1e-10)
-      assert.equal(wakeSplay.value, 0)
-      assert.equal(wakeCone.value.z, 2.28)
-      assert.equal(wake.uniforms.wakeEye.value.x, camera.position.x - 5.465)
-      assert.equal(wake.uniforms.wakeEye.value.y, camera.position.y - 0.52)
-      continue
-    }
-    assert(wakeCone.value.z > 0 && wakeCone.value.z < (id === 'a1h' ? 2.5 : 2))
-    assert(wakeSplay.value > 0 && wakeSplay.value < wakeCone.value.w)
+    assert.equal(wakeCone.value.x, id === 'ah1g' ? 0 : 1.345)
+    assert.equal(wakeCone.value.z, id === 'ah1g' ? 2.1 : 2.4)
+    assert.equal(wake.uniforms.portCount.value, 0)
   }
   wake.update(camera, { id: 'mig21', root }, 2)
   assert.equal(wakeCone.value.x, 0)
   assert.equal(wakeAngle.value, 2 * angle)
-  assert.equal(wakeSplay.value, 0)
   wake.update(camera, { id: 'mig21', root }, 0)
   assert.equal(wakeAngle.value, 0)
 })
@@ -118,4 +93,85 @@ test('offscreen exhaust or a volume behind the eye disables the pass, an interio
   assert.equal(view(16, -8), 0)
   assert(view(16, 0) > 0)
   assert.deepEqual(wake.uniforms.wakeBounds.value.toArray(), [0, 0, 1, 1])
+})
+
+test('cropping out a stack bank preserves the pulse at the remaining outlets', () => {
+  const root = new T.Group()
+  for (const x of [-4, 4]) pistonPort(root, [x, 0, 0], 0.035, [1, 0, 0.2])
+  setPistonPower(root, 'full')
+  const camera = new T.PerspectiveCamera(45, 1.5, 0.04, 180)
+  const wake = exhaust()
+  const { portCount, portAxis, portMouth } = wake.uniforms
+  function crop(x: number, z: number) {
+    camera.position.set(x, 0, z)
+    camera.updateMatrixWorld()
+    wake.update(camera, { id: 'bf110', root }, 1)
+    return portCount.value
+  }
+  assert.equal(crop(0, 12), 2)
+  const pulse = portAxis.value[1].w
+  assert.equal(crop(4, 3), 1)
+  assert.equal(portMouth.value[0].x, 4)
+  assert.equal(portAxis.value[0].w, pulse)
+  assert.equal(crop(0, 2), 0)
+  assert.equal(crop(-4, 3), 1)
+  assert.notEqual(portAxis.value[0].w, pulse)
+})
+
+test('piston power changes heat, smoke and light independently of camera, shimmer and assembly pose', () => {
+  const root = new T.Group(),
+    bank = new T.Group(),
+    pod = new T.Group()
+  bank.add(root)
+  bank.rotation.set(0.42, 0, -0.17, 'ZXY')
+  root.position.x = -4
+  pod.position.set(1, 0.2, 2.3)
+  pod.rotation.z = 0.3
+  root.add(pod)
+  pistonPort(pod, [1, 0, 0.4], 0.03, [1, 0, 0.31])
+  const wake = exhaust()
+  const { portCount, portMouth, portAxis, portBounds, wakeAngle, wakeEye, wakeBounds, pistonGas, jetGas } =
+    wake.uniforms
+  const camera = new T.PerspectiveCamera(36, 1.5, 0.04, 180)
+  camera.position.set(0, 1, 6)
+  const target = pod.localToWorld(new T.Vector3(1, 0, 0.4))
+  camera.lookAt(target)
+  camera.setViewOffset(1200, 800, 193, 35, 1200, 800)
+  camera.updateMatrixWorld()
+  const p = target.clone().project(camera)
+  const states: number[][] = []
+  for (const power of ['cruise', 'climb', 'full', 'cruise'] as const) {
+    setPistonPower(root, power)
+    wake.update(camera, { id: 'bf110', root }, 1)
+    assert.equal(portCount.value, 1)
+    assert.equal(jetGas.value.lengthSq(), 0)
+    const mouth = portMouth.value[0]
+    assert(Math.abs(mouth.z - 2.7) < 1e-10)
+    assert(Math.abs(mouth.x - 1 - Math.cos(0.3)) < 1e-10)
+    assert(portAxis.value[0].y > 0 && portAxis.value[0].z > 0)
+    for (const bounds of [portBounds.value[0], wakeBounds.value]) {
+      assert(bounds.x <= (p.x + 1) / 2 && bounds.z >= (p.x + 1) / 2)
+      assert(bounds.y <= (p.y + 1) / 2 && bounds.w >= (p.y + 1) / 2)
+    }
+    const localEye = root.worldToLocal(camera.position.clone())
+    assert(localEye.distanceTo(wakeEye.value) < 1e-9)
+    states.push([wakeAngle.value, ...pistonGas.value.toArray()])
+  }
+  assert.deepEqual(states[0], states[3])
+  for (const [i, n] of states[0].entries()) assert(n > 0 && n < states[1][i] && states[1][i] < states[2][i])
+  wake.update(camera, { id: 'bf110', root }, 0, 20.95)
+  assert.equal(wakeAngle.value, 0)
+  assert(pistonGas.value.z > states[0][3])
+  assert.equal(pistonGas.value.y, states[0][2])
+  assert.equal(portCount.value, 1)
+  camera.lookAt(50, 1, 6)
+  camera.updateMatrixWorld()
+  wake.update(camera, { id: 'bf110', root }, 1)
+  assert.equal(portCount.value, 0)
+  assert.equal(wakeAngle.value, 0)
+  camera.lookAt(target)
+  camera.updateMatrixWorld()
+  wake.update(camera, { id: 'bf110', root }, 1)
+  wake.update(camera, { id: 'uh1h', root: new T.Group() }, 1)
+  assert.equal(portCount.value, 0)
 })

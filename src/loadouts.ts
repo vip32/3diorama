@@ -135,6 +135,22 @@ export function lightingFile(id: AircraftId, fit: Loadout) {
   return id + '-' + fit.id + '.bin'
 }
 
+// Fetch one aircraft's lighting up front so changing its fit stays synchronous.
+export async function loadLighting(
+  { id, occlusion }: { id: AircraftId; occlusion: string },
+  read: (file: string) => Promise<Uint8Array>,
+) {
+  const alternates = loadouts[id]?.slice(1).map((fit) => lightingFile(id, fit)) ?? []
+  const names = [occlusion, ...alternates]
+  const data = await Promise.all(names.map(async (name) => [name, await read(name)] as const))
+  const files = new Map(data)
+  return (name: string) => {
+    const bytes = files.get(name)
+    if (!bytes) throw new Error('Missing lighting for ' + name)
+    return bytes
+  }
+}
+
 // Build any alternate stores once, at the end of the original vertex stream.
 // The baker and viewer use the very same visibility rules and ordering.
 export function prepareLoadouts(root: Group, choices: Loadout[]) {

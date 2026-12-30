@@ -1,6 +1,7 @@
 import { wing } from './wing'
 import * as T from 'three'
 import { cockpit, sill } from './cockpit'
+import { pistonPort } from './pistonPower'
 import {
   belly,
   grey,
@@ -276,19 +277,43 @@ export function buildSpitfire() {
         rim,
       )
     }
-    // Thin steel stacks with a rolled edge, so the aperture stays open from oblique views.
-    block([1.414, 0.087, s * 0.391], [1.01, 0.133, 0.054], black, 0.022).rotation.y = -s * 0.061
+    // Follow the cowl here. A flat slab projecting from the engine
+    // sliced through the inboard part of each rolled lip.
+    const skinPoint = (x: number, y: number) => {
+      const [high, low, z, k] = section(body, x)
+      const v = Math.abs((2 * y - high - low) / (high - low))
+      return new T.Vector3(x, y, s * z * Math.max(0, 1 - v ** (2 / k)) ** (k / 2))
+    }
+    mesh(
+      grid(
+        36,
+        8,
+        (u, v) => {
+          const p = skinPoint(0.923 + 0.985 * u, 0.158 - 0.126 * v)
+          return [p.x, p.y, p.z + 0.0025 * s, u, v]
+        },
+        s > 0,
+      ),
+      black,
+    ).name = 'Manifold slot'
     for (let j = 0; j < 6; j++) {
-      const x = 0.971 + 0.155 * j
+      // The early Mk IX fishtail changes from a round elbow to a tall,
+      // narrow slot. The two sides of the elbow flatten before the flare.
+      const x = 0.986 + 0.155 * j
       const w = section(body, x)[2] - 0.026
+      const bend = (t: number) => 0.31 + 0.952 * t
       const pipe = (t: number, a: number, r: number): P => {
-        const angle = 0.31 + 0.785 * t
-        const shift = 0.052 * t * t + 0.054 * t
-        const z = w + 0.111 * t - 0.028 * t * t
+        const angle = bend(t)
+        const shift = 0.06 * t * t + 0.031 * t
+        const z = w + 0.128 * t - 0.045 * t * t
+        const flare = T.MathUtils.smoothstep(t, 0.36, 1)
+        const round = (q: number) => Math.sign(q) * Math.abs(q) ** (1 - 0.35 * flare)
+        const across = r * round(Math.cos(a)) * (1 - 0.54 * T.MathUtils.smoothstep(t, 0.06, 0.98))
+        const rise = r * round(Math.sin(a)) * (0.78 + 0.39 * flare)
         return [
-          x + shift - r * Math.cos(a) * Math.cos(angle),
-          0.107 - 0.013 * t + r * Math.sin(a) * 0.87,
-          s * (z + r * Math.cos(a) * Math.sin(angle)),
+          x + shift - across * Math.cos(angle),
+          0.092 + 0.012 * t * t + rise,
+          s * (z + across * Math.sin(angle)),
         ]
       }
       const stack = mesh(
@@ -297,6 +322,10 @@ export function buildSpitfire() {
       )
       stack.name = 'Exhaust stack'
       stackUV(stack.geometry, j, s)
+      const turn = bend(1)
+      pistonPort(stack, pipe(1, 0, 0), 0.035, [Math.sin(turn), 0, s * Math.cos(turn)], {
+        aspect: 1.17 / 0.46,
+      })
       // Oxide ring and the welded seam behind the lip of each stack.
       mesh(
         grid(4, 32, (u, v) => [...pipe(0.84 + u * 0.14, v * TAU, 0.0519 - 0.001 * u), u, v], s < 0),
@@ -307,9 +336,17 @@ export function buildSpitfire() {
         rim,
       )
       mesh(
-        grid(6, 32, (u, v) => [...pipe(1 - u * 0.68, v * TAU, 0.045 + 0.007 * u), u, v], s > 0),
+        grid(
+          8,
+          32,
+          (u, v) => {
+            const d = Math.min((u * 8) / 7, 1)
+            return [...pipe(1 - d * 0.46, v * TAU, u === 1 ? 0 : 0.045 + 0.0037 * d), u, v]
+          },
+          s > 0,
+        ),
         black,
-      )
+      ).name = 'Exhaust bore'
       tube(
         [pipe(0, Math.PI / 2, 0.058), pipe(0.46, Math.PI / 2, 0.055), pipe(0.98, Math.PI / 2, 0.05)],
         0.0019,
@@ -322,11 +359,6 @@ export function buildSpitfire() {
       )
     }
     // Set the split fasteners normal to the skin, including the curved front ring.
-    const skinPoint = (x: number, y: number) => {
-      const [high, low, z, k] = section(body, x)
-      const v = Math.abs((2 * y - high - low) / (high - low))
-      return new T.Vector3(x, y, s * z * Math.max(0, 1 - v ** (2 / k)) ** (k / 2))
-    }
     const fastener = (x: number, y: number) => {
       const p = skinPoint(x, y)
       const a = skinPoint(x + 0.003, y)

@@ -145,7 +145,7 @@ body.film-mono #shade {
   z-index: 5;
 }
 #loading[data-startup] {
-  top: 50%;
+  top: 85%;
   transform: translate(-50%, -50%);
 }
 main:has(#loading[data-startup]) > :not(#loading, #view) {

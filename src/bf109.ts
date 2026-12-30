@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
+import { pistonPort } from './pistonPower'
 import { bodyV, cockpit, hull, length, skin } from './bf109Details'
 import { bf109Body, bf109Fin, bf109Tail, spinner70, vdmBlade } from './bf109Paint'
 
@@ -98,14 +99,109 @@ function surfaces(root: T.Group) {
   rod(pitot(0.297), pitot(0.394), 0.006, steel, 0.005)
 }
 
+// DB 601 N exhausts. The side elevations of White 10 place the ejectors
+// below the thrust line, between the spinner backplate and wing root.
+const bankY = -0.148
+const bankStart = 0.868,
+  bankEnd = 1.992
+function ejectors(root: T.Group) {
+  const { mesh, tube } = workshop(root)
+  const exhaust = exhaustSteel(),
+    black = paint('#151414', 0.88, 0.17),
+    rim = paint('#67544a', 0.54, 0.57),
+    sheet = paint('#98a2a3', 0.58, 0.28)
+  // Axial and lateral offsets, half height, and the two components of
+  // the transverse radius as each stub turns through the cowl.
+  const sections = [
+    [0, -0.008, -0.046, 0.042, -0.05, 0],
+    [0.2, 0, 0.011, 0.043, -0.04, 0.014],
+    [0.46, 0.032, 0.045, 0.045, -0.024, 0.025],
+    [0.74, 0.08, 0.066, 0.048, -0.014, 0.025],
+    [1, 0.135, 0.086, 0.05, -0.009, 0.022],
+  ]
+  const round = (n: number) => Math.sign(n) * Math.abs(n) ** 0.61
+  for (const s of sides) {
+    const edge = (u: number, v: number, depth: number): P => {
+      const x = T.MathUtils.lerp(bankStart, bankEnd, u),
+        y = bankY + 0.068 * v
+      return [x, y, s * (skin(x, y) + depth)]
+    }
+    // The recess follows the curved sheet all the way to the sixth pipe.
+    mesh(
+      grid(
+        48,
+        8,
+        (u, v) => {
+          const depth = 0.015 * Math.min(1, 24 * Math.min(u, 1 - u), 3 * Math.min(v, 1 - v))
+          return [...edge(u, 2 * v - 1, 0.002 - depth), u, v]
+        },
+        s < 0,
+      ),
+      black,
+    ).name = 'Exhaust recess'
+    for (const sign of [-1, 1]) {
+      tube(
+        Array.from({ length: 19 }, (_, j) => edge(j / 18, sign, 0.004)),
+        0.005,
+        sheet,
+      )
+    }
+    if (s > 0) {
+      // Only the port bank has a turned-down shield under the blower
+      // intake. Its return starts behind the first ejector.
+      const shield = (u: number, v: number): P => {
+        const [x, y, z] = edge(u, 1, 0.003)
+        const drop = 0.004 + 0.045 * T.MathUtils.smoothstep(u, 0.15, 0.17)
+        const depth = 0.013 + 0.107 * T.MathUtils.smoothstep(u, 0, 0.145)
+        return [x, y - drop * Math.max(0, v * 3 - 2), z + depth * Math.min(1, v * 1.5)]
+      }
+      mesh(
+        grid(60, 6, (u, v) => [...shield(u, v), u, v], true),
+        sheet,
+      ).name = 'Port exhaust deflector'
+      tube(
+        Array.from({ length: 61 }, (_, j) => shield(j / 60, 1)),
+        0.002,
+        sheet,
+      )
+    }
+    for (let j = 0; j < 6; j++) {
+      const x = 0.941 + 0.176 * j,
+        z = skin(x, bankY)
+      const pipe = (t: number, v: number, inset = 0, scale = 1): P => {
+        const [dx, dz, h, a, b] = section(sections, t)
+        const w = scale * round(Math.sin(v * TAU)) * (1 - inset / Math.hypot(a, b))
+        return [
+          x + dx + a * w,
+          bankY - 0.009 * t + (h - inset) * scale * round(Math.cos(v * TAU)),
+          s * (z + dz + b * w),
+        ]
+      }
+      const stack = mesh(
+        grid(14, 24, (t, v) => [...pipe(t, v), t, v], s > 0),
+        exhaust,
+      )
+      stack.name = 'Exhaust stack'
+      stackUV(stack.geometry, j, s)
+      mesh(
+        grid(1, 24, (u, v) => [...pipe(1, v, 0.003 * u), u, v], s > 0),
+        rim,
+      ).name = 'Ejector lip'
+      mesh(
+        grid(5, 24, (u, v) => [...pipe(1 - 0.33 * u, v, 0.003, u === 1 ? 0 : 1), u, v], s > 0),
+        black,
+      ).name = 'Ejector throat'
+      pistonPort(root, pipe(1, 0, 0, 0), 0.03325, [1, -0.05, s * 0.37], { aspect: 0.047 / 0.021 })
+    }
+  }
+}
+
 // DB 601N installation: chin oil cooler, shallow wing radiators, the port
 // supercharger intake and six short ejector stacks per side.
 function engine(root: T.Group, skins: T.Material[]) {
   const { mesh, block, oval, rod, tube } = workshop(root)
   const pale = paint('#abbec1', 0.6, 0.14)
   const core = paint('#141615', 0.9, 0.3)
-  const exhaust = exhaustSteel(),
-    black = paint('#101112', 0.85, 0.2)
   const chin = [
     [1.24, -0.38, -0.5, 0.17],
     [1.35, -0.38, -0.525, 0.19],
@@ -122,26 +218,7 @@ function engine(root: T.Group, skins: T.Material[]) {
     0.006,
     pale,
   )
-  for (const s of sides) {
-    // Exhaust stacks emerge from a recessed panel on each side of the cowl.
-    block([1.34, -0.05, s * (skin(1.34, -0.05) - 0.016)], [0.86, 0.1, 0.03], black, 0.012)
-    for (let j = 0; j < 6; j++) {
-      const x = 0.98 + 0.14 * j
-      const w = skin(x, -0.05) - 0.01
-      const pipe = (t: number, a: number, r: number): P => [
-        x + 0.034 * t + 0.018 * r * Math.cos(a),
-        -0.05 - 0.008 * t + 0.032 * r * Math.sin(a),
-        s * (w + 0.055 * t),
-      ]
-      const stack = mesh(
-        grid(8, 28, (t, v) => [...pipe(t, v * TAU, 1 - 0.1 * t), t, v], s < 0),
-        exhaust,
-      )
-      stack.name = 'Exhaust stack'
-      stackUV(stack.geometry, j, s)
-      oval(pipe(1, 0, 0), [0.016, 0.028, 0.004], black)
-    }
-  }
+  ejectors(root)
   // Port-side supercharger scoop faired into the cowling.
   const scoop = (x: number, a: number): P => {
     const t = T.MathUtils.clamp((x - 1.75) / 0.65, 0, 1)
@@ -183,6 +260,10 @@ export function buildBf109() {
           const x = 0.48 + u * (length - 0.48)
           const [p, paintY] = hull(x, tailAngle(x, cowlAngle(x, v)), s)
           p[1] = channel(x, p[1], p[2])
+          // Return the cowl into the two exhaust slots, below the dark
+          // lining and back into the original loft at their rolled edges.
+          const margin = Math.min(x - bankStart, bankEnd - x, 0.068 - Math.abs(p[1] - bankY))
+          p[2] -= s * 0.025 * T.MathUtils.smoothstep(margin, 0, 0.024)
           return [...p, x / 9, paintY / 1.9]
         },
         s > 0,

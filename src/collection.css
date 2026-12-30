@@ -495,6 +495,6 @@ main:has(#loading[data-startup]) #view::after {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(#0b152961, #0510209e),
-    var(--valley) center / cover;
+    linear-gradient(#0b15291f, #05102024 65%, #05102099),
+    var(--aircraft-preview, var(--valley)) center / cover;
 }

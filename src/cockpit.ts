@@ -180,9 +180,10 @@ function spitfireControls(model: T.Group) {
   bowl.rod([0, -0.047, 0], [0, -0.008, 0], 0.038, black, 0.05, 44)
   bowl.rod([0, -0.008, 0], [0, -0.001, 0], 0.052, steel, 0.052, 44)
   bowl.mesh(new T.TorusGeometry(0.049, 0.003, 8, 48), black).rotation.x = Math.PI / 2
-  const card = sheet(100, 100, 3)
-  card.rect('#151718', 0, 0, 100, 100)
-  face(card.c, [50, 50, 48, '', 0.21, 0, 'heading'], false)
+  // Sheet wear is sampled per square metre. Keep the 100 mm card at 300 px.
+  const card = sheet(0.1, 0.1, 3000)
+  card.rect('#151718', 0, 0, 0.1, 0.1)
+  face(card.c, [0.05, 0.05, 0.048, '', 0.21, 0, 'heading'], false)
   const rose = card.finish(0)
   rose.roughness = 0.21
   bowl.mesh(

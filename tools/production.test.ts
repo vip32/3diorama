@@ -52,12 +52,14 @@ test('the offline viewer embeds the collection, photo gallery and opt-in tuning 
     const data = readFileSync('assets/' + file, 'base64')
     assert(page.source.includes('data:image/webp;base64,' + data), 'Missing offline artwork ' + file)
   }
-  for (const { id } of models) {
-    for (const fit of loadouts[id]?.slice(1) ?? []) {
-      const file = lightingFile(id, fit)
-      const data = readFileSync('assets/' + file, 'base64')
-      assert(page.source.includes(data), 'Missing offline loadout lighting ' + file)
-    }
+  const binaries = ['billows.bin', 'terrain.bin']
+  for (const { id, occlusion } of models) {
+    binaries.push(occlusion)
+    for (const fit of loadouts[id]?.slice(1) ?? []) binaries.push(lightingFile(id, fit))
+  }
+  for (const file of binaries) {
+    const data = readFileSync('assets/' + file, 'base64')
+    assert(page.source.includes(data), 'Missing offline binary ' + file)
   }
   const references = 'assets/references'
   const photos = readdirSync(references).filter((file) => file.endsWith('.jpg'))
