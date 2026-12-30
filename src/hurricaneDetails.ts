@@ -495,6 +495,8 @@ function controls(station: T.Group, kit: FlightKit) {
 
 export function cockpit(parent: T.Group, skins?: T.Material[]) {
   const kit = flightKit('raf', 'raf', true, 'hurricane')
+  kit.vest.name = '1932 pattern life-saving waistcoat'
+  kit.vest.color.set('#96966d')
   const station = new T.Group()
   station.name = 'Pilot station'
   parent.add(station)

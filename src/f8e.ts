@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { grid, paint, section, workshop, type P } from './geometry'
 import { assemble } from './flightKit'
-import { body, canopy, hull, length, opening, shell, sill, skin } from './f8eShape'
+import { belly, body, canopy, guns, hull, length, opening, shell, sill, skin, sockets } from './f8eShape'
 import { bodyUV, chalk, crusaderBody, gull, ink } from './f8ePaint'
 import { surfaces } from './f8eSurfaces'
 import { cockpit } from './f8eDetails'
@@ -174,8 +174,8 @@ function centreSection(root: T.Group, s: number, mat: T.Material) {
   }
 }
 
-function cheeks(root: T.Group, s: number, mat: T.Material) {
-  const { mesh, oval, tube } = workshop(root)
+export function cheeks(root: T.Group, s: number, mat: T.Material) {
+  const { mesh, tube } = workshop(root)
   const alloy = paint('#888580', 0.43, 0.68),
     dark = paint('#31302d', 0.71, 0.19)
   // Refuelling probe stowed inside its asymmetric fairing on the port
@@ -196,51 +196,71 @@ function cheeks(root: T.Group, s: number, mat: T.Material) {
       mat,
     ).name = 'Retracted refuelling probe cover'
   }
-  // Two staggered blast troughs on each side. The forward opening is
-  // faired into a much longer, shallow hump over the cannon barrel.
-  for (const [front, cy] of [
-    [2.8, -0.413],
-    [2.98, -0.181],
-  ]) {
-    const blister = (u: number, v: number): P => {
-      const x = front + 1.094 * u
-      const y = cy + cos(PI * v) * 0.069 * (1 - (2 * u - 1) ** 6) ** 0.5
-      const offset = 0.055 * sin(PI * v) * sin(PI * u) ** 0.56
-      return [x, y, s * (skin(x, y) + offset - 0.001)]
+  // The cheeks meet the edges of a real elliptical opening. Carry their
+  // finish continuously around the lip and recess the floor into the skin.
+  for (const [front, cy] of guns) {
+    function fairing(t: number, dy: number): P {
+      const u = t / 1.094
+      const half = 0.069 * sqrt(Math.max(0, 1 - (2 * u - 1) ** 6))
+      const q = half > 0 ? dy / half : 0
+      const h = 0.055 * sqrt(Math.max(0, 1 - q * q)) * sin(PI * u) ** 0.56
+      return [front + t, cy + dy, s * (skin(front + t, cy + dy) + h - 0.001)]
     }
-    mesh(
-      grid(
-        46,
-        22,
-        (u, v) => {
-          const p = blister(u, v)
-          return [...p, ...bodyUV(...p)]
-        },
-        s > 0,
-      ),
-      mat,
-    ).name = 'Cannon fairing'
-    const trough = (u: number, v: number): P => {
-      const x = front - 0.019 + 0.338 * u
-      const y = cy + v * 0.046 * sqrt(1 - (2 * u - 1) ** 2)
-      const z =
-        skin(x, y) +
-        0.055 * sin(PI * Math.max(0, (x - front) / 1.094)) ** 0.56 * sqrt(1 - ((y - cy) / 0.069) ** 2) +
-        0.002
-      return [x, y, s * z]
+    for (const edge of sides) {
+      for (const [a, b, count] of [
+        [0, 0.046, 7],
+        [0.046, 0.336, 26],
+        [0.336, 1.094, 34],
+      ]) {
+        mesh(
+          grid(
+            count,
+            12,
+            (u, v) => {
+              const t = a + ((b - a) * (1 - cos(u * PI))) / 2
+              const gap = a === 0.046 ? 0.044 * sin(PI * u) : 0
+              const half = 0.069 * sqrt(Math.max(0, 1 - ((2 * t) / 1.094 - 1) ** 6))
+              const p = fairing(t, edge * (gap + (half - gap) * sin((v * PI) / 2)))
+              return [...p, ...bodyUV(...p)]
+            },
+            edge * s < 0,
+          ),
+          mat,
+        ).name = 'Cannon fairing'
+      }
     }
-    mesh(
-      grid(32, 12, (u, v) => [...trough(u, 1 - 2 * v), u, v], s > 0),
-      dark,
-    ).name = 'Cannon trough'
-    for (const edge of sides)
-      tube(
-        Array.from({ length: 28 }, (_, j) => trough(j / 27, edge)),
-        0.003,
-        alloy,
-      )
-    const p = trough(0.776, 0)
-    oval(p, [0.06, 0.029, 0.008], paint('#121311', 0.89)).rotation.y = -s * 0.19
+    function lip(a: number) {
+      return fairing(0.191 + 0.145 * cos(a), 0.044 * sin(a))
+    }
+    tube(
+      Array.from({ length: 53 }, (_, i) => lip((i * tau) / 52)),
+      0.003,
+      alloy,
+    )
+    // The aft end turns down more steeply, in shadow behind the rolled lip.
+    for (const [a, b, finish] of [
+      [0, 0.15, alloy],
+      [0.15, 0.86, dark],
+      [0.86, 1, paint('#151516', 0.85)],
+    ] as const) {
+      mesh(
+        grid(
+          52,
+          5,
+          (u, v) => {
+            const h = a + (b - a) * v
+            const [x0, y0, z0] = lip(u * tau)
+            const r = 1 - h ** 2.4
+            const x = front + 0.247 + (x0 - front - 0.247) * r
+            const y = cy + (y0 - cy) * r
+            const height = (s * z0 - skin(x0, y0)) * (1 - h) - 0.012 * h
+            return [x, y, s * (skin(x, y) + height), u, v]
+          },
+          s < 0,
+        ),
+        finish,
+      ).name = 'Cannon trough'
+    }
   }
 }
 
@@ -304,7 +324,7 @@ function noseFittings(parts: T.Group, steel: T.Material, dark: T.Material, grey:
   )
 }
 
-function fittings(root: T.Group) {
+export function fittings(root: T.Group) {
   const parts = new T.Group()
   const { rod, oval, mesh, tube } = workshop(parts)
   const steel = paint('#929390', 0.38, 0.67),
@@ -315,6 +335,43 @@ function fittings(root: T.Group) {
     red = paint('#b32219', 0.16, 0.19)
   noseFittings(parts, steel, dark, grey)
   const keel = (x: number) => section(body, x)[1]
+  // Only the fixed deck fittings stay with the aeroplane after launch.
+  // Follow the curvature under the hook instead of copying the forward
+  // fitting's horizontal mounting plane.
+  for (const socket of sockets) {
+    const point = (dx: number, dz: number, depth: number): P => {
+      const x = socket.x + dx
+      const z = socket.z + dz
+      return [x, belly(x, z) + depth, z]
+    }
+    const corner = (v: number) => Math.sign(v) * Math.sqrt(abs(v))
+    for (const [outer, inner, from, to, mat] of [
+      [1.32, 1.21, 0.003, -0.006, grey],
+      [1.21, 0.96, -0.006, -0.005, steel],
+      [0.96, 0.905, -0.005, 0.038, steel],
+      [0.905, 0, 0.038, 0.038, dark],
+    ] as const) {
+      mesh(
+        grid(40, 4, (u, v) => {
+          const r = outer + (inner - outer) * v
+          const dx = 0.123 * r * corner(cos(u * tau))
+          const dz = 0.068 * r * corner(sin(u * tau))
+          return [...point(dx, dz, from + (to - from) * v), u, v]
+        }),
+        mat,
+      )
+    }
+    const pin = paint('#777368', 0.38, 0.68)
+    pin.name = socket.name
+    rod(point(0, -0.073, 0.012), point(0, 0.073, 0.012), 0.018, pin, 0.018, 20)
+    for (const s of sides) {
+      rod(point(0, s * 0.048, 0.012), point(0, s * 0.062, 0.012), 0.023, steel, 0.025)
+      for (const d of sides) {
+        const p = point(0.103 * d, 0.055 * s, -0.006)
+        rod(p, [p[0], p[1] - 0.002, p[2]], 0.006, dark, 0.006, 8)
+      }
+    }
+  }
   // Stowed arresting gear between the two ventral fins. The hook shank
   // follows the rising keel and ends in a forged shoe behind the fairing.
   const hook = (u: number): P => [10.774 + 3.715 * u, -0.709 + 0.286 * u, 0]
@@ -420,12 +477,25 @@ export function buildCrusader() {
     for (let j = 0; j < 3; j++) {
       const a = edges[j],
         b = edges[j + 1]
+      // Resolve the small recessed fittings under the last few degrees
+      // of the belly arc and the cannon channels below the cockpit.
+      const rows = [72, 112, 112][j]
+      const columns = Math.ceil((b - a) * 22)
+      const xs = Array.from({ length: columns + 1 }, (_, i) => a + (i / columns) * (b - a))
+      if (j === 1) {
+        for (let k = 0; k < 30; k++) xs.push(2.79 + k * 0.019)
+      }
+      if (j === 2) {
+        for (const { x } of sockets) for (let k = -12; k <= 12; k++) xs.push(x + k * 0.014)
+      }
+      xs.sort((l, r) => l - r)
       mesh(
         grid(
-          Math.ceil((b - a) * 22),
-          72,
+          xs.length - 1,
+          rows,
           (u, v) => {
-            const p = shell(a + u * (b - a), v, s, j === 1)
+            const arc = j === 2 ? (v < 0.5 ? v * 1.65 : 0.825 + (v - 0.5) * 0.35) : v
+            const p = shell(xs[Math.round(u * (xs.length - 1))], arc, s, j === 1)
             return [...p, ...bodyUV(...p)]
           },
           s > 0,

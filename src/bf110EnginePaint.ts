@@ -81,9 +81,12 @@ function inspection(p: Sheet, outer: boolean) {
     disk('#171911', x, v, 0.049)
     disk('#999788', x, v, 0.044)
     disk('#242627', x, v, 0.04)
-    for (let k = 0; k < 18; k++) {
-      const t = (k / 17 - 0.5) * 4.65
-      const mark = k % 3 ? 0.03 : 0.026
+    // VDM blade pitch is an unnumbered clock. The two oil
+    // instruments below it have open scales and single pointers.
+    const count = [12, 21, 13][i]
+    for (let k = 0; k < count; k++) {
+      const t = i === 0 ? (rad * k) / 12 : (k / (count - 1) - 0.5) * (i === 1 ? 4.65 : 3.98)
+      const mark = k % (i === 1 ? 4 : 3) ? 0.03 : 0.025
       line(
         white,
         x + Math.sin(t) * mark,
@@ -93,7 +96,19 @@ function inspection(p: Sheet, outer: boolean) {
         0.002,
       )
     }
-    line(white, x, v, x + [0.023, -0.013, -0.009][i], v - [0.012, 0.024, 0.026][i], 0.003)
+    if (i === 0) {
+      line(white, x, v, x - 0.012, v - 0.014, 0.005)
+      line(white, x, v, x + 0.026, v - 0.013, 0.003)
+    } else {
+      line(white, x, v, x + (i === 1 ? -0.013 : 0.01), v - 0.025, 0.003)
+      if (i === 1) {
+        disk(white, x, v + 0.016, 0.006)
+        line(white, x, v + 0.008, x, v + 0.014, 0.005)
+      } else {
+        line(white, x, v + 0.009, x, v + 0.021, 0.003)
+        disk(white, x, v + 0.021, 0.004)
+      }
+    }
     disk('#9c9780', x, v, 0.005)
     p.metal.fillStyle = '#803c13'
     p.metal.beginPath()

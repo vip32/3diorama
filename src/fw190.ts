@@ -2,7 +2,8 @@ import * as T from 'three'
 import { foil } from './bf109'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
-import { body, cockpit, hull, semispan, skin, wing } from './fw190Details'
+import { cowlAngle, mg17 } from './mg17'
+import { cockpit, fuelAccess, hull, semispan, sideV, skin, wing } from './fw190Details'
 import { fw190Body, fw190Fin, fw190Tail, fw190Wing, spinner70, vdmBlade } from './fw190Paint'
 
 const TAU = Math.PI * 2
@@ -133,7 +134,7 @@ function surfaces(root: T.Group) {
 // fan behind the spinner and the lower exhaust outlets ahead of the wing
 // root. The A-1 recess behind the cowl has no cooling slots, unlike the A-2.
 function engine(root: T.Group, skins: T.Material[]) {
-  const { mesh, block, oval, rod } = workshop(root)
+  const { mesh, oval, rod } = workshop(root)
   const core = paint('#141615', 0.9, 0.3),
     dark = paint('#232624', 0.7, 0.4)
   const fan = paint('#2b2f2d', 0.5, 0.55),
@@ -208,9 +209,16 @@ function engine(root: T.Group, skins: T.Material[]) {
   }
   rod([0.52, 0, 0], [0.6, 0, 0], 0.12, dark, 0.12, 40)
   rod([0.6, 0, 0], [0.645, 0, 0], 0.13, fan, 0.13, 48)
+  // The fan and the propeller have separate shaft speeds. Keep only the
+  // twelve vanes in this group so exposure leaves the hub and duct intact.
+  const rotor = new T.Group()
+  rotor.name = 'BMW 801 cooling fan'
+  root.add(rotor)
+  const { block } = workshop(rotor)
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * TAU
     const blade = block([0.622, 0.255 * Math.cos(a), 0.255 * Math.sin(a)], [0.01, 0.25, 0.075], fan, 0.004)
+    blade.name = 'Cooling fan blade'
     blade.rotation.set(a, 0.6, 0, 'XYZ')
   }
 }
@@ -226,27 +234,26 @@ export function buildFw190() {
     gun = paint('#1d1f1f', 0.42, 0.7)
   const skins = sides.map(fw190Body)
   for (const [i, s] of sides.entries()) {
+    const channel = mg17(root, s, 0.915, 1.622, 0.639, 0.115)
     mesh(
       grid(
         340,
         72,
         (u, v) => {
           const x = 0.55 + u * (8.3 - 0.55)
-          const [[px, y, z], paintY] = hull(x, v, s)
+          const [[px, y, z], paintY] = hull(x, cowlAngle(x, v), s)
           // Cut the cheeks back abruptly behind the cowl lip, then blend
           // into the unvented A-1 panel. The belly outlets sit between the legs.
           const relief = 0.063 * smooth(x, 1.784, 1.827) * (1 - smooth(x, 1.935, 2.38))
           const cheek = relief * smooth(y, -0.038, 0.023) * (1 - smooth(y, 0.331, 0.392))
           const belly = y < 0 ? relief * (1 - smooth(Math.abs(z), 0.195, 0.25)) : 0
-          return [px, y + belly, z + s * (ear(x, y) - cheek), x / 9, paintY / 2.15]
+          return [px, channel(x, y, z) + belly, z + s * (ear(x, y) - cheek), x / 9, paintY / 2.15]
         },
         s > 0,
       ),
       skins[i],
     ).name = 'Fuselage'
-    // Cowl MG 17 barrels at the rear of their troughs.
-    const crown = (x: number) => section(body, x)[0]
-    rod([1.62, crown(1.62) - 0.018, s * 0.115], [1.8, crown(1.8) - 0.02, s * 0.115], 0.009, gun, 0.011, 10)
+    serviceFittings(root, s, skins[i])
     // Wing-root MG 17 muzzles just ahead of the leading edge.
     const lead = section(wing, 0.94)[0]
     const [, y] = foil(0.25, wing, 0.94, 0, 0.18)
@@ -356,4 +363,52 @@ export function buildFw190() {
   rod([8, -0.27, -0.04], [8, -0.27, 0.04], 0.05, steel, 0.05, 20)
   cockpit(root)
   return root
+}
+
+// A-1 manual III 02–03. Two closed tank access flaps to starboard, one
+// oil filling point on the port armoured ring. Carry the original enamel
+// and mottling onto each curved door, with a recessed seam and a hinge.
+function serviceFittings(root: T.Group, side: number, enamel: T.Material) {
+  const { mesh, tube, rod } = workshop(root)
+  const iron = paint('#45433d', 0.57, 0.55),
+    steel = paint('#797872', 0.38, 0.72)
+  const point = (x: number, y: number, d: number): P => [x, y, side * (skin(x, y) + d)]
+  if (side > 0) {
+    const x = 0.799,
+      y = 0.277
+    const cap = (u: number, v: number, d: number): P =>
+      point(x + 0.039 * v * Math.cos(u * TAU), y + 0.042 * v * Math.sin(u * TAU), d)
+    mesh(
+      grid(32, 5, (u, v) => [...cap(u, v, 0.006), u, v], true),
+      iron,
+    ).name = 'Oil filler cap'
+    tube(
+      Array.from({ length: 33 }, (_, i) => cap(i / 32, 1, 0.004)),
+      0.006,
+      steel,
+    )
+    rod(point(x, y - 0.027, 0.009), point(x, y + 0.027, 0.009), 0.006, steel)
+    return
+  }
+  for (const { x, y } of fuelAccess) {
+    const at = (u: number, v: number): P => {
+      const round = (t: number) => Math.sign(t) * Math.abs(t) ** 0.78
+      return point(x + 0.076 * v * round(Math.cos(u * TAU)), y + 0.042 * v * round(Math.sin(u * TAU)), 0.004)
+    }
+    mesh(
+      grid(40, 5, (u, v) => {
+        const [px, py, pz] = at(u, v)
+        return [px, py, pz, px / 9, sideV(px, py) / 2.15]
+      }),
+      enamel,
+    ).name = 'Starboard fuel access'
+    tube(
+      Array.from({ length: 41 }, (_, i) => at(i / 40, 1)),
+      0.0045,
+      iron,
+    )
+    rod(point(x - 0.026, y - 0.041, 0.004), point(x + 0.026, y - 0.041, 0.004), 0.005, steel)
+    rod(point(x, y + 0.01, 0.002), point(x, y + 0.01, 0.008), 0.01, iron)
+    rod(point(x - 0.005, y + 0.01, 0.008), point(x + 0.005, y + 0.01, 0.008), 0.002, steel)
+  }
 }

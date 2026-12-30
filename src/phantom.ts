@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { grid, paint, section, workshop, type P } from './geometry'
 import { bodyUV, phantomBody, phantomFin, phantomTail, phantomWing } from './phantomPaint'
-import { crewStations, externalStores } from './phantomDetails'
+import { crewStations, externalStores, glazing, hoodSteps, front, back } from './phantomDetails'
+import { clearWells, sparrowWells } from './phantomWells'
 
 const tau = Math.PI * 2
 const sides = [1, -1]
@@ -40,6 +41,76 @@ const fuselage = [
   [17.63, 0.851, 0.806, 0.047, 1],
 ]
 
+// A shoulder sweeps out from the nose to the lower canopy rail, then
+// blends back into the spine. The cover above it stops at each bulkhead.
+function shoulder(x: number) {
+  const [, low, w] = section(glazing, x)
+  const amount = T.MathUtils.smoothstep(x, 2.14, front) * (1 - T.MathUtils.smoothstep(x, back, 6.65))
+  return { low: low - 0.025, width: (w + 0.049) * amount, amount }
+}
+
+export function bodyShell(parent: T.Group, s: number, skin: T.Material, black: T.Material) {
+  const { mesh } = workshop(parent)
+  for (const [a, b, n] of [
+    [0, 1.65, 33],
+    [1.65, 2.14, 12],
+    [2.14, front, 10],
+    [front, back, hoodSteps],
+    [back, 6.65, 18],
+    [6.65, 17.63, 171],
+  ]) {
+    const part = mesh(
+      grid(
+        n,
+        72,
+        (u, v) => {
+          const x = a + u * (b - a)
+          const [high, low, width, k] = section(fuselage, x)
+          const rail = shoulder(x)
+          const angle = Math.asin((rail.width / width) ** (1 / k))
+          const theta = angle + v * (Math.PI - angle)
+          const c = Math.cos(theta)
+          // Squarer lower corners under the forward cockpit, where the
+          // forward pair of recesses is pressed into the cheek skins.
+          const flatten = T.MathUtils.smoothstep(x, 2.64, 3.54) * (1 - T.MathUtils.smoothstep(x, 4.84, 5.75))
+          const exponent = c < 0 ? k + (0.47 - k) * flatten : k
+          const edge = (high + low + (high - low) * Math.cos(angle) ** k) / 2
+          const lift = (rail.low - edge) * rail.amount * (1 - T.MathUtils.smoothstep(theta - angle, 0, 0.66))
+          const y = (high + low + (high - low) * signed(c, exponent)) / 2 + lift
+          const z = s * width * signed(Math.sin(theta), exponent)
+          return [x, clearWells(x, y, z), z, ...bodyUV(x, y, z)]
+        },
+        s > 0,
+      ),
+      a === 0 ? black : skin,
+    )
+    part.name = a === 0 ? 'Black radome' : 'Fuselage'
+    if (b === front || a === back) {
+      mesh(
+        grid(
+          n,
+          24,
+          (u, v) => {
+            const x = a + u * (b - a)
+            const rail = shoulder(x)
+            const [high, low, width, k] = section(fuselage, x)
+            const angle = Math.asin((rail.width / width) ** (1 / k))
+            const uncut = (high + low + (high - low) * Math.cos(angle) ** k) / 2
+            const base = uncut + (rail.low - uncut) * rail.amount
+            const [peak] = section(glazing, x)
+            const crown = high + (peak - high) * rail.amount
+            const y = base + (crown - base) * Math.cos((v * Math.PI) / 2) ** 0.76
+            const z = s * rail.width * Math.sin((v * Math.PI) / 2)
+            return [x, y, z, ...bodyUV(x, y, z)]
+          },
+          s > 0,
+        ),
+        skin,
+      ).name = 'Hood fairing'
+    }
+  }
+}
+
 // Half of the outer duct. A rounded D-shaped inlet blends into a circular
 // engine fairing, leaving the forward fuselage visible behind the splitter.
 const ducts = [
@@ -59,25 +130,31 @@ const ducts = [
 function duct(d: number, a: number, s: number): P {
   const [high, low, root, edge, k] = section(ducts, d)
   const cosine = signed(Math.cos(a), k)
+  const x = 4.762 + d - 0.13 * cosine * Math.max(1 - d / 6, 0)
+  const inner = cosine > 0 ? Math.max(root, shoulder(x).width) : root
+  // The aft grooves run below the outer corners of the engine bays.
+  // Keep the side full down to the wing root before rounding to the keel.
+  const blend = T.MathUtils.smoothstep(x, 7.88, 8.94) * (1 - T.MathUtils.smoothstep(x, 12.12, 13.21))
+  const lower = cosine < 0 ? k + (0.42 - k) * blend : k
   return [
-    4.762 + d - 0.13 * cosine * Math.max(1 - d / 6, 0),
-    (high + low + (high - low) * cosine) / 2,
-    s * (root + (edge - root) * signed(Math.sin(a), k)),
+    x,
+    (high + low + (high - low) * signed(Math.cos(a), lower)) / 2,
+    s * (inner + (edge - inner) * signed(Math.sin(a), lower)),
   ]
 }
 
-function intake(parent: T.Group, s: number, skin: T.Material) {
+export function intake(parent: T.Group, s: number, skin: T.Material) {
   const { mesh, tube, rod } = workshop(parent)
   const carbon = paint('#151918', 0.8, 0.15),
     steel = paint('#767570', 0.41, 0.7)
   const foil = paint('#515642', 0.54, 0.34)
   mesh(
     grid(
-      138,
-      48,
+      161,
+      78,
       (u, v) => {
         const [x, y, z] = duct(u * 8.49, v * Math.PI, s)
-        return [x, y, z, ...bodyUV(x, y, z)]
+        return [x, clearWells(x, y, z), z, ...bodyUV(x, y, z)]
       },
       s > 0,
     ),
@@ -133,7 +210,7 @@ function intake(parent: T.Group, s: number, skin: T.Material) {
   for (const t of [0, 1]) {
     rod(plate(0, t), plate(1.46, t), 0.016, foil)
     for (const x of [0.16, 0.44])
-      rod(plate(x, t), [4.27 + x, t === 1 ? 0.49 : -0.523, s * 0.419], 0.021, foil)
+      rod(plate(x, t), [4.27 + x, t === 1 ? 0.49 : -0.366, s * (t === 1 ? 0.419 : 0.61)], 0.021, foil)
   }
   rod(plate(0.44, 0), plate(0.44, 1), 0.006, carbon)
   for (let i = 0; i < 36; i++) {
@@ -155,15 +232,17 @@ function intake(parent: T.Group, s: number, skin: T.Material) {
   for (const a of [0, Math.PI]) {
     mesh(
       grid(
-        104,
-        16,
+        161,
+        a === 0 ? 16 : 36,
         (u, v) => {
           const [x, y, z] = duct(8.49 * u, a, s)
           const [top, base] = section(fuselage, x)
           const tail = Math.max(0, (x - 11) / 2.252)
-          const yy = a === 0 ? top * 0.85 : base + 0.05
+          const rail = shoulder(x)
+          const yy = a === 0 ? top * 0.85 * (1 - rail.amount) + rail.low * rail.amount : base + 0.05
           const h = y + v * (yy - y) - tail * v * (1 - v) * 0.74
-          return [x, h, z * (1 - v), ...bodyUV(x, h, z * (1 - v))]
+          const span = z * (1 - v) + (a === 0 ? s * rail.width * v : 0)
+          return [x, clearWells(x, h, span), span, ...bodyUV(x, h, span)]
         },
         a === 0 ? s < 0 : s > 0,
       ),
@@ -277,6 +356,49 @@ function foil(u: number, rows: number[][], span: number, face: number) {
   return [front + t * (back - front), y + face * thick * 1.48 * Math.sin(u * Math.PI) * (1 - 0.91 * t)]
 }
 
+// The dogtooth changes the chord abruptly at the fold. Each half
+// of the hinge leaf follows its own panel, including the thin aft end.
+export function foldHinges(root: T.Group, s: number, hinge: T.Material) {
+  const { mesh, rod } = workshop(root)
+  function height(x: number, z: number) {
+    const [le, te] = section(wing, z)
+    return foil(Math.acos(1 - (2 * (x - le)) / (te - le)) / Math.PI, wing, z, 1)[1]
+  }
+  for (const x of [9.98, 10.36, 11.42, 12.04, 12.4]) {
+    const axis = (at: number): P => [at, height(at, 4.205) + 0.01, 4.205 * s]
+    rod(axis(x), axis(x + 0.142), 0.025, hinge).name = 'Wing fold knuckle'
+    for (const side of sides) {
+      mesh(
+        grid(
+          10,
+          6,
+          (u, v) => {
+            const z = (side > 0 ? 4.205 : 4.204) + side * v * 0.058
+            const at = x - 0.013 + u * 0.168
+            const rise = 0.011 * Math.min(1, 8 * u, 8 * (1 - u), 5 * (1 - v)) - 0.003
+            return [at, height(at, z) + rise, s * z, u, v]
+          },
+          s * side > 0,
+        ),
+        hinge,
+      ).name = 'Hinge leaf'
+    }
+  }
+}
+
+export function wingPanel(a: number, b: number, n: number, s: number, face: number) {
+  return grid(
+    64,
+    n,
+    (u, v) => {
+      const z = a + (b - a) * v
+      const [x, y] = foil(u, wing, z, face)
+      return [x, face < 0 ? clearWells(x, y, z) : y, s * z, (x - 5) / 8.3, z / 5.9]
+    },
+    s * face > 0,
+  )
+}
+
 function surfaces(root: T.Group) {
   const { mesh, rod, oval } = workshop(root)
   const stab = phantomTail(),
@@ -304,19 +426,7 @@ function surfaces(root: T.Group) {
         [4.204, 4.205, 1],
         [4.205, 5.855, 32],
       ]) {
-        mesh(
-          grid(
-            64,
-            n,
-            (u, v) => {
-              const z = a + (b - a) * v
-              const [x, y] = foil(u, wing, z, face)
-              return [x, y, s * z, (x - 5) / 8.3, z / 5.9]
-            },
-            s * face > 0,
-          ),
-          skin,
-        ).name = a === 1.01 ? 'Inner wing' : 'Upswept outer wing'
+        mesh(wingPanel(a, b, n, s, face), skin).name = a === 1.01 ? 'Inner wing' : 'Upswept outer wing'
       }
       mesh(
         grid(
@@ -352,8 +462,7 @@ function surfaces(root: T.Group) {
       )
     }
     // Small fairings, hinge knuckles, fences, lamps and static wicks.
-    for (const x of [9.98, 10.36, 11.42, 12.04, 12.4])
-      rod([x, -0.426, 4.205 * s], [x + 0.142, -0.425, 4.205 * s], 0.025, hinge)
+    foldHinges(root, s, hinge)
     for (const z of [1.68, 2.55, 3.98]) {
       const x = 11 + 0.25 * z
       oval([x, -0.541, s * z], [0.362, 0.055, 0.057], fairing)
@@ -384,27 +493,8 @@ export function buildPhantom() {
   const skins = sides.map(phantomBody)
   for (const [i, s] of sides.entries()) {
     const skin = skins[i]
-    for (const [a, b, n] of [
-      [0, 1.65, 33],
-      [1.65, 17.63, 207],
-    ]) {
-      const part = mesh(
-        grid(
-          n,
-          58,
-          (u, v) => {
-            const x = a + u * (b - a)
-            const [high, low, width, k] = section(fuselage, x)
-            const y = (high + low + (high - low) * signed(Math.cos(v * Math.PI), k)) / 2
-            const z = s * width * signed(Math.sin(v * Math.PI), k)
-            return [x, y, z, ...bodyUV(x, y, z)]
-          },
-          s > 0,
-        ),
-        a === 0 ? black : skin,
-      )
-      part.name = a === 0 ? 'Black radome' : 'Fuselage'
-    }
+    bodyShell(root, s, skin, black)
+    sparrowWells(root, s, skin)
     intake(root, s, skin)
     turbines(root, s)
     // Semi-flush fuselage lights under the ducts, with a third behind the rear hood.

@@ -1,8 +1,13 @@
 import * as T from 'three'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
-import { body, bodyV, cockpit, hull, length, skin, wing } from './bf109Details'
-import { bf109Body, bf109Fin, bf109Tail, bf109Wing, spinner70, vdmBlade } from './bf109Paint'
+import { bodyV, cockpit, hull, length, skin } from './bf109Details'
+import { bf109Body, bf109Fin, bf109Tail, spinner70, vdmBlade } from './bf109Paint'
+
+import { foil, wingPanels, wingSurface } from './bf109Wing'
+import { cowlAngle, mg17 } from './mg17'
+
+export { foil, span, wingSurface } from './bf109Wing'
 
 const TAU = Math.PI * 2
 const sides = [1, -1]
@@ -35,18 +40,6 @@ const tail = [
   [1.33, 7.9, 8.07, 0.7, 0.008],
   [1.336, 7.98, 8, 0.7, 0.002],
 ]
-export const span = 4.958
-
-// Cosine spacing keeps a rolled leading edge and a sharp trailing edge.
-// Camber lifts the upper surface relative to the lower.
-export function foil(u: number, rows: number[][], at: number, face: number, camber = 0) {
-  const [front, back, mid, half] = section(rows, at)
-  const t = (1 - Math.cos(Math.PI * u)) / 2
-  const f = 1.48 * Math.sin(Math.PI * u) * (1 - 0.91 * t)
-  return [front + t * (back - front), mid - camber * half + face * half * (1 + face * camber) * f]
-}
-export const wingSurface = (u: number, z: number, face: number) => foil(u, wing, z, face, 0.18)
-
 // Radiator housings with a flat face and rounded corners.
 function housing(rows: number[][], at: (x: number) => number, x: number, t: number): P {
   const [top, bottom, w] = section(rows, x)
@@ -72,20 +65,8 @@ function surfaces(root: T.Group) {
       ),
       rudder[i],
     ).name = 'Fin and rudder'
+    wingPanels(root, s)
     for (const face of [1, -1]) {
-      mesh(
-        grid(
-          72,
-          60,
-          (u, v) => {
-            const z = span * Math.sin((v * Math.PI) / 2)
-            const [x, y] = wingSurface(u, z, face)
-            return [x, y, s * z, (x - 1.9) / 2.45, z / 5]
-          },
-          s * face > 0,
-        ),
-        bf109Wing(s, face > 0),
-      ).name = 'Wing'
       mesh(
         grid(
           44,
@@ -122,8 +103,7 @@ function surfaces(root: T.Group) {
 function engine(root: T.Group, skins: T.Material[]) {
   const { mesh, block, oval, rod, tube } = workshop(root)
   const pale = paint('#abbec1', 0.6, 0.14)
-  const core = paint('#141615', 0.9, 0.3),
-    dark = paint('#232624', 0.7, 0.4)
+  const core = paint('#141615', 0.9, 0.3)
   const exhaust = exhaustSteel(),
     black = paint('#101112', 0.85, 0.2)
   const chin = [
@@ -143,32 +123,6 @@ function engine(root: T.Group, skins: T.Material[]) {
     pale,
   )
   for (const s of sides) {
-    const z = s * 1.1
-    const bath = [
-      [3.14, -0.4, -0.53, 0.26],
-      [3.3, -0.4, -0.56, 0.275],
-      [3.8, -0.38, -0.56, 0.275],
-      [4.1, -0.36, -0.52, 0.27],
-    ]
-    mesh(
-      grid(30, 40, (u, v) => [...housing(bath, () => z, 3.14 + 0.96 * u, v * TAU), u, v]),
-      pale,
-    ).name = 'Coolant radiator'
-    block([3.2, -0.49, z], [0.05, 0.1, 0.5], core, 0.01)
-    for (let k = -6; k <= 6; k++)
-      rod([3.165, -0.535, z + k * 0.038], [3.165, -0.44, z + k * 0.038], 0.003, dark)
-    tube(
-      Array.from({ length: 41 }, (_, i) => housing(bath, () => z, 3.142, (i * TAU) / 40)),
-      0.006,
-      pale,
-    )
-    // Split exit flap behind the core, trailing slightly open.
-    block([4.036, -0.442, z], [0.022, 0.154, 0.517], core, 0.008)
-    for (const face of sides) {
-      const hinge = -0.44 + 0.079 * face
-      rod([4.096, hinge, z - 0.251], [4.096, hinge, z + 0.251], 0.008, dark)
-      block([4.173, hinge + 0.009 * face, z], [0.159, 0.012, 0.519], pale, 0.004).rotation.z = 0.12 * face
-    }
     // Exhaust stacks emerge from a recessed panel on each side of the cowl.
     block([1.34, -0.05, s * (skin(1.34, -0.05) - 0.016)], [0.86, 0.1, 0.03], black, 0.012)
     for (let j = 0; j < 6; j++) {
@@ -217,26 +171,24 @@ export function buildBf109() {
   const { mesh, rod, oval } = workshop(root)
   const steel = paint('#8a8d88', 0.36, 0.74),
     black = paint('#101112', 0.85, 0.2)
-  const rubber = paint('#1a1918', 0.8, 0.04),
-    gun = paint('#1d1f1f', 0.42, 0.7)
+  const gun = paint('#1d1f1f', 0.42, 0.7)
   const skins = sides.map(bf109Body)
   for (const [i, s] of sides.entries()) {
+    const channel = mg17(root, s, 1.055, 1.586, 0.451, 0.111)
     mesh(
       grid(
-        320,
-        48,
+        hullRows,
+        64,
         (u, v) => {
           const x = 0.48 + u * (length - 0.48)
-          const [p, paintY] = hull(x, v, s)
+          const [p, paintY] = hull(x, tailAngle(x, cowlAngle(x, v)), s)
+          p[1] = channel(x, p[1], p[2])
           return [...p, x / 9, paintY / 1.9]
         },
         s > 0,
       ),
       skins[i],
     ).name = 'Fuselage'
-    // Cowl MG 17 barrels lying in their troughs.
-    const crown = (x: number) => section(body, x)[0]
-    rod([0.72, crown(0.72) - 0.026, s * 0.085], [1.08, crown(1.08) - 0.03, s * 0.085], 0.009, gun, 0.011, 10)
   }
   surfaces(root)
   engine(root, skins)
@@ -328,10 +280,52 @@ export function buildBf109() {
   // White tail position light immediately above the rudder's lower bevel.
   oval([8.823, 0.391, 0], [0.042, 0.017, 0.018], paint('#859a9a'))
   oval([8.86, 0.391, 0], [0.012, 0.015, 0.014], paint('#e8e4d3', 0.13, 0.2)).name = 'Tail light'
-  // Semi-retractable tail wheel, here locked down.
-  rod([8.12, 0.2, 0], [8.2, 0.12, 0], 0.016, steel)
-  const wheel = rod([8.2, 0.12, -0.03], [8.2, 0.12, 0.03], 0.085, rubber, 0.085, 28)
-  wheel.name = 'Tail wheel'
+  tailWheel(root)
   cockpit(root)
   return root
+}
+
+// Roll the lower fuselage edges away from the partly retracted tailwheel.
+// Sample the pocket on exactly the same stations as the fuselage loft.
+const hullRows = 320
+function tailAngle(x: number, v: number) {
+  const opening = T.MathUtils.smoothstep(x, 7.743, 7.801) * (1 - T.MathUtils.smoothstep(x, 8.094, 8.153))
+  return v - Math.max(0, (v - 0.64) / 0.36) * 0.313 * opening
+}
+function tailWheel(root: T.Group) {
+  const { rod, mesh } = workshop(root)
+  const steel = paint('#717470', 0.39, 0.68),
+    dark = paint('#252927'),
+    rubber = paint('#1a1918', 0.83, 0.04)
+  const pitch = (length - 0.48) / hullRows
+  const i0 = Math.floor((7.743 - 0.48) / pitch)
+  const n = Math.ceil((8.153 - 0.48) / pitch) - i0
+  for (const s of sides) {
+    const rim = (u: number) => {
+      const x = 0.48 + (i0 + n * u) * pitch
+      return hull(x, tailAngle(x, 1), s)[0]
+    }
+    mesh(
+      grid(
+        n,
+        2,
+        (u, v) => {
+          const [x, y, z] = rim(u)
+          return [x, v == 0 ? y : 0.328, v === 1 ? 0 : z, u, v]
+        },
+        s > 0,
+      ),
+      dark,
+    ).name = 'Tailwheel well'
+    workshop(root).tube(
+      Array.from({ length: n + 1 }, (_, i) => rim(i / n)),
+      0.004,
+      steel,
+    )
+    rod([7.849, 0.344, s * 0.058], [7.957, 0.173, s * 0.058], 0.014, steel, 0.011)
+    rod([7.957, 0.173, s * 0.06], [7.957, 0.173, s * 0.07], 0.016, dark)
+  }
+  rod([7.957, 0.173, -0.061], [7.957, 0.173, 0.061], 0.011, steel)
+  rod([7.957, 0.173, -0.041], [7.957, 0.173, 0.041], 0.044, steel, 0.044, 24)
+  mesh(new T.TorusGeometry(0.09, 0.055, 24, 64), rubber, [7.957, 0.173, 0]).name = 'Tail wheel'
 }

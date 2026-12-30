@@ -2,6 +2,8 @@ import { flightKit } from './flightKit'
 import * as T from 'three'
 import { canopyFrames } from './canopy'
 import { crewStation, instruments } from './instruments'
+import { face } from './dashboard'
+import { sheet } from './paint'
 import { grid, paint, section, workshop, type P } from './geometry'
 
 // Stations of the windscreen, sliding hood and fixed rear light.
@@ -44,7 +46,9 @@ export function cockpit(model: T.Group) {
   const frame = paint('#424b38', 0.49, 0.2),
     liner = paint('#283025', 0.8, 0.03)
   const brass = paint('#96703d', 0.5, 0.55)
-  block([4.34, 0.113, 0], [1.14, 0.11, 0.524], black)
+  // Open the space below the panel for the compass tray and control column.
+  block([4.34, 0.069, 0], [1.14, 0.022, 0.524], black)
+  block([4.515, 0.124, 0], [0.79, 0.088, 0.524], black)
   // Aft support hoop and twin compressed-air cylinders behind the seat.
   tube(
     Array.from({ length: 25 }, (_, i) => pane(4.581, i / 24)),
@@ -52,6 +56,7 @@ export function cockpit(model: T.Group) {
     liner,
   )
   for (const s of [-1, 1]) {
+    block([3.945, 0.124, 0.211 * s], [0.35, 0.088, 0.102], black)
     block([4.31, 0.246, 0.288 * s], [0.868, 0.113, 0.052], liner)
     rod([4.033, 0.273, 0.333 * s], [4.951, 0.292, 0.293 * s], 0.012, steel)
     rod([4.033, 0.26, 0.333 * s], [4.951, 0.28, 0.293 * s], 0.009, black)
@@ -111,12 +116,17 @@ export function cockpit(model: T.Group) {
   }
   oval([3.979, 0.756, 0], [0.022, 0.054, 0.07], frame)
   rod([3.966, 0.756, 0], [3.99, 0.756, 0], 0.056, frame, 0.056, 40)
-  // Rear-view mirror and interior windscreen release.
+  // Rear-view mirror and sliding hood catches.
   mesh(new T.TorusGeometry(0.051, 0.004, 8, 42), black, [3.997, 0.756, 0]).rotation.y = Math.PI / 2
   for (const s of [-1, 1]) {
     const [, , z] = pane(4.363, s > 0 ? 0 : 1)
     rod([4.304, 0.293, z], [4.419, 0.293, z], 0.006, steel)
     block([4.3, 0.292, z], [0.024, 0.027, 0.014], frame, 0.003)
+    const [, y, b] = pane(4.012, s > 0 ? 0.282 : 0.718)
+    const pivot: P = [4.016, y - 0.012, b - 0.009 * s]
+    rod([4.012, y, b], pivot, 0.009, frame).name = 'Hood bow lug'
+    rod(pivot, [4.024, 0.589, 0.179 * s], 0.005, steel)
+    rod([4.01, pivot[1], pivot[2]], [4.028, pivot[1], pivot[2]], 0.006, brass, 0.005, 8)
     rod([4.01, 0.587, s * 0.19], [4.037, 0.59, s * 0.168], 0.006, steel)
   }
   tube(
@@ -128,6 +138,12 @@ export function cockpit(model: T.Group) {
     0.0033,
     liner,
   )
+  // Normal catch fixed to the top of the bow, rubber emergency pull below.
+  const crown = pane(4.012, 0.5)[1]
+  block([4.015, crown - 0.011, 0], [0.021, 0.025, 0.054], frame, 0.004)
+  rod([4.016, crown - 0.019, 0], [4.038, crown - 0.019, 0], 0.009, steel)
+  rod([4.022, crown - 0.021, 0], [4.029, 0.622, 0], 0.004, brass)
+  oval([4.033, 0.622, 0], [0.019, 0.016, 0.018], black).name = 'Hood jettison pull'
   oval([3.998, 0.756, 0], [0.006, 0.049, 0.049], paint('#aac0cf', 0.08, 0.96))
 }
 
@@ -148,11 +164,81 @@ function spitfireControls(model: T.Group) {
       steel,
     )
   }
-  // Spade grip and port throttle quadrant.
-  rod([4.031, 0.126, 0], [4.061, 0.196, 0], 0.014, liner)
-  mesh(new T.TorusGeometry(0.051, 0.008, 8, 36), black, [4.061, 0.229, 0]).rotation.y = Math.PI / 2
-  block([4.063, 0.279, 0], [0.026, 0.018, 0.036], black)
-  rod([4.074, 0.28, 0], [4.081, 0.28, 0], 0.007, paint('#a43216'))
+  // Magnetic compass, just to port of the column. Match the heading
+  // indicated on the vertical directional gyro above the bowl.
+  const compass = new T.Group()
+  compass.name = 'Magnetic compass'
+  compass.position.set(4.011, 0.158, 0.073)
+  model.add(compass)
+  const bowl = workshop(compass)
+  bowl.block([-0.019, -0.05, 0], [0.143, 0.007, 0.117], liner, 0.002)
+  for (const s of [-1, 1]) {
+    bowl.block([-0.07, -0.018, 0.052 * s], [0.012, 0.07, 0.009], liner, 0.002)
+    bowl.rod([-0.071, -0.046, 0.052 * s], [0.032, -0.046, 0.052 * s], 0.003, steel)
+    bowl.rod([0.032, -0.05, 0.052 * s], [0.032, -0.04, 0.052 * s], 0.005, steel, 0.004, 6)
+  }
+  bowl.rod([0, -0.047, 0], [0, -0.008, 0], 0.038, black, 0.05, 44)
+  bowl.rod([0, -0.008, 0], [0, -0.001, 0], 0.052, steel, 0.052, 44)
+  bowl.mesh(new T.TorusGeometry(0.049, 0.003, 8, 48), black).rotation.x = Math.PI / 2
+  const card = sheet(100, 100, 3)
+  card.rect('#151718', 0, 0, 100, 100)
+  face(card.c, [50, 50, 48, '', 0.21, 0, 'heading'], false)
+  const rose = card.finish(0)
+  rose.roughness = 0.21
+  bowl.mesh(
+    grid(48, 2, (u, v) => {
+      const x = (v + 0.001) * Math.cos(2 * Math.PI * u),
+        z = (v + 0.001) * Math.sin(2 * Math.PI * u)
+      return [x * 0.048, 0, z * 0.048, 0.5 - z * 0.48, 0.5 + x * 0.48]
+    }),
+    rose,
+  ).name = 'Compass rose'
+  bowl.rod([0, -0.002, 0], [0, 0.002, 0], 0.003, steel, 0.002)
+  // Oval spade grip, rocker, pneumatic brake lever and parking catch.
+  rod([4.022, 0.076, 0], [4.061, 0.177, 0], 0.014, liner).name = 'Control column'
+  const spade = mesh(new T.TorusGeometry(0.049, 0.009, 10, 48), black, [4.061, 0.229, 0])
+  spade.name = 'Spade grip'
+  spade.scale.y = 1.09
+  spade.rotation.y = Math.PI / 2
+  block([4.062, 0.279, 0.019], [0.026, 0.041, 0.027], black, 0.005)
+  block([4.077, 0.279, 0.019], [0.008, 0.036, 0.023], steel, 0.003)
+  block([4.082, 0.28, 0.019], [0.006, 0.028, 0.017], paint('#ae9b77'), 0.002).rotation.z = 0.13
+  block([4.068, 0.177, 0], [0.036, 0.025, 0.037], liner, 0.006)
+  rod([4.078, 0.181, -0.024], [4.078, 0.181, 0.024], 0.006, steel)
+  tube(
+    [
+      [4.078, 0.181, 0],
+      [4.088, 0.209, -0.009],
+      [4.087, 0.245, -0.012],
+      [4.082, 0.255, 0.002],
+      [4.071, 0.249, 0.036],
+    ],
+    0.004,
+    steel,
+  ).name = 'Pneumatic brake lever'
+  tube(
+    [
+      [4.068, 0.169, 0.012],
+      [4.081, 0.162, 0.012],
+      [4.088, 0.168, 0.002],
+    ],
+    0.0036,
+    steel,
+  ).name = 'Parking catch'
+  for (const s of [-1, 1]) {
+    tube(
+      [
+        [4.06, 0.174, 0.017 * s],
+        [4.052, 0.143, 0.015 * s],
+        [4.025, 0.082, 0.016 * s],
+        [4.017, 0.074, 0.009 * s],
+      ],
+      0.004,
+      black,
+    )
+    rod([4.052, 0.153, 0.017 * s], [4.058, 0.169, 0.017 * s], 0.0055, steel)
+  }
+  // Port throttle quadrant.
   block([4.117, 0.181, 0.224], [0.15, 0.049, 0.043], black)
   rod([4.137, 0.167, 0.223], [4.087, 0.232, 0.221], 0.0055, steel)
   rod([4.087, 0.232, 0.22], [4.087, 0.232, 0.183], 0.011, black)

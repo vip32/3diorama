@@ -284,7 +284,7 @@ export function stukaWing(s: number, upper: boolean) {
   gunResidue(p, s, 2.935 - 2.7, 1.952, 0.168, upper ? 0.52 : 0.63)
   return finish(p)
 }
-export function winterPart(kind: 'tail' | 'tyre' | 'spinner') {
+export function winterPart(kind: 'tail' | 'tyre' | 'spinner', numberSide = 0) {
   const { w, h } =
     kind === 'tail' ? { w: 2, h: 2.6 } : kind === 'tyre' ? { w: 1.7, h: 1 } : { w: 0.7, h: 2.429 }
   const p = sheet(w, h, 490)
@@ -308,7 +308,7 @@ export function winterPart(kind: 'tail' | 'tyre' | 'spinner') {
       joint(0.709, 0, 0.657, h, 0.007)
       for (let i = 0; i < 19; i++) line('#1a231f87', i * 0.053, 0.691, i * 0.053 + 0.031, 0.693, 0.005)
       rivets(0.057, 0.636, 0.948, 0.633, 0.071, 0.008)
-      text('2', 0.376, 0.511, 0.239, '#a13924')
+      if (numberSide) text('2', 0.376, 0.511, 0.239, '#a13924', 1, numberSide < 0)
       for (let i = 0; i < 96; i++) {
         const x = random() * 1.578
         stain(x, 0.631 + random() * 0.193, 0.018 + random() * 0.24, random() * 0.073, '#35261336')

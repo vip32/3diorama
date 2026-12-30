@@ -208,23 +208,7 @@ export function hurricaneBody(s: number) {
 // Inward-retracting undercarriage. A crescent of each tyre remains
 // visible beside the diagonal inboard edge of the retracted leg fairing.
 function wheel(p: Sheet, s: number) {
-  const x = 1.126,
-    z = 0.376
   const { disk, line, c, metal } = p
-  disk('#131417', x, z, 0.372)
-  disk('#47484a', x, z, 0.353)
-  disk('#202024', x, z, 0.339)
-  disk('#29292a', x, z, 0.285)
-  disk('#171818', x, z, 0.184)
-  disk('#8d8e89', x, z, 0.153)
-  disk('#bac0b9', x, z, 0.123)
-  disk('#646760', x, z, 0.062)
-  for (const a of sequence(0, Math.PI * 2, 16))
-    disk('#393b37', x + Math.cos(a) * 0.097, z + Math.sin(a) * 0.097, 0.007)
-  metal.fillStyle = '#82b506'
-  metal.beginPath()
-  metal.arc(x, z, 0.365, 0, Math.PI * 2)
-  metal.fill()
   const door = new Path2D(
     'M.761 .213 Q.777 .423 .737 .72 L.72 1.326 H.917 L1.118 .773 Q1.15 .713 1.239 .706 Q1.358 .696 1.457 .566 Q1.149 .366 .761 .213Z',
   )

@@ -4,6 +4,7 @@ import { assemble, flightKit, type FlightKit } from './flightKit'
 import { grid, paint, section, workshop, type P } from './geometry'
 import { crewStation, instruments } from './instruments'
 import { back, front, sillY, sillZ, skin } from './bf110Shape'
+import { sheet } from './paint'
 import { rlm70 } from './bf110Paint'
 
 const sides = [1, -1]
@@ -95,6 +96,63 @@ function hood(root: T.Group, kit: FlightKit) {
   })
 }
 
+// Looking aft, the pale master compass is on the operator's right (+Z).
+// Flight, November 1940, photograph 3230-1. Duplicate the photographed
+// arrangement, with approximate dial artwork and static indications.
+function bearingInstruments(parts: T.Group, dark: T.Material, steel: T.Material, ivory: T.Material) {
+  const { block, rod, mesh } = workshop(parts)
+  const ink = '#232622',
+    cream = '#e1debf'
+  function instrument(y: number, z: number, r: number, compass: boolean) {
+    const p = sheet(2 * r, 2 * r, 2150)
+    const at = (a: number, d: number) => [r + r * d * Math.sin(a), r - r * d * Math.cos(a)] as const
+    p.rect(ink, 0, 0, 2 * r, 2 * r)
+    if (compass) {
+      p.disk(cream, r, r, r * 0.986)
+      p.disk(ink, r, r, r * 0.61)
+      for (let i = 0; i < 72; i++) {
+        const a = (i * Math.PI) / 36
+        p.line(ink, ...at(a, 0.96), ...at(a, i % 6 ? 0.9 : 0.83), i % 6 ? 0.001 : 0.002)
+        if (i % 6 === 0) {
+          p.c.save()
+          p.c.translate(r, r)
+          p.c.rotate(a)
+          p.text(
+            ['N', '3', '6', 'O', '12', '15', 'S', '21', '24', 'W', '30', '33'][i / 6],
+            0,
+            -0.665 * r,
+            0.008,
+            ink,
+          )
+          p.c.restore()
+        }
+      }
+      p.line(cream, r, r * 0.49, r, r * 1.52, 0.002)
+      p.line(cream, r * 0.7, r * 0.94, r * 1.3, r * 0.94, 0.003)
+    } else {
+      for (let i = -4; i <= 4; i++)
+        p.line(cream, ...at(i * 0.24, 0.89), ...at(i * 0.24, i % 2 ? 0.75 : 0.62), 0.0013)
+      p.line(cream, r * 0.29, r * 1.32, r * 1.71, r * 1.32, 0.0016)
+      p.line(cream, r, r * 1.53, r * 0.85, r * 0.31, 0.0016)
+    }
+    const dial = p.finish(0)
+    dial.name = compass ? 'Compass repeater and loop bearing' : 'Blind approach indicator'
+    rod([4.665, y, z], [4.604, y, z], r + 0.009, steel, r + 0.008, 40)
+    rod([4.609, y, z], [4.599, y, z], r + 0.006, dark, r + 0.004, 40)
+    mesh(
+      grid(1, 1, (u, v) => [4.598, y + r * (1 - 2 * v), z + r * (2 * u - 1), u, v], true),
+      dial,
+    )
+    if (compass) {
+      // The loop indication crosses the pale compass card above its glass.
+      rod([4.595, y - 0.045, z + 0.021], [4.595, y + 0.069, z - 0.032], 0.0026, steel, 0.0016)
+      rod([4.604, y, z], [4.588, y, z], 0.009, ivory, 0.006)
+    }
+  }
+  instrument(0.487, 0.205, 0.077, true)
+  instrument(0.625, -0.049, 0.034, false)
+}
+
 function fittings(root: T.Group) {
   const parts = new T.Group()
   const { rod, block, tube, mesh, oval } = workshop(parts)
@@ -102,7 +160,6 @@ function fittings(root: T.Group) {
     dark = paint('#191c1b', 0.68, 0.22),
     frame = paint(rlm70, 0.51, 0.22)
   const aluminium = paint('#9e9a86', 0.41, 0.63),
-    pad = paint('#473228', 0.75, 0.09),
     rubber = paint('#21211d', 0.87, 0.08)
   const isolator = paint('#ded6bf', 0.22, 0.13),
     red = paint('#aa3923', 0.57, 0.14),
@@ -112,8 +169,6 @@ function fittings(root: T.Group) {
   primer.name = 'RLM 02 cockpit structure'
   dark.name = 'Switch housings'
   aluminium.name = 'Aluminium rail hardware'
-  block([2.954, 0.847, 0], [0.045, 0.157, 0.29], pad, 0.02)
-  pad.name = 'Padded head rests'
   frame.name = 'Sliding side panes'
   const floor = 0.057
   // Rails, lower tub, raised gun deck and cockpit cable runs.
@@ -192,6 +247,11 @@ function fittings(root: T.Group) {
   // Ammunition bins between the two seats. Ribbed twin drums on
   // the shelf above the FuG set face the rear gunner.
   for (const s of sides) {
+    for (const x of [3.091, 3.546]) {
+      block([x, 0.078, s * 0.294], [0.058, 0.025, 0.136], steel, 0.004)
+      block([x, 0.089, s * 0.138], [0.081, 0.036, 0.064], primer, 0.006)
+      block([x, 0.225, s * 0.138], [0.045, 0.287, 0.045], primer, 0.006)
+    }
     block([3.306, 0.228, s * 0.294], [0.586, 0.29, 0.135], primer, 0.009)
     for (let i = 0; i < 3; i++) {
       const x = 3.102 + 0.196 * i
@@ -202,21 +262,40 @@ function fittings(root: T.Group) {
   }
   block([3.322, 0.421, 0], [0.561, 0.117, 0.344], dark, 0.015)
   for (let i = 0; i < 8; i++) block([3.092 + i * 0.066, 0.484, 0], [0.034, 0.009, 0.286], steel, 0.003)
+  // Receiver pair and separate transmitter pair, with the smaller
+  // selectors below the repeater and above the left receiver.
   block([4.788, 0.453, 0], [0.208, 0.448, 0.613], primer, 0.013)
-  for (const s of [-1, 0, 1]) {
-    const z = s * 0.194
-    for (let row = 0; row < 2; row++) {
-      const y = 0.365 + row * 0.177
-      block([4.658, y, z], [0.084, 0.166, 0.183], black, 0.006)
-      block([4.611, y + 0.039, z], [0.014, 0.042, 0.136], dark, 0.002)
-      block([4.603, y + 0.038, z], [0.007, 0.021, 0.083], isolator, 0.001)
-      for (const k of [-1, 1]) {
-        const b = z + k * 0.044
-        rod([4.616, y - 0.031, b], [4.598, y - 0.031, b], 0.025, steel)
-        rod([4.597, y - 0.031, b], [4.583, y - 0.031, b], 0.017, dark, 0.019, 12)
+  const knob = (y: number, z: number, r: number) => {
+    rod([4.623, y, z], [4.605, y, z], r + 0.004, steel, r + 0.004, 22)
+    rod([4.607, y, z], [4.589, y, z], r, dark, r * 0.92, 12)
+    rod([4.59, y, z], [4.59, y + r * 0.74, z - r * 0.38], 0.0017, isolator)
+  }
+  for (const z of [-0.198, 0.004]) {
+    for (const y of [0.345, 0.502]) {
+      block([4.658, y, z], [0.084, 0.151, 0.195], black, 0.007)
+      for (const s of sides)
+        for (const t of sides)
+          rod([4.619, y + 0.065 * s, z + 0.087 * t], [4.612, y + 0.065 * s, z + 0.087 * t], 0.004, aluminium)
+      if (y > 0.4) {
+        knob(y + 0.006, z - 0.043, 0.037)
+        knob(y - 0.035, z + 0.051, 0.016)
+        block([4.613, y + 0.032, z + 0.042], [0.014, 0.034, 0.073], dark, 0.003)
+        block([4.605, y + 0.032, z + 0.042], [0.004, 0.019, 0.051], isolator, 0.001)
+        for (const dz of [-0.014, 0.009, 0.018])
+          block([4.602, y + 0.036, z + 0.042 + dz], [0.003, 0.011, 0.002], dark, 0.0007)
+      } else {
+        for (const s of sides) knob(y - 0.022, z + s * 0.042, 0.023)
+        for (let i = -4; i <= 4; i++)
+          block([4.615, y + 0.041, z + 0.015 * i], [0.006, 0.019, 0.005], steel, 0.002)
       }
     }
   }
+  block([4.659, 0.626, -0.081], [0.087, 0.096, 0.423], steel, 0.008)
+  block([4.659, 0.487, 0.205], [0.087, 0.185, 0.189], black, 0.011)
+  block([4.659, 0.33, 0.205], [0.087, 0.116, 0.189], black, 0.007)
+  for (const z of [0.16, 0.248]) knob(0.331, z, 0.023)
+  for (const z of [-0.231, -0.139, 0.048]) knob(0.626, z, z === -0.231 ? 0.032 : 0.022)
+  bearingInstruments(parts, dark, steel, isolator)
   block([4.704, 0.684, 0], [0.334, 0.016, 0.644], primer, 0.004)
   for (const x of [4.613, 4.77])
     for (let i = -1; i <= 1; i++)

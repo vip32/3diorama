@@ -198,6 +198,9 @@ export function aircraftShadows(
     rainRail: { value: null as Float32Array | null },
   }
   const diagnostic = { value: false }
+  const suspended = new WeakSet<T.Material>()
+  const loadRotation = { value: new T.Matrix3() }
+  let lift: T.Object3D | undefined
   const prepare = function (this: T.MeshStandardMaterial, shader: T.WebGLProgramParametersWithUniforms) {
     shader.vertexShader =
       transferVertex +
@@ -205,6 +208,7 @@ export function aircraftShadows(
     const panel = this.bumpMap && skinMap(this.bumpMap)
     if (panel) shader.uniforms.panelMap = { value: panel }
     Object.assign(shader.uniforms, uniforms)
+    if (suspended.has(this)) shader.uniforms.flightRotation = loadRotation
     shader.fragmentShader = paintResponse(
       shadowFragment(shader.fragmentShader, this.defines?.CREW_SKIN === 1),
     )
@@ -219,7 +223,12 @@ export function aircraftShadows(
         )
     }
   }
-  function mount(aircraft: T.Group) {
+  function mount(aircraft: T.Group, lifts: T.Object3D[] = []) {
+    lift = lifts[0]
+    for (const load of lifts)
+      load.traverse((part) => {
+        if (part instanceof T.Mesh) suspended.add(part.material)
+      })
     uniforms.rainRail.value = canopyRail(aircraft)
     for (const mesh of solidParts(aircraft)) {
       if (!(mesh.material instanceof T.MeshStandardMaterial)) continue
@@ -235,6 +244,8 @@ export function aircraftShadows(
   }
   function update(state: Settings, sun: T.Vector3, amount: number, rotation: T.Quaternion, speed: number) {
     uniforms.flightRotation.value.setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(rotation))
+    // The local bake follows the slings even when they counter-rotate.
+    if (lift) loadRotation.value.setFromMatrix4(lift.matrixWorld)
     uniforms.bouncedLight.value = state.bouncedLight
     uniforms.panelStrength.value = Math.min(2.5, state.panelRelief * state.weathering)
     uniforms.wetFilm.value = surfaceWater(state)

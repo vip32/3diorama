@@ -20,9 +20,12 @@ function casing() {
     p.rivets(x + 0.011, 0, x + 0.011, 0.4, 0.044, 0.002)
   }
   for (const v of [0.108, 0.308]) {
-    const flip = v > 0.2
-    p.text('AIM-9D', 0.713, v, 0.026, '#383830', 1, flip)
-    p.text('US NAVY', 1.727, v, 0.019, '#474643', 1, flip)
+    p.c.save()
+    p.c.translate(0, v)
+    if (v > 0.2) p.c.scale(1, -1)
+    p.text('AIM-9D', 0.713, 0, 0.026, '#383830', 1, v > 0.2)
+    p.text('US NAVY', 1.727, 0, 0.019, '#474643', 1, v > 0.2)
+    p.c.restore()
     p.rect('#6a6b69', 1.124, v - 0.035, 0.12, 0.038)
     for (let j = 0; j < 3; j++) p.rect('#dbdbce', 1.135, v - 0.027 + 0.008 * j, 0.088, 0.003)
   }
@@ -109,6 +112,21 @@ export function sidewinders(root: T.Group) {
   const enamel = paint('#d7d6cc', 0.43, 0.22)
   const steel = paint('#8a8b85', 0.4, 0.59)
   const track = paint('#494948', 0.6, 0.37)
+  track.name = 'LAU-7/A channel beds'
+  steel.name = 'LAU-7/A guide lips and pivots'
+  enamel.name = 'Y arm and tapered launcher housing'
+  // NAVWEPS 01-45HHD-1, Fig. 8-12. Form the rounded end housings
+  // separately from the shorter channel visible on the empty rails.
+  const housing = [
+    [5.548, 0],
+    [5.574, 0.47],
+    [5.682, 0.886],
+    [5.84, 1],
+    [7.409, 1],
+    [7.568, 0.816],
+    [7.68, 0.396],
+    [7.707, 0],
+  ]
   for (const s of sides) {
     const rack = new T.Group()
     rack.name = s > 0 ? 'Port Y rack' : 'Starboard Y rack'
@@ -132,7 +150,7 @@ export function sidewinders(root: T.Group) {
               return [
                 x,
                 -0.125 + h * 0.284 * v + depth * (1 - v * 0.5),
-                s * (0.752 + v * 0.214 - h * depth * 0.68),
+                s * (0.752 + v * 0.182 - h * depth * 0.68),
                 u,
                 v,
               ]
@@ -142,16 +160,43 @@ export function sidewinders(root: T.Group) {
           enamel,
         )
       }
-      block([6.636, y, s * 0.911], [2.024, 0.088, 0.105], enamel, 0.024)
-      block([6.622, y, s * 0.967], [1.943, 0.053, 0.026], track, 0.011)
-      block([6.636, y, s * 0.987], [1.974, 0.081, 0.034], steel, 0.009)
+      mesh(
+        grid(
+          60,
+          24,
+          (u, v) => {
+            const x = 5.548 + (2.159 * (1 - cos(u * PI))) / 2
+            const [r] = section(housing, x)
+            const q = (t: number) => Math.sign(t) * Math.abs(t) ** 0.56
+            return [x, y + 0.051 * r * q(cos(v * tau)), s * (0.913 + 0.052 * r * q(sin(v * tau))), u, v]
+          },
+          s > 0,
+        ),
+        enamel,
+      )
+      block([6.624, y, s * 0.96], [1.937, 0.071, 0.024], track, 0.009)
+      for (const d of sides) {
+        block([6.625, y + d * 0.032, s * 0.975], [1.895, 0.018, 0.04], steel, 0.004)
+        block([6.625, y + d * 0.025, s * 0.996], [1.87, 0.026, 0.011], steel, 0.003)
+      }
+      for (const x of [5.784, 6.471, 7.288]) {
+        block([x, y, s * 0.971], [0.063, 0.04, 0.014], steel, 0.004)
+        rod([x, y, s * 0.977], [x, y, s * 0.98], 0.009, track, 0.009, 10)
+      }
       for (const x of [5.892, 6.037, 6.637, 7.208, 7.367]) {
-        rod([x, y - 0.048, s * 0.916], [x, y + 0.048, s * 0.916], 0.012, steel, 0.012, 8)
+        rod([x, y - 0.053, s * 0.916], [x, y + 0.053, s * 0.916], 0.012, steel, 0.012, 8)
       }
       const station = new T.Group()
       station.name = h > 0 ? 'Upper AIM-9D Sidewinder' : 'Lower AIM-9D Sidewinder'
       station.position.set(h > 0 ? 4.824 : 4.892, y, z)
       station.add(store.clone())
+      // The sliders leave with the missile. Only the metal lips remain.
+      const mount = workshop(station)
+      for (const x of [6.012, 6.908]) {
+        const dx = x - station.position.x
+        mount.block([dx, 0, -s * 0.082], [0.096, 0.04, 0.013], steel, 0.003)
+        mount.block([dx, 0, -s * 0.069], [0.065, 0.02, 0.022], steel, 0.002)
+      }
       rack.add(station)
     }
     assemble(rack, parts, 1)

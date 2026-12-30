@@ -50,7 +50,7 @@ function base(p: Sheet, upper: boolean, w: number, h: number) {
 
 // Flush filler under a red service ring with the latch and fasteners
 // on the cover itself. Oil and boot marks collect around these rings.
-function filler(p: Sheet, x: number, z: number) {
+function filler(p: Sheet, s: number, x: number, z: number) {
   const { disk, line, wear, random, text } = p
   disk('#271f1a', x, z, 0.098)
   disk('#ad332a', x, z, 0.092)
@@ -60,7 +60,7 @@ function filler(p: Sheet, x: number, z: number) {
   line('#c4bca1', x - 0.007, z - 0.038, x + 0.007, z + 0.038, 0.013)
   for (const a of range(0, 2 * Math.PI, 8).slice(1))
     disk('#d5c1a8', x + 0.055 * Math.cos(a), z + 0.055 * Math.sin(a), 0.004)
-  text('FUEL', x, z + 0.134, 0.023, '#ebd795', 0.85)
+  text('FUEL', x, z + 0.134, 0.023, '#ebd795', 0.85, s < 0)
   for (let j = 0; j < 20; j++) {
     const a = 2 * Math.PI * random()
     const r = 0.075 + 0.038 * random()
@@ -145,8 +145,8 @@ export function flyingSurface(s: number, upper: boolean) {
     footTraffic(p, s, 0.55, 0.55, 1.68, s > 0 ? 0.98 : 0.63)
     panel(1.95, 1.07, 0.24, 0.32, 0.035)
     panel(0.81, 3.05, 0.23, 0.305, 0.038)
-    filler(p, 1.115, 0.974)
-    filler(p, 1.693, 0.661)
+    filler(p, s, 1.115, 0.974)
+    filler(p, s, 1.693, 0.661)
     text('NO STEP', 0.726, 0.873, 0.036, '#e1ce94', 0.92, s < 0)
     text('NO STEP', gate(1.273) + 0.18, 1.273, 0.031, '#d8c895', 0.92, s < 0)
     text('NO STEP', gate(3.634) + 0.145, 3.634, 0.026, '#d8c895', 0.92, s < 0)
@@ -171,7 +171,7 @@ export function flyingSurface(s: number, upper: boolean) {
     line('#17191843', beam - 0.013, 5.607, beam - 0.013, 7.33, 0.0035)
     for (let k = 0; k < 37; k++) wear(1.12 + 0.396 * random(), 5.76 + 1.415 * random(), 0.37)
   }
-  if (upper) filler(p, 1.095, 6.014)
+  if (upper) filler(p, s, 1.095, 6.014)
   return p.finish(0.52)
 }
 

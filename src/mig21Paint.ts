@@ -130,6 +130,35 @@ function frames(p: Sheet, xs: number[], top: number, bottom: number, t = 0.005) 
   for (const x of xs) seam(p, x, top, x, bottom, t)
 }
 
+// The port photograph puts the stencil centre 14% of the body length
+// behind the lip. Draw its narrow, interrupted figures on both paint maps.
+function tacticalNumber(p: Sheet, flip: boolean) {
+  const four = 'M47 0H63V65H71V80H63V100H46V80H31V65H46V26L21 65H26V80H2V66Z'
+  const two =
+    'M29 0V16Q17 17 17 31H0Q1 2 29 0 M34 0Q63 1 63 29Q63 45 45 56L30 66L21 53L36 42Q46 35 46 28Q46 17 34 16Z M17 56L26 69Q18 76 18 84H63V100H0Q0 68 17 56Z'
+  const eight =
+    'M30 0V15Q17 17 17 29Q17 39 30 42V56Q16 59 16 72Q16 84 30 85V100Q0 98 0 73Q0 56 13 49Q1 41 1 28Q1 3 30 0Z M35 0Q64 2 64 28Q64 42 52 49Q65 56 65 73Q65 98 35 100V85Q49 84 49 72Q49 59 35 56V42Q48 39 48 29Q48 17 35 15Z'
+  for (const ctx of [p.c, p.metal]) {
+    ctx.save()
+    ctx.translate(2.71, 1.495)
+    ctx.scale(flip ? -0.00431 : 0.00431, 0.00445)
+    ctx.translate(-153, 0)
+    ctx.fillStyle = ctx === p.c ? red : '#80681a'
+    for (const [x, glyph] of [
+      [0, four],
+      [83, two],
+      [162, two],
+      [241, eight],
+    ] as const) {
+      ctx.save()
+      ctx.translate(x, 0)
+      ctx.fill(new Path2D(glyph))
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+}
+
 export function migBody(s: number) {
   const p = sheet(13.2, 3, 250, 1966 + s)
   const { rect, text, stain, random, line, path } = p
@@ -197,13 +226,13 @@ export function migBody(s: number) {
   text('ЗАПРАВКА', 6.6, 0.32, 0.028, ink, 0.8, flip)
   text('НЕ СТАНОВИТЬСЯ', 5.6, 0.66, 0.026, ink, 0.8, flip)
   text('ЗАЗЕМЛЕНИЕ', 9.0, 2.2, 0.024, ink, 0.8, flip)
-  text('ВОЗДУХ', 2.42, 1.92, 0.026, ink, 0.8, flip)
+  text('ВОЗДУХ', 2.42, 2.015, 0.026, ink, 0.8, flip)
   // Ejection seat warning triangle under the windscreen.
   path('#f3eee2', `M${3.3 - 0.1} 1.08 h.2 l-.1 .17Z`)
   path(red, `M${3.3 - 0.08} 1.09 h.16 l-.08 .14Z`)
   text('ОПАСНО', 3.3, 1.3, 0.022, red, 0.8, flip)
   // Red tactical number on the nose and the national insignia aft.
-  text('4228', 2.2, 1.72, 0.3, red, 0.9, flip)
+  tacticalNumber(p, flip)
   insignia(p, 11.05, 1.6, 0.2)
   // Intake lip and the front frame rubbed bright by covers.
   rect('#cfd0cb30', 1.03, 0, 0.12, 3)
@@ -249,12 +278,14 @@ export function migWing(s: number, upper: boolean) {
   joint(aileron(1.97), 1.97, 5.21, 1.97, 0.01)
   joint(aileron(3.18), 3.18, 5.21, 3.18, 0.01)
   studs(p, 4.69, 0.65, 4.69, 1.88, 0.03, 0.004)
+  // At the outer bar end (3.105 m) the swept leading edge is at
+  // station 8.81. Keep both forward corners well inside that outline.
+  insignia(p, 4.28, 2.48, 0.25, -Math.PI / 2)
   if (upper) {
     for (const z of [1.1, 2.2, 3.0]) {
       text('НЕ СТАНОВИТЬСЯ', 3.6, z, 0.03, ink, 0.8, flip)
       runback(p, 4.1, z + 0.05, 0.6, 0.05)
     }
-    insignia(p, 3.85, 2.62, 0.25, -Math.PI / 2)
   } else {
     // Gear doors are in the fuselage; the lower wing carries fuel tank covers.
     for (const [x, z] of [
@@ -263,11 +294,21 @@ export function migWing(s: number, upper: boolean) {
       [3.3, 2.1],
     ])
       hatch(p, x, z, 0.5, 0.3)
-    insignia(p, 3.85, 2.62, 0.25, -Math.PI / 2)
     for (let i = 0; i < 14; i++) runback(p, 1.5 + random() * 2.5, 0.8 + random() * 2, 1.1, 0.05)
   }
   for (let i = 0; i < 50; i++)
     stain(0.5 + random() * 4.5, 0.6 + random() * 2.8, random() * 0.4, 0.01 + random() * 0.03, '#251c1225')
+  return p.finish(0.2)
+}
+
+export function migKeel(s: number) {
+  const p = sheet(3, 0.5, 400, 4218 + s)
+  bare(p, 3, 0.5)
+  skins(p, [0, 0.88, 1.86, 3], [0, 0.135, 0.5])
+  seam(p, 0, 0.135, 3, 0.135)
+  seam(p, 0.88, 0.135, 0.88, 0.5)
+  studs(p, 0.183, 0.139, 0.596, 0.443)
+  studs(p, 2.542, 0.139, 1.287, 0.425)
   return p.finish(0.2)
 }
 

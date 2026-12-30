@@ -295,7 +295,7 @@ export function cockpit(parent: T.Group) {
         return [x, top - v * (top - floor), z - s * 0.014, u, v]
       }),
       interior,
-    )
+    ).name = s < 0 ? 'Starboard cockpit wall' : 'Port cockpit wall'
   }
   mesh(
     grid(45, 6, (u, v) => {
@@ -364,7 +364,24 @@ export function cockpit(parent: T.Group) {
     w.rod([x, h - 0.01, z - 0.014], [x, h + 0.035, z - 0.014], 0.018, black)
   }
   instruments(seat, kit, [-0.38, 0.22, 0])
-  // Oxygen hose along the starboard wall to the regulator.
+  // Regulator mounting plate follows the slope of the starboard sill.
+  // Two folded channels stand it off the liner, with the hose in a clip.
+  const bracket = pane(3.92, 1)[2] + 0.014
+  const plateMount = block([3.92, 0.18, bracket + 0.002], [0.11, 0.087, 0.007], armour, 0.002)
+  plateMount.name = 'Oxygen mounting plate'
+  plateMount.rotation.y = -0.044
+  for (const s of [-1, 1]) {
+    const x = 3.92 + 0.031 * s
+    block([x, 0.18, -0.383], [0.009, 0.063, 0.023], interior, 0.002).name = 'Oxygen mounting channel'
+    for (const y of [0.147, 0.213]) {
+      const z = bracket + 0.002 * s
+      rod([3.92 + 0.045 * s, y, z], [3.92 + 0.045 * s, y, z + 0.009], 0.004, steel, 0.004, 6)
+    }
+  }
+  block([3.92, 0.18, -0.36], [0.08, 0.06, 0.03], dark, 0.008).name = 'Oxygen regulator'
+  rod([3.953, 0.197, -0.36], [3.975, 0.204, -0.36], 0.014, steel, 0.014, 8)
+  rod([4.12, 0.24, pane(4.12, 1)[2] + 0.012], [4.12, 0.24, -0.371], 0.006, armour)
+  rod([4.113, 0.24, -0.36], [4.127, 0.24, -0.36], 0.014, steel).name = 'Oxygen hose clip'
   tube(
     [
       [3.96, 0.2, -0.36],
@@ -373,7 +390,6 @@ export function cockpit(parent: T.Group) {
     ],
     0.012,
     rubber,
-  )
-  block([3.92, 0.18, -0.36], [0.08, 0.06, 0.03], dark, 0.008)
+  ).name = 'Oxygen supply hose'
   rod([4.0, floor, 0.3], [4.0, 0.25, 0.32], 0.004, steel)
 }

@@ -72,7 +72,11 @@ for (const model of models) {
     const stations = [aircraft.getObjectByName('Pilot station')!]
     if (model.id === 'f4' || !build) stations.push(aircraft.getObjectByName('Rear crew station')!)
     for (const station of stations) {
-      for (const name of ['Seat frame', 'Headrest hide', 'Engraved switch plates']) {
+      const seating =
+        model.id === 'il2' && station.name === 'Rear crew station'
+          ? ['Gunner canvas sling']
+          : ['Seat frame', 'Headrest hide']
+      for (const name of [...seating, 'Engraved switch plates']) {
         const part = station.getObjectByName(name)
         assert(part instanceof Mesh && part.material.map, name)
       }

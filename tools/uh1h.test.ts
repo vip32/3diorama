@@ -144,6 +144,23 @@ test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every
     assert(obj instanceof Group, name)
     return obj
   }
+  const supports = station('Troop seats, doorway sills and transmission well')
+  for (const z of [-0.441, 0.441]) {
+    const collars = new Box3()
+    let clevis = 0
+    supports.traverse((mesh) => {
+      if (!(mesh instanceof Mesh)) return
+      const p = new Vector3(),
+        v = mesh.geometry.attributes.position
+      for (let i = 0; i < v.count; i++) {
+        p.fromBufferAttribute(v, i).applyMatrix4(mesh.matrixWorld)
+        if (Math.abs(p.z - z) > 0.031) continue
+        if (Math.abs(p.x - 3.978) < 0.029 && p.y > 0.73 && p.y < 2.07) collars.expandByPoint(p)
+        if (Math.abs(p.x - 3.978) < 0.027 && Math.abs(p.y - 1.665) < 0.02) clevis++
+      }
+    })
+    assert(collars.min.y <= 0.7401 && collars.max.y >= 2.0654 && clevis > 12, 'detached aft seat upright')
+  }
   assert.equal(aircraft.getObjectsByProperty('name', 'SPH-4 and boom microphone').length, 4)
   const member = aircraftCrew(aircraft, 'uh1h')
   for (const name of ['Crew chief', 'Door gunner', 'Pilot', 'Copilot']) {

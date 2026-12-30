@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
-import { Box3, Group, Raycaster, Vector3 } from 'three'
-import { stores } from '../src/a1h'
+import { Box3, Group, Mesh, Raycaster, Vector3 } from 'three'
+import { buildSkyraider, stores } from '../src/a1h'
 import { wing, foil } from '../src/a1hShape'
 import { section } from '../src/geometry'
 
@@ -39,4 +39,32 @@ test('AD-6 has a bare centre rack, upright tank carriers and twelve canted outer
       else assert(Math.abs(rack.rotation.x + s * 0.054) < 0.002)
     }
   }
+})
+
+test('Skyraider carries its tail equipment on the offset fin and a separate ventral wing probe', () => {
+  const root = buildSkyraider()
+  root.position.set(0, 0, 0)
+  root.updateMatrixWorld(true)
+  const fins = root.getObjectsByProperty('name', 'Fin and rudder') as Mesh[]
+  assert.equal(fins.length, 2)
+  for (const v of [75, 96, 109]) {
+    const centre = (u: number) => {
+      const p = new Vector3()
+      for (const m of fins)
+        p.add(new Vector3().fromBufferAttribute(m.geometry.attributes.position, u * 120 + v))
+      return p.multiplyScalar(0.5)
+    }
+    const le = centre(0),
+      te = centre(52)
+    const angle = Math.atan2(le.z - te.z, te.x - le.x)
+    assert(Math.abs((angle * 180) / Math.PI - 3) < 0.001)
+  }
+  const boom = new Box3().setFromObject(root.getObjectByName('Fin static-pressure boom')!, true)
+  assert(boom.min.z > 0.01)
+  const aerial = new Box3().setFromObject(root.getObjectByName('Radio compass aerial wire')!, true)
+  assert(aerial.min.z < 0.004 && aerial.max.z > 0.027)
+  assert.equal(root.getObjectsByProperty('name', 'Aeroproducts blade').length, 4)
+  const [x, y] = foil(wing, 0.195, 6.32, -1)
+  const ray = new Raycaster(new Vector3(x - 0.27, y - 0.161, -6.5), new Vector3(0, 0, 1), 0, 0.22)
+  assert(ray.intersectObject(root).length > 0, 'missing pitot tube below starboard outer wing')
 })

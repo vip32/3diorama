@@ -3,7 +3,7 @@ import { grid, paint, section, workshop, type P } from './geometry'
 import { assemble } from './flightKit'
 import { sheet } from './paint'
 import { od, gray } from './p38Paint'
-import { boomStation, end, hull, sideV, sheetHeight, vertical, nacelle } from './p38BoomShape'
+import { boomStation, end, hull, sideV, sheetHeight, vertical, nacelle, rudderTab } from './p38BoomShape'
 import { boomPaint, finPaint } from './p38BoomPaint'
 import { oilDoors } from './p38OilDoors'
 import { bearingScoops, blastTube, shroudScoop } from './p38Scoops'
@@ -305,6 +305,15 @@ function turbo(group: T.Group, s: number, f: Finish) {
   rod([5.398, 0.541, 0.041 * s], [5.451, 0.544, -0.044 * s], 0.014, f.casting)
 }
 
+// Same section for the fin skin and its fittings, in local boom coordinates.
+const halfWidth = (t: number, half: number) =>
+  2.96 * half * Math.sqrt(Math.max(0, t * (1 - t))) * (1 - 0.91 * t)
+
+function finFace(x: number, y: number) {
+  const [le, te, half] = section(vertical, y)
+  return halfWidth((x - le) / (te - le), half)
+}
+
 function fin(group: T.Group, s: number, surface: T.Material) {
   const { mesh } = workshop(group)
   const first = vertical[0][0]
@@ -318,13 +327,60 @@ function fin(group: T.Group, s: number, surface: T.Material) {
         const [front, back, half] = section(vertical, y)
         const t = 0.5 - 0.5 * cos(u * PI)
         const x = front + t * (back - front)
-        const z = 1.48 * half * sin(u * PI) * (1 - 0.91 * t)
+        const z = halfWidth(t, half)
         return [x, y, z * s, (x - 9.78) / 1.8, (1.86 - y) / 2.22]
       },
       s < 0,
     ),
     surface,
   ).name = 'Fin and rudder'
+}
+
+// Detail & Scale 58, Tail Details. The hinge knuckles face inboard, the
+// white lamps face outboard, and both trim drives face aircraft right.
+function finDetails(engine: T.Group, parts: T.Group, dir: number, f: Finish) {
+  const { rod, oval, block } = workshop(parts)
+  const detail = workshop(engine)
+  const x = 10.553,
+    y = 1.204,
+    out = dir * finFace(x, y)
+  oval([x - 0.014, y, out], [0.072, 0.03, 0.019], f.drab)
+  rod([x + 0.012, y, out + dir * 0.01], [x + 0.045, y, out + dir * 0.022], 0.024, f.edge, 0.021, 24)
+  const lens = paint('#f4f1dc', 0.13, 0.13)
+  lens.emissive.set('#444137')
+  detail.oval([x + 0.046, y, out + dir * 0.023], [0.02, 0.02, 0.02], lens).name = 'White tail position light'
+  for (const yy of [0.084, 1.372]) {
+    const z = -dir * finFace(10.738, yy)
+    for (const side of sides) {
+      const xx = 10.738 + side * 0.035
+      const height = -dir * finFace(xx, yy)
+      block([xx, yy, height], [0.069, 0.073, 0.016], yy < 0.1 ? f.lower : f.drab, 0.005)
+      for (const dy of [-0.021, 0.021])
+        rod([xx, yy + dy, height], [xx, yy + dy, height - 0.011 * dir], 0.006, f.edge, 0.005, 8)
+    }
+    detail.rod([10.738, yy - 0.054, z], [10.738, yy + 0.054, z], 0.015, f.casting).name =
+      'Inboard rudder hinge'
+    for (const dy of [-0.021, 0.021])
+      rod([10.738, yy + dy - 0.002, z], [10.738, yy + dy + 0.002, z], 0.016, f.edge)
+  }
+  // Rounded skid at the heel, below the moving rudder.
+  oval([10.75, -0.272, 0], [0.105, 0.032, 0.027], f.lower)
+  detail.oval([10.75, -0.296, 0], [0.073, 0.013, 0.022], f.casting).name = 'Rudder bumper'
+  for (const xx of [10.709, 10.791]) rod([xx, -0.293, -0.022], [xx, -0.293, 0.022], 0.005, f.edge)
+
+  const h = 0.309,
+    start = 11.094,
+    end = rudderTab.hinge + 0.031
+  const exit = -finFace(start, h),
+    base = -finFace(end, h)
+  oval([start, h, exit], [0.054, 0.019, 0.019], f.drab)
+  oval([start + 0.026, h, exit - 0.013], [0.018, 0.011, 0.009], f.shade)
+  block([end, h, base], [0.047, 0.044, 0.012], f.drab, 0.004)
+  const pivot: P = [end - 0.031, h, -0.089]
+  rod([end, h, base], pivot, 0.015, f.casting, 0.009).scale.x = 0.57
+  detail.rod([start + 0.026, h, exit - 0.013], pivot, 0.0045, f.edge).name = 'Rudder trim pushrod'
+  rod([pivot[0], h - 0.013, pivot[2]], [pivot[0], h + 0.013, pivot[2]], 0.0055, f.edge)
+  for (const dy of [-0.014, 0.014]) rod([end, h + dy, base], [end, h + dy, base - 0.009], 0.0035, f.edge)
 }
 
 // Build in local boom coordinates. Matching inner sheets and paired
@@ -370,6 +426,7 @@ export function booms(root: T.Group) {
       cooler(parts, s, surface, f)
       fin(engine, s, fins[i])
     }
+    finDetails(engine, parts, dir, f)
     // Backplate & air gap behind the rotating propeller hub.
     rod([1.763, 0, 0], [1.776, 0, 0], 0.348, f.shade, 0.346, 64)
     // The intercooler exit shutter cracks open under the back of

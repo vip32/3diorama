@@ -174,14 +174,18 @@ function elevator(parts: T.Group) {
   for (let i = 0; i < 55; i++) p.wear(0.014 + 0.035 * p.random(), p.random() * 0.793, 0.58)
   const mat = enamel(p, 'Synchronized elevator skins')
   rod([9.424, 1.118, -0.339], [9.424, 1.118, 0.339], 0.051, spar)
+  // Apply the published sweep over the exposed panel, excluding the gap
+  // across the boom. Retain the measured hinge, root and tip stations.
+  const sweep = Math.tan((19.9 * PI) / 180)
   for (const s of sides) {
     const sample = (u: number, v: number, t: number): [number, number, number, number, number] => {
       const k = chordwise(u)
       const c = mix(0.74676, 0.54254, v)
       const cut = 0.078 * Math.max(0, (v - 0.871) / 0.129) ** 2
-      const x = 9.19 + 0.279 * v + c * k + (0.61 - k) * cut
+      const z = mix(0.302, 0.9398, v)
+      const x = 9.19 + sweep * (z - 0.302) + c * k + (0.61 - k) * cut
       const y = 1.115 + (x - 9.424) * 0.018 + c * (0.124 * foil(k) * t - 0.027 * 4 * k * (1 - k))
-      return [x, y, s * mix(0.302, 0.9398, v), k, 0.02 + 0.958 * v]
+      return [x, y, s * z, k, 0.02 + 0.958 * v]
     }
     for (const face of sides) {
       mesh(

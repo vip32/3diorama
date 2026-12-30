@@ -265,16 +265,6 @@ export function bf109Body(s: number) {
   joint(2.0, sideV(2, 0.27), 2.0, keelV(2.0))
   for (const x of [0.92, 1.38, 1.84, 2.3])
     rivets(x, sideV(x, 0.27) + 0.012, x, sideV(x, 0.27) + 0.012, 1, 0.009)
-  const trough = range(0.55, 1.95, 24)
-  polygon(p, '#2b302c', [
-    ...trough.map((x) => [x, crownV(x) + 0.07]),
-    ...[...trough].reverse().map((x) => [x, crownV(x) + 0.1]),
-  ])
-  polyline(
-    p,
-    trough.map((x) => [x, crownV(x) + 0.103]),
-    0.0025,
-  )
   // Sample the cowl and aft lap joints on their respective developed girths.
   const frames = [4.4, 4.85, 5.3, 5.75, 6.2, 6.65, 7.1, 7.55, 8, 8.45]
   const laps = [0.45, 0.12, -0.2]
@@ -321,7 +311,7 @@ export function bf109Body(s: number) {
     [3.2, sideV(3.2, -0.02), 0.13, 0.32],
     [4.0, sideV(4, 0), 0.15, 0],
   ])
-  gunResidue(p, s, 0.7, crownV(0.7) + 0.085, 0.03, 0.55)
+  gunResidue(p, s, 1.586, crownV(1.586) + 0.111, 0.028, 0.55)
   for (const x of [1.1, 1.5, 1.9, 2.3]) runback(p, x, keelV(x) - 0.12, 0.7, 0.06)
   for (let i = 0; i < 80; i++) {
     const x = 0.6 + random() * 8
@@ -336,7 +326,7 @@ const trail = (z: number) => section(wing, z)[1] - 1.9
 export function bf109Wing(s: number, upper: boolean) {
   // X aft of station 1.9, Y spanwise from the centreline.
   const p = sheet(2.45, 5, 300, 1909 + s + (upper ? 0 : 4))
-  const { rect, joint, rivets, text, random, stain, disk } = p
+  const { rect, joint, rivets, text, random, stain } = p
   rect(upper ? grey75 : blue76, 0, 0, 2.45, 5)
   if (upper) for (const shape of splinters[s]) polygon(p, grey74, shape)
   else
@@ -364,10 +354,10 @@ export function bf109Wing(s: number, upper: boolean) {
   for (const z of [2.85, 4.5]) joint(aileron(z), z, trail(z), z, 0.006)
   polyline(
     p,
-    range(0.42, 2.82, 10).map((z) => [flap(z), z]),
+    range(1.16, 2.82, 10).map((z) => [flap(z), z]),
     0.006,
   )
-  for (const z of [0.42, 1.6, 2.82]) joint(flap(z), z, trail(z), z, 0.006)
+  for (const z of [1.16, 2.82]) joint(flap(z), z, trail(z), z, 0.006)
   const ribs = range(0.75, 4.35, 10)
   const spar = (z: number) => lead(z) + 0.38 * (trail(z) - lead(z))
   // The removable slat takes its own knocks and does not bow with the wing.
@@ -382,7 +372,7 @@ export function bf109Wing(s: number, upper: boolean) {
   p.profile.ribs(slat, spar, outer, 0.58)
   p.profile.ribs(spar, (z) => trail(z) - 0.32, ribs, 0.9)
   // Report No. 110 distinguishes the metal flap from the fabric aileron.
-  for (const bays of [range(0.42, 1.6, 4), range(1.6, 2.82, 4)]) p.profile.ribs(flap, trail, bays, 0.54)
+  p.profile.ribs(flap, trail, range(1.16, 2.82, 6), 0.54)
   p.profile.ribs((z) => aileron(z) + 0.025, trail, aileronRibs, 0.52, true)
   p.profile.knocks(lead, ribs[0], ribs.at(-1)!, 15)
   for (const z of ribs) rivets(lead(z) + 0.05, z, trail(z) - 0.32, z, 0.05, 0.003)
@@ -401,12 +391,6 @@ export function bf109Wing(s: number, upper: boolean) {
     ])
     if (s > 0) footTraffic(p, s, 1.45, 0.62, 0.8, 0.55)
   } else {
-    // Open wheel well with the tyre lying flat, and the flush leg cover.
-    disk('#272b29', 0.62, 1.1, 0.34)
-    disk('#181918', 0.62, 1.1, 0.315)
-    disk('#45494a', 0.62, 1.1, 0.17)
-    disk('#2a2d2c', 0.62, 1.1, 0.05)
-    p.panel(0.53, 0.42, 0.19, 0.38, 0.03)
     for (let i = 0; i < 4; i++) runback(p, 0.75 + random() * 0.5, 0.5 + random() * 1.1, 0.7, 0.04)
   }
   for (let i = 0; i < (upper ? 60 : 24); i++)

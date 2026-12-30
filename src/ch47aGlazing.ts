@@ -217,6 +217,16 @@ export function chinookGlazing(root: T.Group, k: Finish, crew: FlightKit) {
       if (u === 1) return r
       return p
     }
+    // Hang the electrical box from the opaque centre spine, following
+    // the changing roof height. The feet overlap the top of the case.
+    for (const v of [0.32, 0.71]) {
+      const [x, y, z] = visor(0.116, v)
+      const base = 3.015
+      box([x, (base + y) / 2, z], [0.048, y - base, 0.027], dark)
+      box([x, base + 0.009, z], [0.091, 0.014, 0.047], steel)
+      for (const dx of [-0.034, 0.034])
+        rod([x + dx, base + 0.013, z], [x + dx, base + 0.021, z], 0.006, dark, 0.006, 6)
+    }
     for (const [a, b, mat] of [
       [0, 0.47, enamelBow],
       [0.47, 0.94, tint],

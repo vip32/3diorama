@@ -360,6 +360,10 @@ function fillet(p: ReturnType<typeof sheet>, side: number, wing: boolean) {
   )
 }
 
+// The narrow tab tapers towards the top of the round rudder.
+export const rudderTab = (y: number) => 9.408 - 0.076 * (y - 0.295)
+export const elevatorTab = (z: number) => 9.077 - (0.028 * (z - 0.324)) / 0.603
+
 export function fuselagePaint(side: number) {
   const p = sheet(9.6, 2.4, 425, 434 + side)
   const { c, wear, random, rect, disk, path, line, rivets, joint, panel, text, roundel, stain, finish } = p
@@ -468,6 +472,8 @@ export function fuselagePaint(side: number) {
     p.layer('base', () => stain(x, 0.78, 0.045, 0.93, '#00000040'))
     line('#ffffff35', x, 0.21, x, 1.59, 0.006)
   }
+  joint(rudderTab(0.295), 1.205, rudderTab(0.825), 0.675, 0.008)
+  for (const y of [0.295, 0.825]) joint(rudderTab(y), 1.5 - y, 9.5, 1.5 - y, 0.008)
   // Outlet centres sit 94 mm above the thrust line. The narrow, dry
   // exhaust fan diffuses across the cowl, clear of the entry door.
   deposit(
@@ -669,9 +675,10 @@ export function stabilizerPaint(upper = true) {
   if (upper) path(grey, 'M.3 0 Q1.09 .52 .52 1.19 T1.99 1.24 V0Z')
   joint(1.087, 0, 1.087, 1.521, 0.008)
   joint(1.087, 1.521, 0.99, 1.345, 0.007)
-  joint(1.427, 0.324, 1.399, 0.927, 0.006)
-  joint(1.427, 0.324, 1.65, 0.324, 0.006)
-  joint(1.399, 0.927, 1.62, 0.927, 0.006)
+  const hinge = (z: number) => elevatorTab(z) - 7.65
+  joint(hinge(0.324), 0.324, hinge(0.927), 0.927, 0.006)
+  joint(hinge(0.324), 0.324, 1.65, 0.324, 0.006)
+  joint(hinge(0.927), 0.927, 1.62, 0.927, 0.006)
   joint(0.272, 0.252, 1.736, 0.25)
   for (let i = 0; i < 14; i++) {
     const y = 0.112 * i

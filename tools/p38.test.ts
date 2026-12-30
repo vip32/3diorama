@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
-import { Box3, Color, CubeCamera, Group, Mesh, Texture, Vector3, WebGLCubeRenderTarget } from 'three'
+import {
+  Box3,
+  Color,
+  CubeCamera,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Texture,
+  Vector3,
+  WebGLCubeRenderTarget,
+} from 'three'
 import { models } from '../src/models'
 import { optics } from '../src/optics'
 import { applyOcclusion, solidParts, transferStride } from '../src/occlusion'
 import { lightningProp, propellers } from '../src/p38'
 import { booms } from '../src/p38Booms'
-import { skin } from '../src/p38BoomShape'
+import { skin, rudderTab } from '../src/p38BoomShape'
 import { back, bow, channel, front, hinge, hull, pane, screenEdge } from '../src/p38Shape'
 import { tanks } from '../src/p38Tanks'
 import { wings, wingUnderside } from '../src/p38Wings'
@@ -47,11 +57,26 @@ test('Lightning upper channels stay level from bow to hinge and the sill follows
   }
 })
 
-test('Lightning carries a tapered shroud scoop and two oil cooler doors on all four cheeks', () => {
+test('Lightning booms carry the shroud scoops and oil doors, inboard hinges, outboard lights and right-hand trim rods', () => {
   const root = new Group()
   booms(root)
   for (const boom of ['Port boom', 'Starboard boom']) {
     const engine = root.getObjectByName(boom)!
+    const side = Math.sign(engine.position.z)
+    const light = engine.getObjectByName('White tail position light')!
+    assert(light.position.z * side > 0.06 && light.position.y > 1)
+    const hinges = engine.children.filter((child) => child.name === 'Inboard rudder hinge')
+    assert.equal(hinges.length, 2)
+    assert(hinges.every((part) => part.position.z * side < -0.02))
+    assert(engine.getObjectByName('Rudder bumper')!.position.y < -0.29)
+    const linkage = engine.getObjectByName('Rudder trim pushrod')!
+    const ends = new Box3().setFromObject(linkage)
+    assert(ends.min.x < rudderTab.hinge && ends.max.x >= rudderTab.hinge)
+    assert(
+      linkage.position.z < -0.04 &&
+        linkage.position.y > rudderTab.bottom &&
+        linkage.position.y < rudderTab.top,
+    )
     for (const face of ['Inner', 'Outer']) {
       const sheet = engine.getObjectByName(face + ' Allison cowling') as Mesh
       const points = sheet.geometry.attributes.position
@@ -80,9 +105,43 @@ test('Lightning carries a tapered shroud scoop and two oil cooler doors on all f
   }
 })
 
-test('Lightning elevator carries a forward-raked mass balance on each face', () => {
+test('Lightning wings carry readable fuel stencils and the elevator has two forward-raked mass balances', () => {
   const root = new Group()
   wings(root)
+  // The wings have opposite span directions in the UV map. Compare the
+  // bright lettering on all three paired caps, allowing for pixel rounding.
+  const [port, , starboard] = root.children.filter((o) => o.name === 'Lightning wing') as Mesh[]
+  for (const [x, z] of [
+    [1.115, 0.974],
+    [1.693, 0.661],
+    [1.095, 6.014],
+  ]) {
+    const patch = (mesh: Mesh) => {
+      assert(mesh.material instanceof MeshStandardMaterial && mesh.material.map)
+      const image = mesh.material.map.image as HTMLCanvasElement
+      return image
+        .getContext('2d')!
+        .getImageData(
+          Math.round((x * image.width) / 3.3) - 16,
+          Math.round(((z + 0.134) * image.height) / 8) - 8,
+          32,
+          9,
+        ).data
+    }
+    const left = patch(port),
+      right = patch(starboard)
+    const similarity = (flip: boolean, shift: number) => {
+      let sum = 0
+      for (let y = 0; y < 9; y++)
+        for (let i = 1; i < 31; i++) {
+          const j = (flip ? 31 - i : i) + shift
+          sum += Math.max(0, left[4 * (y * 32 + i)] - 128) * Math.max(0, right[4 * (y * 32 + j)] - 128)
+        }
+      return sum
+    }
+    const score = (flip: boolean) => Math.max(...[-1, 0, 1].map((shift) => similarity(flip, shift)))
+    assert(score(true) > score(false), 'FUEL at span station ' + z)
+  }
   const axis = tailHeight(0, 0, 1)
   for (const [label, face] of [
     ['Upper', 1],

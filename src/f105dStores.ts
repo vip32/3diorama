@@ -22,12 +22,14 @@ function casePaint() {
     joint(x, 0, x, 1.28, 0.006)
     if (x > 1.426) rivets(x + 0.014, 0, x + 0.014, 1.28, 0.059, 0.004)
   }
-  for (const [v, flip] of [
-    [0.32, false],
-    [0.96, true],
-  ] as const) {
-    text('M117', 0.658, v - 0.012, 0.048, '#bc9859', 1, flip)
-    text('750 LB', 0.658, v + 0.04, 0.031, '#b69857', 0.96, flip)
+  for (const v of [0.32, 0.96]) {
+    // At starboard both x and the circumferential coordinate run backwards.
+    p.c.save()
+    p.c.translate(0.658, v)
+    if (v > 0.64) p.c.rotate(PI)
+    text('M117', 0, -0.012, 0.048, '#bc9859')
+    text('750 LB', 0, 0.04, 0.031, '#b69857', 0.96)
+    p.c.restore()
     for (let i = 0; i < 4; i++) rect('#c2a660', 0.858, v - 0.032 + i * 0.016, 0.144 - random() * 0.057, 0.007)
   }
   for (let i = 0; i < 220; i++) {
@@ -47,6 +49,24 @@ function casePaint() {
   return p.finish(0.64)
 }
 
+// Both the shell and the contact shoes use the same local stations.
+const outline = [
+  [0.061, 0.035],
+  [0.097, 0.072],
+  [0.195, 0.132],
+  [0.327, 0.17],
+  [0.515, 0.196],
+  [0.681, 0.204],
+  [0.994, 0.204],
+  [1.193, 0.197],
+  [1.413, 0.169],
+  [1.483, 0.136],
+  [1.677, 0.106],
+  [2.109, 0.063],
+  [2.16, 0.057],
+]
+const caseRadius = (x: number) => section(outline, x + 1.024)[0]
+
 // A static exhibit store, instanced at each of the sixteen attachment points.
 function makeStore() {
   const parts = new T.Group()
@@ -55,29 +75,14 @@ function makeStore() {
   const cap = paint('#b9ab88', 0.36, 0.63)
   const drab = paint('#4c4a35', 0.67, 0.16)
   const dark = paint('#302f29', 0.52, 0.37)
-  const outline = [
-    [0.061, 0.035],
-    [0.097, 0.072],
-    [0.195, 0.132],
-    [0.327, 0.17],
-    [0.515, 0.196],
-    [0.681, 0.204],
-    [0.994, 0.204],
-    [1.193, 0.197],
-    [1.413, 0.169],
-    [1.483, 0.136],
-    [1.677, 0.106],
-    [2.109, 0.063],
-    [2.16, 0.057],
-  ]
   mesh(
     grid(
       52,
       30,
       (u, v) => {
-        const x = 0.061 + u * 2.099
-        const radius = section(outline, x)[0]
-        return [x - 1.024, radius * cos(tau * v), radius * sin(tau * v), x / 2.16, v]
+        const x = 0.061 + u * 2.099 - 1.024
+        const radius = caseRadius(x)
+        return [x, radius * cos(tau * v), radius * sin(tau * v), (x + 1.024) / 2.16, v]
       },
       true,
     ),
@@ -135,6 +140,8 @@ export function stores(root: T.Group) {
   const rack = paint('#746e5f', 0.48, 0.63)
   const pad = paint('#363634', 0.54, 0.4)
   const link = paint('#a49d8a', 0.42, 0.71)
+  const shoes = paint('#302e2a', 0.61, 0.31)
+  shoes.name = 'Sway brace pads'
   const shell = pylonPaint()
   for (const station of [0, 2.58, -2.58, 3.8, -3.8]) {
     const z = Math.abs(station)
@@ -200,15 +207,23 @@ export function stores(root: T.Group) {
       const item = bomb.clone()
       item.position.set(xx, yy, zz)
       parent.add(item)
+      // Orient each saddle towards its own case, including the side rows.
+      // Let the paired feet follow the curved shoulder on both sides.
+      const tilt = Math.atan2(-dz, -dy)
+      const reach = Math.hypot(dy, dz)
       for (const dx of [-0.32, 0.287]) {
-        const mount: P = [xx + dx, y, station]
-        const base: P = [xx + dx, y + dy * 0.57, station + dz * 0.57]
-        rod(mount, base, 0.05, rack, 0.044, 8)
-        block(base, [0.214, 0.073, 0.082], pad, 0.012)
+        const radius = caseRadius(dx)
+        const point = (r: number, a = tilt): P => [xx + dx, yy + r * cos(a), zz + r * sin(a)]
+        const crown = Math.min(reach - 0.03, radius + 0.095)
+        const base = point(crown)
+        rod([xx + dx, y, station], base, 0.04, rack, 0.035, 10)
+        block(base, [0.126, 0.048, 0.104], pad, 0.009).rotation.x = tilt
         for (const k of sides) {
-          const foot: P = [xx + dx + k * 0.067, yy - dy * 0.27, zz - dz * 0.27 + k * 0.043]
-          rod([base[0] + k * 0.084, base[1], base[2]], foot, 0.016, link, 0.012, 8)
-          rod(foot, [foot[0], foot[1] - 0.02, foot[2]], 0.025, pad, 0.026, 8)
+          const a = tilt + k * 0.434
+          const fork = point(crown, tilt + k * 0.135)
+          rod(fork, point(radius + 0.011, a), 0.017, link, 0.013, 10)
+          rod(point(radius + 0.013, a), point(radius + 0.023, a), 0.021, rack, 0.018, 6)
+          rod(point(radius - 0.003, a), point(radius + 0.015, a), 0.027, shoes, 0.024, 14)
         }
       }
     }

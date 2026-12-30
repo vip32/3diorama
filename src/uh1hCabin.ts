@@ -158,8 +158,24 @@ export function cargo(root: T.Group, k: FlightKit) {
   for (const x of [3.403, 4.337]) block([x, 1.894, 0], [0.083, 0.252, 0.835], ash)
   for (const s of [-1, 1]) {
     const z = s * 0.441
-    rod([3.476, 0.748, z], [3.476, 2.018, z], 0.021, pipe)
-    rod([3.978, 0.748, z], [3.978, 2.02, z], 0.021, pipe)
+    // Socket the seat uprights into the deck and the underside of the liner.
+    // The aft seat bow sits forward of its upright and needs a short clevis.
+    for (const x of [3.476, 3.978]) {
+      rod([x, 0.746, z], [x, 2.059, z], 0.021, pipe)
+      for (const [y, sign] of [
+        [0.74, 1],
+        [2.0655, -1],
+      ]) {
+        block([x, y + sign * 0.004, z], [0.095, 0.01, 0.066], ash, 0.003)
+        rod([x, y, z], [x, y + 0.041 * sign, z], 0.028, steel, 0.025)
+        for (const dx of [-0.036, 0.036])
+          rod([x + dx, y, z], [x + dx, y + 0.014 * sign, z], 0.006, pipe, 0.006, 6)
+      }
+    }
+    for (const y of [1.207, 1.665]) {
+      rod([3.908, y, z], [3.978, y, z], 0.013, pipe)
+      rod([3.978, y - 0.018, z], [3.978, y + 0.018, z], 0.025, steel)
+    }
     // Folding seats facing outboard on either side of the transmission.
     block([3.69, 1.417, 0.477 * s], [0.477, 0.535, 0.058], canvas, 0.028)
     block([3.69, 1.127, 0.701 * s], [0.486, 0.052, 0.455], canvas, 0.026)

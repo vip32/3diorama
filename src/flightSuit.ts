@@ -13,6 +13,75 @@ const tau = 2 * PI
 const power = (n: number, p: number) => Math.sign(n) * abs(n) ** p
 const curve = (points: P[]) => new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
 
+// RAF 22C/55, 1932 pattern. The linen fronts join the kapok rolls under
+// the Sutton harness. The oral inflation tube stows on the left breast.
+function hurricaneWaistcoat(parts: T.Group, kit: FlightKit) {
+  const { mesh, rod, tube, block } = workshop(parts)
+  const bone = kit.helmet.clone()
+  bone.name = 'Bone waistcoat buttons'
+  bone.color.set('#c7b998')
+  const outline = [
+    [95, -145, 79],
+    [150, -150, 101],
+    [217, -147, 118],
+    [250, -135, 123],
+    [299, -99, 135],
+  ]
+  function front(y: number, z: number, offset = 0): P {
+    const [x, width] = section(outline, y)
+    return [x - offset + 13 * (z / width) ** 2 + 1.4 * sin(y * 0.18 + z * 0.055), y, z]
+  }
+  for (const s of [-1, 1]) {
+    const seam = (y: number) => -7 + 0.015 * Math.max(0, y - 225) ** 2
+    mesh(
+      grid(
+        26,
+        12,
+        (u, v) => {
+          const y = 95 + 204 * u
+          const z = s * T.MathUtils.lerp(seam(y), section(outline, y)[1], v)
+          return [...front(y, z, s === 1 ? 2 : 0), ...twill(kit, y, z)]
+        },
+        s > 0,
+      ),
+      kit.vest,
+    )
+    tube(
+      Array.from({ length: 24 }, (_, i): P => {
+        const y = 95 + (204 * i) / 23
+        return front(y, s * seam(y), s === 1 ? 2 : 0)
+      }),
+      1.5,
+      kit.vest,
+    )
+  }
+  for (const y of [122, 175, 226]) {
+    rod(front(y, 0, 1), front(y, 0, 5), 8, bone, 7, 18)
+    for (const z of [-2, 2]) rod(front(y, z, 5), front(y, z, 5.6), 1, kit.dark, 1, 6)
+  }
+  for (const y of [146, 201]) {
+    mesh(
+      grid(4, 20, (u, v) => [...front(y + 13 * u, 156 * v - 78, 5), u, v]),
+      kit.web,
+    )
+    block(front(y + 6, 21, 6), [4, 19, 17], kit.brass, 1)
+    block(front(y + 6, 21, 8), [2, 12, 10], kit.web, 1)
+  }
+  tube(
+    [
+      [-109, 285, 79],
+      [-151, 249, 61],
+      [-166, 216, 49],
+      [-163, 180, 38],
+    ],
+    6,
+    kit.rubber,
+  )
+  block([-160, 213, 50], [15, 49, 22], kit.vest, 5).rotation.x = 0.25
+  rod([-163, 185, 39], [-163, 170, 35], 7, kit.brass, 6)
+  rod([-163, 171, 35], [-164, 164, 33], 7, kit.rubber, 7)
+}
+
 // A fitted glove can solve its wrist from the actual control and elbow.
 type FitHand = (side: number, elbow: T.Vector3) => { wrist: T.Vector3; palm: T.Vector3 }
 
@@ -184,6 +253,8 @@ export function flightSuit(
   rod([-115, 79, 0], [-155, 79, 0], 36, k.dark, 34, 32)
   rod([-155, 79, 0], [-162, 79, 0], 25, k.steel, 24, 32)
   rod([-162, 79, 0], [-164, 79, 0], 17, k.dark, 17, 28)
+  const earlyRAF = k.aircraft === 'hurricane'
+  if (earlyRAF) hurricaneWaistcoat(parts, k)
   for (const s of [-1, 1]) {
     dressArm(s)
     // A continuous padded stole curves over the shoulder and down the chest.
@@ -268,7 +339,7 @@ export function flightSuit(
       rod(ribbon(u, 0, -1), ribbon(u, 0, 2.7), 5.7, k.brass, 5.7, 14)
       rod(ribbon(u, 0, 2.7), ribbon(u, 0, 3.3), 3.3, k.dark, 3.3, 12)
     }
-    if (raf && s === 1) {
+    if (raf && !earlyRAF && s === 1) {
       tube(
         [
           [-112, 282, 81],

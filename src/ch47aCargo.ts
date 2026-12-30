@@ -15,6 +15,29 @@ const rope = paint('#756c49', 0.89, 0.038)
 const cable = paint('#544f41', 0.57, 0.33)
 const ox = 7.23
 
+// All four loads share the bearing on the longitudinal hook. Install
+// pivots only in the viewer, after building the alternate payloads.
+export function suspendedLoads(aircraft: T.Object3D) {
+  const lifts = aircraft.getObjectsByProperty('name', 'Cargo slings and shackles').map((part) => part.parent!)
+  for (const lift of lifts) lift.pivot = new T.Vector3(0, 0.245, 0)
+  return lifts
+}
+
+export function hangLoads(lifts: T.Object3D[], attitude: T.Quaternion, vertical: boolean) {
+  if (!lifts.length) return
+  const swing = new T.Quaternion()
+  if (vertical) {
+    // At steep dives an unrestricted swing would drive cargo into the belly.
+    // The recovered Huey's tail extends 9.29 m aft, 5.66 m below the bearing.
+    // Leave clearance under the hook plane even at full bank. In ZXY order
+    // the available drop is reduced by the cosine of the bank angle.
+    const pose = new T.Euler().setFromQuaternion(attitude, 'ZXY')
+    pose.z = Math.min(pose.z, Math.atan(0.55 * cos(pose.x)))
+    swing.setFromEuler(pose).invert()
+  }
+  for (const lift of lifts) lift.quaternion.copy(swing)
+}
+
 // Hook bearing is longitudinal. All load geometry below is relative to
 // this vertical. Keep the eye on the hook only when a sling is present.
 function rig(root: T.Group) {
@@ -145,7 +168,9 @@ function howitzer() {
     block([3.602, -0.048, 0.13 * s], [0.443, 0.138, 0.237], deep, 0.015).rotation.z = -0.49
     block([3.761, -0.169, 0.126 * s], [0.079, 0.226, 0.261], paintwork, 0.014).rotation.z = 0.22
     block([0.027, 0.387, 0.271 * s], [0.648, 0.347, 0.126], paintwork, 0.052)
-    cross(0.075, 0.541, 0.204 * s, 0.211 * s, 0.108, deep)
+    // The cradle bears on the inner cheeks of the two trunnions.
+    cross(0.075, 0.541, 0.141 * s, 0.274 * s, 0.108, deep)
+    cross(0.075, 0.541, 0.164 * s, 0.047 * s, 0.121, rim)
     cross(0.075, 0.541, 0.394 * s, 0.032 * s, 0.081, rim)
     // The thin asymmetric wings of the shield fold around the cradle.
     const shape = new T.Shape()
@@ -197,6 +222,7 @@ function howitzer() {
   }
   block([0.578, 0.639, 0], [0.42, 0.352, 0.387], paintwork, 0.042)
   block([0.799, 0.639, 0], [0.048, 0.3, 0.332], iron, 0.018)
+  block([0.438, 0.595, 0.255], [0.109, 0.102, 0.176], deep, 0.014)
   rod([0.443, 0.545, 0.333], [0.444, 0.952, 0.333], 0.043, iron)
   cross(0.444, 0.917, 0.315, 0.16, 0.069, rim)
   assemble(group, parts, 1)

@@ -221,9 +221,13 @@ export function buildIl2() {
     }
     oval([3.664, -0.746, z], [0.394, 0.04, 0.143], carbon)
     const tyreCentre: P = [3.668, -0.473, z]
-    mesh(new T.TorusGeometry(0.309, 0.098, 18, 54), rubber, tyreCentre).name = 'Retracted wheel'
+    // Both main-wheel sizes used a 260 mm wide tyre. Keep this early
+    // aircraft's diameter and alter the section independently.
+    const wheel = mesh(new T.TorusGeometry(0.309, 0.098, 20, 56), rubber, tyreCentre)
+    wheel.name = 'Retracted wheel'
+    wheel.scale.z = 0.13 / 0.098
     for (let j = -1; j < 2; j++)
-      mesh(new T.TorusGeometry(0.401 - Math.abs(j) * 0.005, 0.006, 6, 54), carbon, [
+      mesh(new T.TorusGeometry(0.401 - Math.abs(j) * 0.003, 0.006, 6, 56), carbon, [
         tyreCentre[0],
         tyreCentre[1],
         z + j * 0.033,
@@ -234,18 +238,20 @@ export function buildIl2() {
       block([x, (hi + lo) * 0.5 - 0.105, z + s * (w - 0.027)], [0.085, 0.024, 0.024], grey, 0.008)
     }
     // The fixed tailwheel fork emerges from a short fairing below the elevators.
-    const pivot: P = [11.002, 0.184, 0.081 * s]
-    const elbow: P = [11.06, 0.035, 0.081 * s]
+    const pivot: P = [11.002, 0.184, 0.105 * s]
+    const elbow: P = [11.06, 0.035, 0.111 * s]
     rod(pivot, elbow, 0.032, grey, 0.026)
     rod([10.818, 0.201, 0.064 * s], elbow, 0.021, metal, 0.016)
-    rod(elbow, [11.166, -0.062, 0.076 * s], 0.025, grey, 0.022)
+    rod(elbow, [11.166, -0.062, 0.104 * s], 0.025, grey, 0.022).name = 'Tailwheel fork'
     oval(elbow, [0.031, 0.032, 0.027], steel)
   }
   oval([10.771, 0.256, 0], [0.358, 0.104, 0.127], blue).name = 'Tailwheel fairing'
-  rod([11.002, 0.184, -0.101], [11.002, 0.184, 0.101], 0.033, metal)
-  mesh(new T.TorusGeometry(0.149, 0.061, 16, 40), rubber, [11.166, -0.062, 0])
-  rod([11.166, -0.062, -0.074], [11.166, -0.062, 0.074], 0.097, green, 0.097, 32)
-  rod([11.166, -0.062, -0.09], [11.166, -0.062, 0.09], 0.041, steel)
+  rod([11.002, 0.184, -0.119], [11.002, 0.184, 0.119], 0.033, metal)
+  const tailTyre = mesh(new T.TorusGeometry(0.149, 0.061, 16, 40), rubber, [11.166, -0.062, 0])
+  tailTyre.name = 'Tailwheel tyre'
+  tailTyre.scale.z = 0.075 / 0.061
+  rod([11.166, -0.062, -0.081], [11.166, -0.062, 0.081], 0.097, green, 0.097, 32)
+  rod([11.166, -0.062, -0.119], [11.166, -0.062, 0.119], 0.041, steel)
 
   const lampZ = 4.027
   const [lampX, , lampY] = section(wing, lampZ)
@@ -425,24 +431,35 @@ export function buildIl2() {
   }
   rod([1.913, -0.163, -3.804], [2.796, -0.163, -3.804], 0.012, steel, 0.018)
   rod([2.26, -0.163, -3.804], [2.731, -0.163, -3.804], 0.025, grey)
-  // Recessed port landing light in the leading edge.
+  // FS-155, technical description book 2, fig. 82. Swivel the complete
+  // assembly at its clamp ring, 11.5 degrees to port and 3.5 down.
+  const lamp = new T.Group()
+  lamp.name = 'FS-155 landing light'
+  lamp.position.set(lampX + 0.091, lampY, lampZ)
+  lamp.rotation.set(0, T.MathUtils.degToRad(11.5), T.MathUtils.degToRad(3.5), 'YXZ')
+  plane.add(lamp)
+  const fitting = workshop(lamp)
   const reflector = paint('#cbd2c8', 0.146, 0.78)
-  mesh(
+  fitting.mesh(
     grid(
       9,
       32,
-      (u, v) => [
-        lampX + 0.136 - 0.059 * u * u,
-        lampY + u * 0.076 * Math.cos(tau * v),
-        lampZ + u * 0.076 * Math.sin(tau * v),
-        u,
-        v,
-      ],
+      (u, v) => [0.059 * (1 - u * u), u * 0.076 * Math.cos(tau * v), u * 0.076 * Math.sin(tau * v), u, v],
       true,
     ),
     reflector,
   ).name = 'Landing light reflector'
-  oval([lampX + 0.105, lampY, lampZ], [0.034, 0.018, 0.018], white)
+  fitting.oval([0.028, 0, 0], [0.034, 0.018, 0.018], white)
+  for (const x of [0, 0.008])
+    fitting.mesh(new T.TorusGeometry(0.076, 0.0045, 8, 48), metal, [x, 0, 0]).rotation.y = Math.PI / 2
+  for (const side of sides) {
+    const z = side * 0.078
+    fitting.block([0.005, 0, z], [0.021, 0.03, 0.012], grey, 0.003)
+    fitting.rod([0.005, 0, z], [0.005, 0, z + side * 0.011], 0.007, steel, 0.006, 8)
+    // Both arms seat in the fixed housing behind the tilted reflector.
+    const pivot = new T.Vector3(0.005, 0, z).applyQuaternion(lamp.quaternion).add(lamp.position)
+    rod(pivot.toArray(), [lampX + 0.179, lampY, lampZ + side * 0.058], 0.007, grey).name = 'Lamp bracket'
+  }
 
   // Dorsal inlet feeds the recessed cooler. The rolled edge and dark
   // recessed face remain visible between the spinner and engine covers.

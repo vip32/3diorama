@@ -60,22 +60,22 @@ export const duct = [
   [13.73, 0.014, 0.615, 0.311, -0.314, 1],
   [13.94, 0.017, 0.599, 0.293, -0.293, 1],
 ]
-// Span, leading/trailing stations, height, half thickness. Keep the small
+// Span, leading/trailing stations, height. Keep the small
 // triangular fillet forward of the 31° leading edge. Basic span 7.696 m.
 export const wing = [
-  [0.58, 6.41, 10.36, -0.154, 0.075],
-  [0.835, 6.72, 10.35, -0.154, 0.071],
-  [1.24, 7.777, 10.32, -0.154, 0.064],
-  [1.32, 7.82, 10.314, -0.154, 0.062],
-  [2.155, 8.322, 10.267, -0.154, 0.05],
-  [3.1, 8.89, 10.21, -0.154, 0.032],
-  [3.848, 9.34, 10.167, -0.154, 0.024],
+  [0.58, 6.41, 10.36, -0.154],
+  [0.835, 6.72, 10.35, -0.154],
+  [1.24, 7.777, 10.32, -0.154],
+  [1.32, 7.82, 10.314, -0.154],
+  [2.155, 8.322, 10.267, -0.154],
+  [3.1, 8.89, 10.21, -0.154],
+  [3.848, 9.34, 10.167, -0.154],
 ]
 export const tail = [
-  [0.49, 11.72, 13.334, -0.15, 0.06],
-  [0.79, 11.905, 13.325, -0.169, 0.057],
-  [1.65, 12.46, 13.283, -0.23, 0.036],
-  [2.159, 12.79, 13.257, -0.265, 0.019],
+  [0.49, 11.72, 13.334, -0.15],
+  [0.79, 11.905, 13.325, -0.169],
+  [1.65, 12.46, 13.283, -0.23],
+  [2.159, 12.79, 13.257, -0.265],
 ]
 export const fin = [
   [0.296, 10.44, 13.64, 0, 0.093],
@@ -87,8 +87,68 @@ export const fin = [
   [2.56, 12.29, 13.034, 0, 0.038],
   [2.585, 12.319, 13.016, 0, 0.03],
 ]
+// NACA RM L57G29, table II. 65A004 half-ordinates in percent chord.
+// Interpolate in sqrt(x/c) at the round nose and close the final 0.009%
+// at the trailing edge. The fin retains its independent section.
+const ordinates = [
+  [0, 0],
+  [0.5, 0.311],
+  [0.75, 0.378],
+  [1.25, 0.481],
+  [2.5, 0.656],
+  [5, 0.877],
+  [7.5, 1.062],
+  [10, 1.216],
+  [15, 1.463],
+  [20, 1.649],
+  [25, 1.79],
+  [30, 1.894],
+  [35, 1.962],
+  [40, 1.996],
+  [42.5, 2],
+  [45, 1.996],
+  [50, 1.952],
+  [55, 1.867],
+  [60, 1.742],
+  [65, 1.584],
+  [70, 1.4],
+  [75, 1.193],
+  [80, 0.966],
+  [85, 0.728],
+  [90, 0.49],
+  [95, 0.249],
+  [100, 0],
+].map(([q, h]) => [Math.sqrt(q / 100), h / 100])
+
+// Northrop, NASA CR-2484 pp. 12–14. The modified 65A004.8 follows the
+// 004.8-64 aft cubic from 40% to 66.6% chord (D0=.01t, D1=1.575t),
+// then joins a straight 7° wedge with continuous slope and curvature.
+const wingNose = ordinates
+  .filter(([q]) => q < Math.sqrt(0.4))
+  .concat([
+    [Math.sqrt(0.4), 0.02],
+    [Math.sqrt(0.45), 0.02],
+  ])
+function wingHalf(q: number) {
+  if (q < 0.4) return section(wingNose, Math.sqrt(q))[0] * 1.2
+  const d = 1 - q
+  const straight = d * Math.tan((3.5 * Math.PI) / 180)
+  if (q >= 0.82) return straight
+  const cubic = 0.048 * (0.01 + d * (1.575 - d * (7 / 6 + (d * 35) / 216)))
+  if (q <= 0.666) return cubic
+  const u = (q - 0.666) / (0.82 - 0.666)
+  return cubic + (straight - cubic) * u ** 3 * (10 + u * (6 * u - 15))
+}
+
 export function foil(rows: number[][], z: number, t: number, side: number) {
   const [le, te, h, w] = section(rows, z)
   const q = (1 - Math.cos(t * Math.PI)) * 0.5
-  return [le + q * (te - le), h + side * w * 1.35 * Math.sin(t * Math.PI) * (1 - 0.79 * q)]
+  const chord = te - le
+  const x = le + q * chord
+  if (rows === fin) return [x, h + side * w * 1.35 * Math.sin(t * Math.PI) * (1 - 0.79 * q)]
+  if (rows === tail) return [x, h + side * chord * section(ordinates, Math.sqrt(q))[0]]
+  // With the straight part of the NACA (.65) 50 line in the chord
+  // plane only the forward cubic remains, dropping 1% at the nose.
+  const mean = -0.01 * Math.max(0, 1 - q / 0.391) ** 3
+  return [x, h + chord * (mean + side * wingHalf(q))]
 }

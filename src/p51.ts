@@ -3,7 +3,7 @@ import { foil } from './bf109'
 import { assemble } from './flightKit'
 import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
-import { cockpit, gunStations, hull, rackStation, semispan, skin, wing } from './p51Details'
+import { cockpit, gunStations, hull, keelV, rackStation, semispan, skin, wing } from './p51Details'
 import { hamiltonBlade, p51Body, p51Fin, p51Scoop, p51Spinner, p51Tail, p51Wing } from './p51Paint'
 
 const TAU = Math.PI * 2
@@ -234,10 +234,213 @@ function surfaces(root: T.Group) {
   rod([3.31, y - 0.14, z], [2.95, y - 0.14, z], 0.009, steel, 0.008, 10)
 }
 
-// Packard Merlin installation: the chin intake under the spinner, six
-// ejector stacks per bank, the belly scoop and the cowl front.
+// Remove whole grid cells while retaining smooth normals at the boundaries.
+function cutCells(geometry: T.BufferGeometry, columns: number, cut: (row: number, col: number) => boolean) {
+  const index = geometry.index!.array
+  const kept: number[] = []
+  for (let i = 0; i < index.length; i += 6) {
+    const vertex = index[i]
+    if (!cut(Math.floor(vertex / (columns + 1)), vertex % (columns + 1)))
+      kept.push(...index.subarray(i, i + 6))
+  }
+  geometry.setIndex(kept)
+  return geometry
+}
+
+function fuselage(root: T.Group, s: number) {
+  const { mesh } = workshop(root)
+  const skin = p51Body(s)
+  const surface = (u: number, v: number): [...P, number, number] => {
+    const x = 0.66 + u * (9.22 - 0.66)
+    const [p, paintY] = hull(x, v, s)
+    return [...p, x / 9.4, paintY / 2.1]
+  }
+  const body = grid(360, 72, surface, s > 0)
+  // Open the first twelve cells at the keel. Each half-ring meets all
+  // three edges of this cut exactly, from the spinner down to the chin.
+  cutCells(body, 72, (i, j) => i < 12 && j >= 60)
+  mesh(body, skin).name = 'Fuselage'
+  const border = Array.from({ length: 37 }, (_, i) => {
+    const row = T.MathUtils.clamp(i - 12, 0, 12)
+    const col = 60 + Math.max(12 - i, 0, i - 24)
+    return surface(row / 360, col / 72)
+  })
+  const lip = (v: number, roll: number): [...P, number, number] => {
+    const a = v * Math.PI,
+      r = 0.007 * sin(roll)
+    const x = 0.728 - 0.016 * cos(a) - 0.007 * cos(roll)
+    const y = -0.491 + (0.051 - r) * sign(cos(a)) * abs(cos(a)) ** 0.78
+    const z = (0.126 - r) * sin(a) ** 0.78
+    return [x, y, z * s, x / 9.4, (keelV(x) - z) / 2.1]
+  }
+  const rim = Array.from({ length: 37 }, (_, i) => lip(i / 36, -Math.PI / 2))
+  mesh(
+    grid(
+      8,
+      36,
+      (u, v) => {
+        const i = Math.round(v * 36),
+          start = border[i],
+          end = rim[i]
+        const lerp = (j: number) => T.MathUtils.lerp(start[j], end[j], u)
+        return [lerp(0), lerp(1), lerp(2), lerp(3), lerp(4)]
+      },
+      s < 0,
+    ),
+    skin,
+  ).name = 'Chequered chin'
+  mesh(
+    grid(12, 36, (u, v) => lip(v, Math.PI * (u - 0.5)), s < 0),
+    skin,
+  ).name = 'Carburettor intake lip'
+  // The throat recedes into the cowling, independent of the side filters.
+  const duct = paint('#353631', 0.72, 0.38)
+  const mouth = Array.from({ length: 37 }, (_, i) => lip(i / 36, Math.PI / 2))
+  mesh(
+    grid(
+      8,
+      36,
+      (u, v) => {
+        const [x, y, z] = mouth[Math.round(v * 36)]
+        return [T.MathUtils.lerp(x, 0.93, u), y + 0.008 * u, z, u, v]
+      },
+      s < 0,
+    ),
+    duct,
+  ).name = 'Carburettor duct'
+  mesh(
+    grid(
+      2,
+      36,
+      (u, v) => {
+        const [, y, z] = mouth[Math.round(v * 36)]
+        return [0.93, y + 0.008, z * (1 - u), u, v]
+      },
+      s < 0,
+    ),
+    paint('#0d0e0e', 0.94, 0.09),
+  ).name = 'Carburettor throat'
+}
+
+// The forward oil cooler has a short trapezoidal outlet under the
+// doghouse. The wider radiator exit is aft, under the invasion stripes.
+// Door stations and the small openings in the cruise pose are estimates.
+function coolingOutlets(root: T.Group) {
+  const { mesh, tube } = workshop(root)
+  const skin = p51Scoop(),
+    liner = paint('#353933', 0.64, 0.52)
+  const recess = paint('#131611', 0.88, 0.18),
+    hinge = paint('#797c73', 0.49, 0.62)
+  const doors = [
+    { name: 'Oil cooler', first: 28, last: 42, drop: 0.033 },
+    { name: 'Radiator', first: 68, last: 80, drop: 0.05 },
+  ]
+  // Row, longitudinal station and angular half-width of the door band.
+  const stations = [
+    [0, 3.9, 0.19],
+    [28, 4.84, 0.19],
+    [42, 5.25, 0.082],
+    [68, 6.2, 0.88],
+    [80, 6.46, 0.88],
+    [92, scoopEnd, 0.88],
+  ]
+  const bottom = Math.PI * 1.5
+  const point = (row: number, col: number): [...P, number, number] => {
+    const [x, span] = section(stations, row)
+    // Keep the two edges of the oil cooler door straight in plan. Turn
+    // its half-breadth back into the corresponding superellipse angle.
+    let width = span
+    if (row >= 28 && row <= 42) {
+      const breadth = T.MathUtils.lerp(0.15, 0.11, (x - 4.84) / 0.41)
+      const base = section(scoop, x)[3]
+      width = Math.asin((breadth / base) ** (1 / 0.34))
+    }
+    const across = (col - 52) / 12
+    // Compensate for the broad, almost flat keel of the housing.
+    const angle =
+      col <= 28
+        ? (Math.PI * col) / 28
+        : col < 40
+          ? Math.PI + ((Math.PI / 2 - width) * (col - 28)) / 12
+          : col > 64
+            ? TAU - ((TAU - bottom - width) * (76 - col)) / 12
+            : bottom + width * across ** 3
+    return [...housing(x, angle), (x - 3.9) / 3, angle / TAU]
+  }
+  const shell = grid(92, 76, (u, v) => point(u * 92, v * 76))
+  cutCells(shell, 76, (i, j) => j >= 40 && j < 64 && doors.some((d) => i >= d.first && i < d.last))
+  mesh(shell, skin).name = 'Radiator scoop'
+  for (const { name, first, last, drop } of doors) {
+    const rows = last - first
+    const edge = (u: number, v: number) => point(first + u * rows, 40 + 24 * v)
+    // Retain the painted underside, extending the hinge into the shell
+    // on both sides. Return flanges close the sides of each discharge.
+    mesh(
+      grid(rows, 24, (u, v) => {
+        const [x, y, z, s, t] = edge(u, v)
+        return [x, y - drop * u, z, s, t]
+      }),
+      skin,
+    ).name = name + ' exit flap'
+    tube(
+      Array.from({ length: 25 }, (_, i) => {
+        const [x, y, z] = edge(0, i / 24)
+        return [x, y, z]
+      }),
+      0.005,
+      hinge,
+    ).name = name + ' hinge'
+    for (const side of [0, 1]) {
+      mesh(
+        grid(
+          rows,
+          4,
+          (u, v) => {
+            const [x, y, z] = edge(u, side)
+            return [x, y - drop * u + (0.074 + drop * u) * v, z, u, v]
+          },
+          side > 0,
+        ),
+        liner,
+      ).name = name + ' side flange'
+      mesh(
+        grid(
+          4,
+          24,
+          (u, v) => {
+            const [x, y, z] = edge(side, v)
+            return [x, y + 0.074 * u, z, u, v]
+          },
+          side > 0,
+        ),
+        recess,
+      )
+    }
+    mesh(
+      grid(rows, 24, (u, v) => {
+        const [x, y, z] = edge(u, v)
+        return [x, y + 0.074, z, u, v]
+      }),
+      recess,
+    ).name = name + ' duct roof'
+    mesh(
+      grid(2, 24, (u, v) => {
+        const [x, y, z] = edge(1, v)
+        return [x, y - drop + 0.004 * u, z, u, v]
+      }),
+      hinge,
+    )
+  }
+  tube(
+    Array.from({ length: 41 }, (_, i) => housing(3.902, (i * TAU) / 40)),
+    0.008,
+    skin,
+  )
+}
+
+// Packard Merlin installation, ejector stacks and belly scoop.
 function engine(root: T.Group) {
-  const { mesh, block, oval, rod, tube } = workshop(root)
+  const { mesh, block, oval, rod } = workshop(root)
   const core = paint('#141615', 0.9, 0.3),
     dark = paint('#232624', 0.7, 0.4)
   const black = paint('#101112', 0.85, 0.2)
@@ -247,10 +450,10 @@ function engine(root: T.Group) {
     mesh(
       grid(
         2,
-        40,
+        72,
         (u, v) => {
           const [[, y, z]] = hull(0.66, v, s)
-          return [0.662, y * (1 - u), z * (1 - u), u, v]
+          return [0.66, y * (1 - u), z * (1 - u), u, v]
         },
         s < 0,
       ),
@@ -274,33 +477,9 @@ function engine(root: T.Group) {
       oval(pipe(1, 0, 0), [0.005, 0.03, 0.012], black)
     }
   }
-  // Carburettor intake below the spinner.
-  oval([0.75, -0.47, 0], [0.032, 0.045, 0.115], core)
-  // Radiator scoop with its intake face and the open exit flap.
-  const scoopPaint = p51Scoop()
-  mesh(
-    grid(80, 56, (u, v) => {
-      const x = 3.9 + (scoopEnd - 3.9) * u
-      return [...housing(x, v * TAU), (x - 3.9) / 3, v]
-    }),
-    scoopPaint,
-  ).name = 'Radiator scoop'
+  coolingOutlets(root)
   block([3.935, -0.945, 0], [0.03, 0.19, 0.53], core, 0.05)
   for (let k = -6; k <= 6; k++) rod([3.95, -1.04, k * 0.04], [3.95, -0.85, k * 0.04], 0.003, dark)
-  tube(
-    Array.from({ length: 41 }, (_, i) => housing(3.902, (i * TAU) / 40)),
-    0.008,
-    scoopPaint,
-  )
-  mesh(
-    grid(10, 24, (u, v) => {
-      const x = 6.2 + 0.26 * u
-      const t = Math.PI * (1.22 + 0.56 * v)
-      const [, y, z] = housing(x, t)
-      return [x, y - 0.05 * u - 0.004, z * 1.02, (x - 3.9) / 3, t / TAU]
-    }),
-    scoopPaint,
-  ).name = 'Radiator exit flap'
 }
 
 export function buildP51() {
@@ -310,22 +489,7 @@ export function buildP51() {
   const { mesh, rod } = workshop(root)
   const black = paint('#101112', 0.85, 0.2),
     steel = paint('#8a8d88', 0.36, 0.74)
-  const skins = sides.map(p51Body)
-  for (const [i, s] of sides.entries()) {
-    mesh(
-      grid(
-        360,
-        72,
-        (u, v) => {
-          const x = 0.66 + u * (9.22 - 0.66)
-          const [p, paintY] = hull(x, v, s)
-          return [...p, x / 9.4, paintY / 2.1]
-        },
-        s > 0,
-      ),
-      skins[i],
-    ).name = 'Fuselage'
-  }
+  for (const s of sides) fuselage(root, s)
   surfaces(root)
   engine(root)
   // Spinner and four Hamilton Standard paddle blades.

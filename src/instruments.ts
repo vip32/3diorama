@@ -76,6 +76,7 @@ export function instruments(parent: T.Group, kit: FlightKit, at: P, rear = false
     }
   }
   if (!rear) {
+    const firstSightPart = parts.children.length
     const x = jet ? -87 : -45
     const lens = jet ? 43 : 32
     const top = y + (jet ? 46 : 54)
@@ -103,6 +104,14 @@ export function instruments(parent: T.Group, kit: FlightKit, at: P, rear = false
       depthWrite: false,
     })
     block([x + 22, top + rise / 2, 0], [5, rise, w * 2], glass, 2).rotation.z = 0.19
+    if (kit.cockpit === 'fw190') {
+      // Revi mounting is offset to starboard on the A-1 casting,
+      // between the ammunition indicator and the clock.
+      for (const part of parts.children.slice(firstSightPart)) part.position.z -= 39
+      block([8, y - 7, -39], [16, 49, 64], casing, 4)
+      block([17, y - 13, -39], [6, 22, 48], pad, 3)
+      for (const z of [-62, -16]) rod([15, y - 4, z], [20, y - 4, z], 3, kit.steel, 3, 6)
+    }
   }
   assemble(panel, parts)
 }

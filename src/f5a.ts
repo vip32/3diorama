@@ -212,7 +212,7 @@ function surfaces(root: T.Group) {
       }
       mesh(
         grid(
-          42,
+          stab ? 38 : 64,
           1,
           (u, v) => {
             const [x, y] = foil(rows, b, u, v * 2 - 1)
@@ -248,6 +248,62 @@ function surfaces(root: T.Group) {
   }
 }
 
+// A shallow channel in the crown on each side. Project the residue on
+// the undisturbed skin so the streak does not double back at the rim.
+export function bodyPanel(a: number, b: number, s: number, nose: boolean) {
+  return grid(
+    Math.ceil((b - a) * (nose ? 44 : 23)),
+    nose ? 108 : 56,
+    (u, v) => {
+      const arc = nose ? (v < 0.6 ? 0.5 * v : 0.3 + (v - 0.6) * 1.75) : v
+      const [[x, y, z]] = hull(a + (b - a) * u, arc, s)
+      const uv = bodyUV(x, y, z)
+      if (!nose || y < 0) return [x, y, z, ...uv]
+      const { smoothstep } = T.MathUtils
+      const dx = smoothstep(x, 2.284, 2.517) * (1 - smoothstep(x, 2.76, 2.949))
+      const dz = (Math.abs(z) - 0.232) / 0.07
+      const depth = 0.082 * dx * Math.max(0, 1 - dz * dz) ** 1.5
+      return [x, y - depth, z, ...uv]
+    },
+    s > 0,
+  )
+}
+
+export function gunPort(root: T.Group, s: number, steel: T.Material, black: T.Material) {
+  const { mesh } = workshop(root)
+  const z = s * 0.232
+  // Follow the original barrel centreline. The sleeve turns back at
+  // the lip into a dark tube whose closing face is well inside the nose.
+  for (const [a, b, r1, r2, finish, reverse] of [
+    [0, 0.512, 0.031, 0.037, steel, true],
+    [0, -0.003, 0.031, 0.029, steel, false],
+    [-0.003, -0.003, 0.029, 0.021, steel, false],
+    [-0.003, 0.004, 0.021, 0.019, steel, false],
+    [0.004, 0.173, 0.019, 0.019, black, false],
+    [0.173, 0.173, 0.019, 0, black, false],
+  ] as const) {
+    mesh(
+      grid(
+        1,
+        32,
+        (u, v) => {
+          const d = a + (b - a) * u
+          const radius = r1 + u * (r2 - r1)
+          return [
+            2.433 + d,
+            0.143 + (0.019 * d) / 0.512 + radius * cos(v * tau),
+            z + radius * sin(v * tau),
+            u,
+            v,
+          ]
+        },
+        reverse,
+      ),
+      finish,
+    ).name = finish === steel ? 'M39 sleeve' : 'M39 recessed bore'
+  }
+}
+
 export function buildFreedomFighter() {
   const root = new T.Group()
   root.name = 'Northrop F-5A Freedom Fighter • 69131 • 522nd FS'
@@ -272,18 +328,7 @@ export function buildFreedomFighter() {
     for (let j = 0; j < 3; j++) {
       const a = stations[j],
         b = stations[j + 1]
-      mesh(
-        grid(
-          Math.ceil((b - a) * 23),
-          56,
-          (u, v) => {
-            const [[x, y, z]] = hull(a + (b - a) * u, v, s)
-            return [x, y, z, ...bodyUV(x, y, z)]
-          },
-          s > 0,
-        ),
-        skins[i],
-      ).name = 'Freedom Fighter fuselage'
+      mesh(bodyPanel(a, b, s, j === 0), skins[i]).name = 'Freedom Fighter fuselage'
     }
     mesh(
       grid(
@@ -298,11 +343,7 @@ export function buildFreedomFighter() {
       gunmetal,
     )
     intakes(root, s, skins[i])
-    // Recesses for the two M39s sit well above the nose centreline.
-    const z = s * 0.232
-    oval([2.788, 0.146, z], [0.297, 0.043, 0.071], gunmetal).rotation.z = 0.081
-    rod([2.433, 0.143, z], [2.945, 0.162, z], 0.031, steel, 0.037, 22)
-    rod([2.429, 0.143, z], [2.448, 0.143, z], 0.021, black, 0.021, 22)
+    gunPort(root, s, steel, black)
     const light = paint(s > 0 ? '#ab3020' : '#287c57', 0.19, 0.25)
     light.emissive.copy(light.color).multiplyScalar(0.42)
     oval([7.841, -0.153, 3.815 * s], [0.062, 0.027, 0.021], light)

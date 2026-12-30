@@ -67,6 +67,18 @@ function tub(root: T.Group, k: FlightKit) {
     }
     block([2.054, 1.31, s * 0.35], [0.07, 0.398, 0.081], k.rubber, 0.011)
     rod([2.067, 1.254, s * 0.32], [2.125, 1.746, s * 0.361], 0.015, k.dark)
+    // The pilot's switch boxes slope aft. Seat two flanged webs under
+    // each box without closing the inboard recess beside the seat.
+    for (const x of [2.545, 3.04]) {
+      const top = 1.534 - (x - 2.49) * Math.tan(0.084) - 0.31 / Math.cos(0.084)
+      const foot = 1.125,
+        z = 0.342 * s
+      block([x, foot + 0.004, z], [0.073, 0.01, 0.094], k.dark, 0.003)
+      block([x, (top + foot) / 2, z], [0.024, top - foot, 0.086], liner, 0.004)
+      block([x, top, z], [0.076, 0.013, 0.099], k.dark, 0.003).rotation.z = -0.084
+      for (const dx of [-0.027, 0.027])
+        rod([x + dx, foot, z], [x + dx, foot + 0.015, z], 0.007, k.steel, 0.007, 6)
+    }
     // Paired lugs and padded upper edge on the back of the forward tub.
     block([2.006, 1.712, s * 0.253], [0.052, 0.051, 0.055], k.dark, 0.006)
     rod([2.012, 1.716, s * 0.253], [2.045, 1.716, s * 0.253], 0.009, k.steel, 0.009, 6)

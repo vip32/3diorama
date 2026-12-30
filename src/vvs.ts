@@ -254,6 +254,12 @@ export function stormWing(side: number, top: boolean, leadingEdge: (z: number) =
     line('#b23523', 1.299, 0.998, 3.934, 0.998, 0.012)
   } else {
     for (const z of [0.636, 1.135]) panel(1.655, z, 1.38, 0.435, 0.009)
+    if (side > 0) {
+      // Adjustment below the port light, bulb access inboard by rib 10.
+      // Hatch sizes and spacing are estimates.
+      panel(0.965, 3.951, 0.164, 0.151, 0.014)
+      panel(0.977, 3.806, 0.137, 0.119, 0.011)
+    }
     joint(3.305, 0.47, 2.926, 3.805, 0.009)
     for (const z of [2.53, 2.86, 3.278, 3.78]) {
       rect(rubber, 1.893, z, 0.046, 0.179)

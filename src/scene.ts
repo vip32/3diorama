@@ -18,6 +18,7 @@ import { viewRay, skyDirection, cloudVolume, embeddedBytes } from './clouds'
 import { crewSession, stationsFor, type CrewStation, type CrewPose, type CrewPreset } from './crew'
 import { aircraftCrew } from './crewPortrait'
 import { mountLoadouts } from './loadouts'
+import { suspendedLoads, hangLoads } from './ch47aCargo'
 import { aircraftFinish, buildFinish, weatheringLevels } from './finish'
 import { aircraftShadows, highCloud, shadowResponse } from './shadows'
 import salient from '../assets/salient.png'
@@ -552,6 +553,8 @@ export async function makeScene(
   let pilot: T.Object3D
   let applyLoadout: ReturnType<typeof mountLoadouts>
   let loadoutIndex = 0
+  let lifts: T.Object3D[] = []
+  let verticalLoad = true
   const finish = aircraftFinish()
   let rotorExposure: RotorExposure | undefined
   let setOptics: ReturnType<typeof optics>
@@ -646,7 +649,7 @@ export async function makeScene(
     vertical = 0,
     queued = 0
   const focusPoint = new T.Vector3()
-  let focussed = false
+  let focusFrame: T.Object3D | undefined
   function visible(part: T.Object3D | null, excluded?: T.Object3D): boolean {
     return !part || (part !== excluded && part.visible && visible(part.parent, excluded))
   }
@@ -663,8 +666,8 @@ export async function makeScene(
       .intersectObject(bank)
       .find((h) => visible(h.object) && h.object.name !== 'Propeller exposure' && h.object !== canopy)
     if (!hit) return false
-    focusPoint.copy(bank.worldToLocal(hit.point))
-    focussed = true
+    focusFrame = lifts.find((lift) => lift.getObjectById(hit.object.id)) ?? bank
+    focusPoint.copy(focusFrame.worldToLocal(hit.point))
     invalidate()
     return true
   }
@@ -692,7 +695,7 @@ export async function makeScene(
   let shadowView = false
   function draw(photo = false, sample?: ExposureSample, trace?: TraceSample) {
     camera.updateMatrixWorld()
-    const at = focussed ? bank.localToWorld(focusPoint.clone()) : controls.target.clone()
+    const at = focusFrame ? focusFrame.localToWorld(focusPoint.clone()) : controls.target.clone()
     const focusDepth = -at.applyMatrix4(camera.matrixWorldInverse).z
     const tuning = !photo && !document.body.classList.contains('hud-hidden')
     const inspect = tuning && shadowView
@@ -747,6 +750,7 @@ export async function makeScene(
       uniforms.reconnaissance.value,
       model.id,
       loadoutIndex,
+      verticalLoad,
       skyKey,
       shellKey,
       skyInputs(state),
@@ -957,7 +961,7 @@ export async function makeScene(
     invalidate()
   }
   function clearFocus() {
-    focussed = false
+    focusFrame = undefined
     invalidate()
   }
   // Sparse outline of the model, including the swept propeller. A fixed
@@ -968,7 +972,9 @@ export async function makeScene(
     const aircraft = buildFinish(true, next.build)
     const read = (file: string) => embeddedBytes(maps['../assets/' + file])
     const selectFit = mountLoadouts(aircraft, next.id, read(next.occlusion), read)
-    shadows.mount(aircraft)
+    lifts = next.id === 'ch47a' ? suspendedLoads(aircraft) : []
+    hangLoads(lifts, bank.quaternion, verticalLoad)
+    shadows.mount(aircraft, lifts)
     finish.mount(aircraft)
     // Only keep one aircraft resident. The environment and its render targets
     // are shared and remain valid across model switches.
@@ -1222,6 +1228,10 @@ export async function makeScene(
     controls.enablePan = state.enablePan
     if (drag) interactive()
     bank.rotation.set(degToRad(state.bank), 0, degToRad(state.dive), 'ZXY')
+    if (lifts.length && verticalLoad && (lastBank !== state.bank || lastDive !== state.dive)) {
+      hangLoads(lifts, bank.quaternion, true)
+      updateOutline(bank.children[0])
+    }
     if (autoFrame && initial && lastBank !== -100 && (lastBank !== state.bank || lastDive !== state.dive))
       frame()
     appearance(state)
@@ -1411,6 +1421,16 @@ export async function makeScene(
       shellKey = ''
       renderer.shadowMap.needsUpdate = true
       invalidate()
+    },
+    setVerticalLoad(enabled: boolean) {
+      if (enabled === verticalLoad) return
+      verticalLoad = enabled
+      hangLoads(lifts, bank.quaternion, enabled)
+      updateOutline(bank.children[0])
+      if (initial) frame()
+      shellKey = ''
+      renderer.shadowMap.needsUpdate = true
+      update()
     },
     setAgX(enabled: boolean) {
       renderer.toneMapping = enabled ? T.AgXToneMapping : T.ACESFilmicToneMapping

@@ -55,9 +55,63 @@ function curtainCord() {
 
 const materials = new WeakMap<FlightKit, ReturnType<typeof finishes>>()
 
+// The rear Il-2 gunner sat on a transverse canvas sling behind the
+// armoured partition. Its loaded centre meets the flattened trouser legs.
+function gunnerSling(parent: T.Group, kit: FlightKit) {
+  const parts = new T.Group()
+  const { mesh, tube, rod, block } = workshop(parts)
+  const canvas = kit.web.clone()
+  canvas.name = 'Gunner canvas sling'
+  canvas.color.set('#817354')
+  const surface = (u: number, v: number): P => {
+    const z = 2 * v - 1,
+      x = 2 * u - 1
+    return [-28 + 92 * x, -3 + 41 * z ** 4 + 1.3 * x * x + 0.9 * Math.sin(x * 11) * z * z, 251 * z]
+  }
+  mesh(
+    grid(16, 44, (u, v) => [...surface(u, v), u, v * 2], true),
+    canvas,
+  )
+  for (const u of [0, 1]) {
+    tube(
+      Array.from({ length: 45 }, (_, i) => surface(u, i / 44)),
+      2.2,
+      canvas,
+    )
+    tube(
+      Array.from({ length: 45 }, (_, i) => surface(0.038 + 0.924 * u, i / 44)),
+      0.85,
+      kit.web,
+    )
+  }
+  for (const side of [-1, 1]) {
+    const z = 251 * side
+    rod([-131, 39, z], [75, 39, z], 7, kit.steel)
+    for (const x of [-128, 72]) {
+      block([x, 35, 260 * side], [17, 39, 26], kit.dark, 3)
+      rod([x, 35, z], [x, 35, 244 * side], 6, kit.steel, 5, 8)
+    }
+    // Fold the cloth over the retaining bar toward the sidewall.
+    mesh(
+      grid(
+        8,
+        12,
+        (u, v) => {
+          const a = v * Math.PI
+          return [-28 + 92 * (2 * u - 1), 39 + 7 * Math.sin(a), z - 7 * side * Math.cos(a), u, v * 0.12]
+        },
+        side > 0,
+      ),
+      canvas,
+    )
+  }
+  assemble(parent, parts)
+}
+
 // In the local pilot frame, in millimetres. Gunner seats are already
 // turned with the crew, while both Phantom stations face forward.
 export function flightSeat(parent: T.Group, kit: FlightKit, rear = false) {
+  if (rear && kit.aircraft === 'il2') return gunnerSling(parent, kit)
   if (!materials.has(kit)) materials.set(kit, finishes(kit))
   const { shell, cushion, bucket, curtain } = materials.get(kit)!
   const { steel, dark, rubber, edge, leather, web } = kit

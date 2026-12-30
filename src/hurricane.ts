@@ -26,6 +26,7 @@ import {
   green,
 } from './hurricanePaint'
 import { cockpit } from './hurricaneDetails'
+import { bayEnd, hurricaneWheel } from './hurricaneWheel'
 
 const { PI, sin, cos, abs, sqrt } = Math
 const tau = 2 * PI
@@ -60,6 +61,12 @@ function airframe(root: T.Group) {
         (u, v) => {
           const { x, top, girth, sag } = stations[Math.round(350 * u)]
           const [p, y] = hull(x, v, s)
+          // Local recess into the centre section above each retracted tyre.
+          if (p[1] < -0.5 && x > 2.34 && x < 3.2) {
+            const r = Math.hypot(x - 2.776, abs(p[2]) - 0.376)
+            p[1] +=
+              0.18 * (1 - T.MathUtils.smoothstep(r, 0.33, 0.41)) * T.MathUtils.smoothstep(-p[1], 0.5, 0.73)
+          }
           const depression = sag * sin((17 * PI * (y - top)) / girth) ** 2
           p[1] -= depression * cos(PI * v)
           p[2] -= s * depression * sin(PI * v)
@@ -84,11 +91,12 @@ function airframe(root: T.Group) {
     ).name = 'Sternpost'
     const upper = hurricaneWing(s, true),
       lower = hurricaneWing(s, false)
+    hurricaneWheel(root, s, lower)
     for (const face of sides) {
       const mat = face > 0 ? upper : lower
       // Share the edge samples of both openings with the clear covers.
       for (const [a, b, n, start] of [
-        [0, landingWindow[0], 45, 0],
+        [face > 0 ? 0 : bayEnd, landingWindow[0], face > 0 ? 45 : 34, 0],
         landingWindow,
         [landingWindow[1], tipWindow[0], 50, 0],
         tipWindow,
@@ -382,6 +390,12 @@ function cooling(root: T.Group) {
   for (let i = -6; i <= 6; i++)
     rod([2.099, -0.962, i * 0.02], [2.099, -0.858, i * 0.02], 0.002, fin, 0.002, 6)
   block([3.56, -1.006, 0], [0.111, 0.416, 0.844], black, 0.054).name = 'Radiator matrix'
+  // Front grid and aft ribs seat in channels carried by the matrix.
+  for (const x of [3.499, 3.62]) {
+    for (const y of [-1.174, -0.855])
+      block([x, y, 0], [0.029, 0.013, 0.795], steel, 0.003).name = 'Radiator grille channel'
+    for (const side of sides) block([x, -1.014, side * 0.39], [0.029, 0.331, 0.012], steel, 0.003)
+  }
   for (let i = 0; i < 21; i++) {
     const y = -1.178 + i * 0.016
     rod([3.498, y, -0.389], [3.498, y, 0.389], 0.0035, fin, 0.0035, 6)

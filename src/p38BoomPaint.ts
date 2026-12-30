@@ -1,6 +1,6 @@
 import { sheet } from './paint'
 import { od, gray, white, yellow, starBars } from './p38Paint'
-import { end, sheetHeight, crownV, keelV, sideV } from './p38BoomShape'
+import { end, sheetHeight, crownV, keelV, sideV, rudderTab } from './p38BoomShape'
 import { deposit, runback } from './weathering'
 
 type Sheet = ReturnType<typeof sheet>
@@ -234,7 +234,7 @@ export function boomPaint(s: number) {
 
 export function finPaint(s: number) {
   const p = sheet(1.8, 2.22, 441, 3831 + s)
-  const { text, rect, path, joint, line, panel, rivets } = p
+  const { text, rect, path, joint, line, rivets } = p
   rect(od, 0, 0, 1.8, 2.22)
   path(gray, 'M0 1.59 Q.596 1.714 1.048 1.784 Q1.29 1.868 1.406 2.22 L0 2.22Z')
   // White 55th FS triangle and 42-67505 with the leading fiscal-year
@@ -257,6 +257,12 @@ export function finPaint(s: number) {
   joint(1.213, 0.552, 1.213, 0.83, 0.009)
   joint(1.213, 0.83, hinge, 0.83, 0.009)
   for (const y of [0.488, 1.058, 1.776]) line('#2a2923', hinge, y - 0.033, hinge, y + 0.033, 0.022)
-  panel(1.485, 1.181, 0.175, 0.479, 0.012)
+  const x = rudderTab.hinge - 9.78
+  const a = 1.86 - rudderTab.top,
+    b = 1.86 - rudderTab.bottom
+  joint(x, a, x, b, 0.008)
+  for (const y of [a, b]) joint(x, y, 1.8, y, 0.007)
+  rivets(x + 0.022, a + 0.015, x + 0.022, b - 0.015, 0.034)
+  joint(0.829, 2.118, 1.137, 2.118, 0.007)
   return p.finish(0.438)
 }

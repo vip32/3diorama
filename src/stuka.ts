@@ -9,6 +9,66 @@ const tau = 2 * Math.PI
 const signed = (v: number, k: number) => Math.sign(v) * Math.abs(v) ** k
 const sides = [1, -1]
 
+// Each half is lofted from the top seam to the rolled edge around the tyre.
+// The unnumbered inner skins share a sheet. The outer skins have handed paint.
+function wheelFairing(root: T.Group, side: number, inner: T.Material, rim: T.Material) {
+  const { mesh, tube } = workshop(root)
+  const stations = [
+    [2.455, -1.788, -1.788, 0],
+    [2.479, -1.717, -1.859, 0.051],
+    [2.566, -1.535, -1.967, 0.159],
+    [2.901, -1.389, -1.978, 0.231],
+    [3.27, -1.392, -1.929, 0.209],
+    [3.925, -1.562, -1.705, 0.074],
+    [4.036, -1.619, -1.659, 0.013],
+    [4.052, -1.639, -1.639, 0],
+  ]
+  const centre = 2.949,
+    length = 0.422
+  const arc = (a: number, b: number, count: number) =>
+    Array.from({ length: count }, (_, i) => a + ((b - a) * (1 - Math.cos((Math.PI * i) / count))) / 2)
+  const rows = [
+    ...arc(2.455, centre - length, 8),
+    ...arc(centre - length, centre + length, 42),
+    ...arc(centre + length, 4.052, 20),
+    4.052,
+  ].map((x) => {
+    const [high, low, w] = section(stations, x)
+    const cut = Math.max(0, 1 - ((x - centre) / length) ** 2)
+    const gap = 0.142 * cut ** 0.25
+    const stop = Math.PI - (w ? Math.asin((gap / w) ** (1 / 0.721)) : 0)
+    return { x, high, low, w, stop }
+  })
+  for (const face of sides) {
+    const point = (i: number, v: number): P => {
+      const { x, high, low, w, stop } = rows[i]
+      const angle = stop * v
+      return [
+        x,
+        (high + low + (high - low) * signed(Math.cos(angle), 0.75)) / 2,
+        side * 1.491 + face * w * Math.sin(angle) ** 0.721,
+      ]
+    }
+    mesh(
+      grid(
+        rows.length - 1,
+        25,
+        (u, v) => {
+          const [x, y, z] = point(Math.round((rows.length - 1) * u), v)
+          return [x, y, z, (x - 2.405) / 1.7, -y - 1.25]
+        },
+        face > 0,
+      ),
+      face === side ? winterPart('tyre', side) : inner,
+    ).name = 'Wheel fairing'
+    tube(
+      Array.from({ length: 43 }, (_, i) => point(8 + i, 1)),
+      0.006,
+      rim,
+    ).name = 'Wheel opening lip'
+  }
+}
+
 // Side elevation in metres from the spinner. Rows give the station, upper
 // and lower ordinates, half-breadth and roundness of the cross-section.
 const fuselage = [
@@ -57,7 +117,7 @@ export function buildStuka() {
     steel = paint('#737270', 0.34, 0.83),
     iron = paint('#332c24', 0.49, 0.62),
     red = paint('#902f24')
-  const tyre = winterPart('tyre'),
+  const innerSpat = winterPart('tyre'),
     tail = winterPart('tail')
   function loft(rows: number[][], side: number, m: T.Material, name: string, steps = 96) {
     const first = rows[0][0],
@@ -161,6 +221,16 @@ export function buildStuka() {
   ]
   const profile = (u: number) =>
     5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4)
+  const tailPlan = [
+    [0, 9.23, 10.744],
+    [0.45, 9.308, 10.73],
+    [2.26, 9.457, 10.677],
+    [2.425, 9.518, 10.652],
+    [2.476, 9.602, 10.415],
+  ]
+  function tailHeight(u: number, z: number, face: number) {
+    return 0.583 + face * profile(u) * (0.196 - 0.037 * z) * (1 - T.MathUtils.smoothstep(z, 2.38, 2.476))
+  }
   function surface(z: number, t: number, face: number, flap = false): P {
     const [le, te, y, root] = section(plan, z)
     const thick = root * (1 - T.MathUtils.smoothstep(z, 6.815, 6.9))
@@ -289,25 +359,9 @@ export function buildStuka() {
           38,
           (u, v) => {
             const z = 2.476 * (1 - (1 - v) ** 1.39),
-              [a, b] = section(
-                [
-                  [0, 9.23, 10.744],
-                  [0.45, 9.308, 10.73],
-                  [2.26, 9.457, 10.677],
-                  [2.425, 9.518, 10.652],
-                  [2.476, 9.602, 10.415],
-                ],
-                z,
-              )
+              [a, b] = section(tailPlan, z)
             const x = a + u * (b - a)
-            const closure = 1 - T.MathUtils.smoothstep(z, 2.38, 2.476)
-            return [
-              x,
-              0.583 + face * profile(u) * (0.196 - 0.037 * z) * closure,
-              s * z,
-              (x - 8.99) / 2,
-              z / 2.6,
-            ]
+            return [x, tailHeight(u, z, face), s * z, (x - 8.99) / 2, z / 2.6]
           },
           s === face,
         ),
@@ -323,16 +377,35 @@ export function buildStuka() {
     }
     for (const x of [3.479, 3.577, 3.675]) {
       rod([x, -0.884, 1.815 * s], [x, -0.478, 3.852 * s], 0.021, slate)
-      block([x, -0.683, 2.833 * s], [0.077, 0.018, 2.077], ash, 0.006).rotation.x = -s * 0.196
+      const slat = block([x, -0.683, 2.833 * s], [0.077, 0.018, 2.077], ash, 0.006)
+      slat.name = 'Dive brake slat'
+      slat.rotation.x = -s * 0.196
     }
-    // Cover plates, cooling flaps and shaded underside of the tailplane.
-    for (const z of [0.32, 0.55, 0.78, 1.01, 1.24, 1.47, 1.7, 1.93, 2.16]) {
-      const y = 0.583 - 0.455 * (0.196 - 0.037 * z)
-      oval([10.182, y, z * s], [0.059, 0.008, 0.035], ash)
+    // Five covers per side in the D underside drawing. Match the plate and
+    // its rolled rim to the local camber, right out to each fastener.
+    for (const station of [0.32, 0.72, 1.12, 1.52, 1.92]) {
+      const cover = (a: number, r: number): P => {
+        const x = 10.182 + 0.075 * r * Math.cos(a)
+        const z = station + 0.045 * r * Math.sin(a)
+        const [le, te] = section(tailPlan, z)
+        return [x, tailHeight((x - le) / (te - le), z, -1) - 0.002 + 0.004 * r ** 12, s * z]
+      }
+      mesh(
+        grid(24, 5, (u, v) => [...cover(tau * u, 1 - v), u, v], s < 0),
+        ash,
+      ).name = 'Tail inspection cover'
+      for (const a of [0, Math.PI]) oval(cover(a, 0.82), [0.004, 0.002, 0.004], steel)
     }
+    // Transverse hinge ribs connect all three slats to each stand-off.
     for (const z of [1.857, 2.691, 3.809]) {
       const y = surface(z, 0.241, -1)[1]
-      rod([3.56, y + 0.022, z * s], [3.56, -0.878 + (z - 1.815) * 0.199, s * z], 0.017, iron)
+      const h = -0.884 + (z - 1.815) * (0.406 / 2.037)
+      const rib = block([3.577, h + 0.02, z * s], [0.265, 0.028, 0.041], slate, 0.005)
+      rib.name = 'Dive brake hinge rib'
+      rib.rotation.x = -s * 0.196
+      rod([3.56, y + 0.022, z * s], [3.56, h + 0.021, s * z], 0.017, iron)
+      rod([3.56, h + 0.034, s * (z - 0.027)], [3.56, h + 0.044, s * (z + 0.027)], 0.019, steel)
+      for (const x of [3.479, 3.577, 3.675]) rod([x, h - 0.018, s * z], [x, h - 0.025, s * z], 0.007, iron)
     }
     const bath = new T.Group()
     bath.position.set(4.843, -0.667, 0.961 * s)
@@ -366,25 +439,8 @@ export function buildStuka() {
         y = -0.918 - 0.434 * f
       rod([x, y, z], [x - 0.007, y - 0.03, z], 0.152 - f * 0.027, i < 2 ? iron : slate, 0.159 - f * 0.029, 32)
     }
-    const spat = [
-      [2.479, -1.717, -1.859, 0.051],
-      [2.566, -1.535, -1.967, 0.159],
-      [2.901, -1.389, -1.978, 0.231],
-      [3.27, -1.392, -1.929, 0.209],
-      [3.925, -1.562, -1.705, 0.074],
-      [4.036, -1.619, -1.659, 0.013],
-    ]
-    mesh(
-      grid(49, 44, (u, v) => {
-        const x = 2.479 + u * 1.557,
-          [h, l, w] = section(spat, x)
-        const a = tau * v
-        const y = (h + l + (h - l) * signed(Math.sin(a), 0.75)) * 0.5
-        return [x, y, z + w * signed(Math.cos(a), 0.721), (x - 2.405) / 1.7, -y - 1.25]
-      }),
-      tyre,
-    ).name = 'Wheel fairing'
-    mesh(new T.TorusGeometry(0.279, 0.11, 24, 64), rubber, [2.949, -1.85, z])
+    wheelFairing(model, s, innerSpat, ash)
+    mesh(new T.TorusGeometry(0.279, 0.11, 24, 64), rubber, [2.949, -1.85, z]).name = 'Main tyre'
     rod([2.949, -1.85, z - 0.09], [2.949, -1.85, z + 0.09], 0.19, iron, 0.19, 36)
     for (const d of sides) {
       rod([2.949, -1.85, z + d * 0.09], [2.949, -1.85, z + d * 0.106], 0.128, slate, 0.116, 28)
@@ -402,7 +458,54 @@ export function buildStuka() {
     block([4.637, 0.24, 0.26 * s], [2.189, 0.43, 0.02], black, 0.004)
   }
   block([4.671, 0.462, 0], [0.488, 0.071, 0.51], black)
-  block([3.9, 0.072, 0], [1.12, 0.02, 0.524], black, 0.004)
+  // Looking down between the pedals, the sliding shutter is closed just
+  // below the glass. The external pane sits flush with the sloping keel.
+  const viewX = 3.631
+  for (const [a, b] of [
+    [3.34, viewX - 0.09],
+    [viewX + 0.09, 4.46],
+  ])
+    block([(a + b) / 2, 0.072, 0], [b - a, 0.02, 0.524], black, 0.003)
+  for (const s of sides) {
+    block([viewX, 0.072, s * 0.171], [0.18, 0.02, 0.182], black, 0.003)
+    block([viewX, 0.081, s * 0.082], [0.202, 0.016, 0.016], green, 0.002)
+    block([viewX + s * 0.093, 0.081, 0], [0.014, 0.016, 0.15], green, 0.002)
+    for (const z of [-0.081, 0.081])
+      rod([viewX + s * 0.092, 0.085, z], [viewX + s * 0.092, 0.09, z], 0.004, steel)
+  }
+  block([viewX, 0.055, 0], [0.201, 0.018, 0.176], green, 0.003).name = 'Floor window shutter'
+  block([viewX, 0.068, 0], [0.184, 0.004, 0.163], glass, 0.001).name = 'Floor viewing window'
+  rod([3.7, 0.077, -0.109], [3.7, 0.124, -0.109], 0.006, steel)
+  rod([3.674, 0.124, -0.109], [3.716, 0.124, -0.109], 0.009, black)
+  const windowAt = (u: number, v: number, offset = 0): P => {
+    // The sightline slopes forward, clear of the bomb suspension lug.
+    const x = 3.469 + 0.204 * (u - 0.5),
+      z = 0.18 * (v - 0.5)
+    const [hi, lo, w, k] = section(fuselage, x)
+    const y = (hi + lo - (hi - lo) * (1 - (Math.abs(z) / w) ** (2 / k)) ** (k / 2)) / 2
+    return [x, y - 0.004 - offset, z]
+  }
+  mesh(
+    grid(8, 10, (u, v) => [...windowAt(u, v), u, v]),
+    black,
+  ).name = 'Viewing port lining'
+  mesh(
+    grid(8, 10, (u, v) => [...windowAt(u, v, 0.004), u, v]),
+    glass,
+  ).name = 'Belly viewing window'
+  const along = Array.from({ length: 11 }, (_, i) => i / 10)
+  for (const edge of [0, 1]) {
+    tube(
+      along.map((t) => windowAt(edge, t)),
+      0.009,
+      slate,
+    )
+    tube(
+      along.map((t) => windowAt(t, edge)),
+      0.009,
+      slate,
+    )
+  }
   block([5.42, 0.007, 0], [1.06, 0.02, 0.524], black, 0.004)
   rod([3.761, 0.082, -0.029], [3.761, 0.485, -0.029], 0.014, iron)
   rod([3.767, 0.357, 0.223], [3.767, 0.485, 0.223], 0.014, iron)
@@ -429,13 +532,30 @@ export function buildStuka() {
     for (let i = 0; i < 4; i++) block([4.61, 0.547 + 0.044 * i, 0.279 * s], [0.159, 0.022, 0.03], black)
     rod([4.363, 0.537, 0.315 * s], [4.575, 0.962, 0], 0.022, green)
     const gunZ = s * 0.055
-    rod([5.479, 0.615, gunZ], [6.278, 0.781, gunZ], 0.023, black, 0.016)
+    rod([5.479, 0.615, gunZ], [6.278, 0.781, gunZ], 0.023, black, 0.016).name = 'Rear barrel'
     rod([6.249, 0.775, gunZ], [6.306, 0.787, gunZ], 0.022, steel, 0.024)
     block([5.712, 0.671, gunZ], [0.339, 0.08, 0.063], iron).rotation.z = 0.199
     rod([5.633, 0.69, gunZ], [5.562, 0.557, s * 0.14], 0.023, black)
     block([5.742, 0.678, s * 0.136], [0.09, 0.064, 0.125], green)
     mesh(new T.TorusGeometry(0.056, 0.003, 6, 36), iron, [5.877, 0.835, s * 0.112]).rotation.y = Math.PI / 2
     rod([5.873, 0.668, gunZ], [5.877, 0.837, s * 0.112], 0.006, black)
+    // Paired collars on the rocking mount and the curved feed chutes on
+    // either side of the receiver. D handbook 12A19, figures 16–17.
+    const collar = (x: number): P => [x, 0.615 + ((x - 5.479) * 0.166) / 0.799, gunZ]
+    rod(collar(5.844), collar(5.906), 0.052, green, 0.044, 24).name = 'Gunner mount collar'
+    rod(collar(5.902), collar(5.914), 0.043, steel, 0.042, 24)
+    rod(collar(5.913), collar(5.921), 0.035, rubber, 0.031, 24)
+    block([5.712, 0.352, s * 0.237], [0.176, 0.154, 0.109], green)
+    const feed = new T.CatmullRomCurve3([
+      new T.Vector3(5.66, 0.676, gunZ),
+      new T.Vector3(5.655, 0.637, s * 0.128),
+      new T.Vector3(5.676, 0.55, s * 0.185),
+      new T.Vector3(5.712, 0.42, s * 0.234),
+    ])
+    mesh(new T.TubeGeometry(feed, 32, 0.027, 12), iron)
+    for (let i = 1; i < 16; i++) {
+      rod(feed.getPointAt(i / 16 - 0.01).toArray(), feed.getPointAt(i / 16 + 0.01).toArray(), 0.029, steel)
+    }
   }
   // Station profiles sweep over the roof from the port sill to starboard.
   const hood = [
@@ -480,19 +600,43 @@ export function buildStuka() {
     clearcoat: 1,
     depthWrite: false,
   })
-  mesh(
-    grid(103, 48, (u, v) => [...pane(3.25 + 2.705 * u, v), u, v]),
-    paneMat,
-  ).name = 'Perspex hood'
+  // The aft face of the hood has an open notch. Keep the two shoulders
+  // part of the one glazing mesh used by the reflection pass.
+  const glazing = grid(103, 48, (u, v) => [...pane(3.25 + 2.705 * u, v), u, v])
+  const triangles = glazing.getIndex()!.array
+  const kept: number[] = []
+  const openingX = 3.25 + (2.705 * 97) / 103
+  const shoulder = 16 / 48
+  for (let i = 0; i < triangles.length; i += 6) {
+    const row = Math.floor(triangles[i] / 49),
+      col = triangles[i] % 49
+    if (row < 97 || col < 16 || col >= 32) kept.push(...triangles.subarray(i, i + 6))
+  }
+  glazing.setIndex(kept)
+  mesh(glazing, paneMat).name = 'Perspex hood'
+  block([5.873, 0.647, 0], [0.042, 0.038, 0.246], green, 0.009)
+  for (const s of sides) {
+    const shoulderAt = (x: number) => pane(x, s > 0 ? shoulder : 1 - shoulder)
+    rod([5.883, 0.695, s * 0.087], shoulderAt(5.88), 0.026, steel, 0.02)
+    rod([5.884, 0.698, s * 0.1], [5.895, 0.624, s * 0.095], 0.021, green)
+    rod([5.895, 0.633, s * 0.095], [5.935, 0.556, s * 0.092], 0.022, iron)
+  }
   canopyFrames(model, kit, pane, (bar) => {
-    for (const x of [3.265, 3.664, 3.731, 3.989, 4.271, 4.586, 4.671, 5.082, 5.538, 5.603, 5.89]) {
+    bar((u) => [openingX, shoulder + (1 - 2 * shoulder) * u], 0.018)
+    for (const x of [3.265, 3.664, 3.731, 3.989, 4.271, 4.586, 4.671, 5.082, 5.538, 5.603]) {
       const heavy = [3.664, 4.586, 5.082, 5.603].includes(x)
       bar((u) => [x, u], heavy ? 0.023 : 0.012, heavy ? '#989e96' : undefined)
     }
     for (const s of sides) {
       const f = (t: number) => (s > 0 ? t : 1 - t)
+      bar((u) => [5.89, f(shoulder * u)], 0.014)
+      bar((u) => [openingX + (5.955 - openingX) * u, f(shoulder)], 0.016)
       for (const v of [0, 0.156, 0.318])
-        bar((u) => [3.26 + 2.595 * u, f(v)], v === 0 ? 0.025 : 0.011, v === 0 ? '#cbcbbd' : undefined)
+        bar(
+          (u) => [3.26 + (v === 0.318 ? openingX - 3.26 : 2.595) * u, f(v)],
+          v === 0 ? 0.025 : 0.011,
+          v === 0 ? '#cbcbbd' : undefined,
+        )
       for (const [a, b] of [
         [4.274, 4.625],
         [5.084, 4.652],

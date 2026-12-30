@@ -230,7 +230,7 @@ export const models: Model[] = [
     badge: 'raf',
     article:
       'Pilot Officer Kenneth McGlashan flew P2902, DX-R of No. 245 Squadron, from Hawkinge to cover the evacuation at Dunkirk. After combat with a Bf 109 he brought the damaged Hurricane down on the beach at Leffrinckoucke.',
-    note: 'Shown before the damage. The pilot’s likeness and beach scene are interpretations. National markings follow period practice. Code placement and the split Night and white undersides are reconstructed with reference to the restored P2902.',
+    note: 'Shown before the damage. The pilot’s likeness, 1932-pattern waistcoat and beach scene are interpretations. National markings follow period practice. Code placement and the split Night and white undersides are reconstructed with reference to the restored P2902.',
     reference: ['245 Squadron on 31 May 1940', 'https://martinaviationpages.com/31-may-1940/#:~:text=P2902'],
     morePhotos: ['Hawker Hurricane', 'https://en.wikipedia.org/wiki/Hawker_Hurricane'],
     span: 12.192,
@@ -494,7 +494,7 @@ export const models: Model[] = [
     badge: 'usaf',
     article:
       'Skyraider 409 of VA-176, the Thunderbolts, flies over the Gulf of Tonkin from USS Intrepid. A red lightning bolt sweeps up the fin from the squadron’s yellow bee. The broad wings fold just beyond the inner pylons. The eighteen-cylinder radial leaves dark exhaust trails along the fuselage.',
-    note: 'The markings depict BuNo 137543 before the squadron’s air combat of 9 October. The load, distant carrier and flight are illustrative.',
+    note: 'The markings depict BuNo 137543 before the squadron’s air combat of 9 October. The wing pitot position is estimated. No maker’s decal can be resolved on the Aeroproducts blades. The load, distant carrier and flight are illustrative.',
     reference: [
       'Skyraider at the National Naval Aviation Museum',
       'https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/a/a-1h-skyraider0.html',
@@ -708,7 +708,7 @@ export const models: Model[] = [
     badge: 'cross',
     article:
       'Hauptmann Walter Adolph, commander of II. Gruppe of Jagdgeschwader 26, leads one of the first Fw 190 A-1s along the Channel coast in August 1941. The radial-engined fighter had only just reached the Gruppe at Moorsele in Belgium. It wears the new greys of the Western Front, his double chevron and the Gruppe bar either side of the cross.',
-    note: 'Adolph flew Fw 190 A-1 W.Nr. 0110 028 when he was lost over the Channel on 18 September 1941. Its individual details in August are not recorded, and the greys 74, 75 and 76 and the fuel triangle position follow other early A-1s. The two wing-root MG 17s are shown without the optional outer MG FF cannon. National markings, including the fin swastika, are shown as they were applied at the time.',
+    note: 'Adolph flew Fw 190 A-1 W.Nr. 0110 028 when he was lost over the Channel on 18 September 1941. The August assignment and exact greys are interpretations. The two starboard fuel markings follow the A-1 handbook, with positions estimated from a short-nose A-2. The two wing-root MG 17s are shown without the optional outer MG FF cannon. National markings, including the fin swastika, are shown as they were applied at the time.',
     reference: [
       'Imperial War Museums photograph CH 6411 of a captured Fw 190 A-3',
       'https://commons.wikimedia.org/wiki/File:A_captured_Focke_Wulf_Fw_190A-3_at_the_Royal_Aircraft_Establishment,_Farnborough,_with_the_RAE%27s_chief_test_pilot,_Wing_Commander_H_J_%22Willie%22_Wilson_at_the_controls,_August_1942._CH6411.jpg',

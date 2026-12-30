@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { Box3, Group, Raycaster, Vector3 } from 'three'
 import { stores } from '../src/f105dStores'
+import { jetPipe } from '../src/f105dEngine'
 import { addF105Tanks } from '../src/f105dTanks'
 import { wingHeight } from '../src/f105dPlan'
 import { body, muzzle, shell, hull } from '../src/f105dShape'
@@ -76,6 +77,7 @@ test('the Thunderchief carries sixteen separate M117s on five connected stations
     // At the shoe centre the pylon must reach the lower skin. Check the
     // attachments alone so that none of the cases can hide a missing pylon.
     const fittings = group.children.filter((c) => !bombs.includes(c))
+    const pads = group.getObjectByName('Sway brace pads')!
     // The lower row hangs directly beneath the pylon centre. The side
     // brackets make the inner racks' overall bounding boxes asymmetric.
     const bottom = Math.min(...bombs.map((b) => b.position.y))
@@ -94,6 +96,22 @@ test('the Thunderchief carries sixteen separate M117s on five connected stations
     assert(braces.intersectsBox(pylon), station + ' mounting shoe must meet the pylon')
     for (const bomb of bombs) {
       assert(braces.intersectsBox(new Box3().setFromObject(bomb, true)), station + ' unsupported case')
+      // Cast from inside the shell through each foot. Both surfaces of
+      // the pad must straddle the skin, even on the angled side rows.
+      const axis = Math.atan2(z - bomb.position.z, bomb.position.z === z ? 1 : 0.164)
+      for (const dx of [-0.32, 0.287]) {
+        for (const a of [axis - 0.434, axis + 0.434]) {
+          const point = bomb.position.clone()
+          point.x += dx
+          const ray = new Raycaster(point, new Vector3(0, Math.cos(a), Math.sin(a)), 0, 0.24)
+          const skin = ray.intersectObject(bomb)[0].distance
+          const contact = ray.intersectObject(pads)
+          assert(contact.length >= 2, station + ' missing foot')
+          const inset = skin - contact[0].distance
+          assert(inset > 0 && inset < 0.005, station + ' pad must touch the skin')
+          assert(contact.at(-1)!.distance > skin + 0.01, station + ' buried contact pad')
+        }
+      }
     }
   }
   for (const a of locations) {
@@ -105,5 +123,20 @@ test('the Thunderchief carries sixteen separate M117s on five connected stations
       if (a === b) continue
       assert(Math.abs(a.x - b.x) > 2.18 || Math.hypot(a.y - b.y, a.z - b.z) > 0.42, 'overlapping stores')
     }
+  }
+})
+
+test('all twelve J75 flameholder spokes cross the outer ring and reach the liner', () => {
+  const root = new Group()
+  jetPipe(root)
+  const spokes = root.getObjectByName('Flameholder supports')!
+  const others = spokes.parent!.children.filter((c) => c !== spokes)
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6
+    const ray = new Raycaster(new Vector3(17.914, 0, 0), new Vector3(0, Math.cos(a), Math.sin(a)))
+    const hits = ray.intersectObject(spokes)
+    const liner = ray.intersectObjects(others).find((h) => h.distance > 0.536)!
+    assert(hits[0].distance < 0.13)
+    assert(hits.at(-1)!.distance > liner.distance && liner.distance > 0.536)
   }
 })

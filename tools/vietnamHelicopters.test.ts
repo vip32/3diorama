@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
-import { Box3, Matrix4, Mesh, Vector3 } from 'three'
+import { Box3, Group, Matrix4, Mesh, Raycaster, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { models } from '../src/models'
 import { aircraftCrew } from '../src/crewPortrait'
 import { crewPresets, defaultCrewPose, stationsFor } from '../src/crew'
 import { loadouts, prepareLoadouts } from '../src/loadouts'
+import { hangLoads, suspendedLoads } from '../src/ch47aCargo'
 import { canopyRail } from '../src/wet'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
@@ -112,6 +113,30 @@ for (const id of ['ah1g', 'ch47a'] as const)
       return c
     }
     if (id === 'ah1g') {
+      const skin = root.getObjectByName('Synchronized elevator skins') as Mesh
+      const vertices = skin.geometry.attributes.position
+      for (const side of [-1, 1]) {
+        const edge = (z: number) => {
+          let x = Infinity
+          for (let i = 0; i < vertices.count; i++)
+            if (Math.abs(vertices.getZ(i) - side * z) < 0.0001) x = Math.min(x, vertices.getX(i))
+          return x
+        }
+        const sweep = Math.atan2(edge(0.6209) - edge(0.302), 0.3189)
+        assert(Math.abs((sweep * 180) / Math.PI - 19.9) < 0.01)
+        const console = root
+          .getObjectByName('Pilot station')!
+          .getObjectByName(side > 0 ? 'Port console' : 'Starboard console')!
+        for (const x of [2.545, 3.04]) {
+          const at = root.localToWorld(new Vector3(x, 1.126, side * 0.342))
+          const ray = new Raycaster(at, new Vector3(0, 1, 0), 0, 0.11)
+          const web = ray.intersectObject(root.getObjectByName('Stepped tandem cockpit and ventilation')!)
+          const box = ray.intersectObject(console)
+          assert(
+            web.length && box.length && web.some((hit) => Math.abs(hit.distance - box[0].distance) < 0.009),
+          )
+        }
+      }
       const pilot = root.getObjectByName('Pilot')!,
         gunner = root.getObjectByName('Gunner')!
       assert(pilot.getWorldPosition(new Vector3()).x > gunner.getWorldPosition(new Vector3()).x + 1)
@@ -147,6 +172,20 @@ for (const id of ['ah1g', 'ch47a'] as const)
           1,
         ])
       }
+      const roof = root.getObjectByName('Flight deck frames, escape panels and nose fittings')!
+      const panel = root.getObjectByName('Overhead switch panel')!
+      const housing = new Box3().setFromObject(panel, true)
+      let mounts = 0
+      roof.traverse((m) => {
+        if (!(m instanceof Mesh)) return
+        const v = m.geometry.attributes.position
+        const p = new Vector3()
+        for (let i = 0; i < v.count; i++) {
+          p.fromBufferAttribute(v, i).applyMatrix4(m.matrixWorld)
+          if (housing.containsPoint(p) && p.y > housing.max.y - 0.01) mounts++
+        }
+      })
+      assert(mounts >= 16, 'overhead fittings must reach case')
       const cargo = root.getObjectByName(options[3])!
       assert(!cargo.getObjectByName('Pilot') && !cargo.getObjectByName('Main rotor'))
       assert(cargo.getObjectByName('Recovery airframe glazing'))
@@ -157,6 +196,53 @@ for (const id of ['ah1g', 'ch47a'] as const)
         const b = new Box3().setFromObject(lines, true)
         assert(b.containsPoint(bearing))
         assert(b.min.y < bearing.y - 3)
+      }
+      const lifts = suspendedLoads(root)
+      assert.equal(lifts.length, 4)
+      const bank = new Group()
+      bank.add(root)
+      for (const [roll, dive] of [
+        [30, 0],
+        [-46, 12],
+        [0, 0],
+      ]) {
+        bank.rotation.set((roll * Math.PI) / 180, 0, (dive * Math.PI) / 180, 'ZXY')
+        for (const vertical of [true, false, true]) {
+          hangLoads(lifts, bank.quaternion, vertical)
+          bank.updateMatrixWorld(true)
+          const pivot = root.localToWorld(new Vector3(7.23, 0.245, 0))
+          const down = new Vector3(0, -1, 0)
+          if (!vertical) down.applyQuaternion(bank.quaternion)
+          for (const lift of lifts) {
+            const eye = lift.localToWorld(new Vector3(0, 0.245, 0))
+            const below = lift.localToWorld(new Vector3(0, -0.755, 0))
+            assert(eye.distanceTo(pivot) < 1e-6, 'eye slipped off hook')
+            assert(below.sub(eye).distanceTo(down) < 1e-6, lift.name)
+          }
+        }
+      }
+      // Check the actual cargo vertices in the airframe's frame of reference.
+      // A perfectly vertical recovery load at extreme dive would pierce the hull.
+      for (const roll of [-60, 0, 60]) {
+        bank.rotation.set((roll * Math.PI) / 180, 0, (80 * Math.PI) / 180, 'ZXY')
+        hangLoads(lifts, bank.quaternion, true)
+        bank.updateMatrixWorld(true)
+        const inverse = root.matrixWorld.clone().invert()
+        const point = new Vector3()
+        for (const lift of lifts) {
+          let highest = -Infinity
+          for (const item of lift.children) {
+            if (item.name === 'Cargo slings and shackles') continue
+            item.traverse((part) => {
+              if (!(part instanceof Mesh)) return
+              const local = new Matrix4().multiplyMatrices(inverse, part.matrixWorld)
+              const v = part.geometry.attributes.position
+              for (let i = 0; i < v.count; i++)
+                highest = Math.max(highest, point.fromBufferAttribute(v, i).applyMatrix4(local).y)
+            })
+          }
+          assert(Number.isFinite(highest) && highest < 0.245, lift.name + ' must clear the hook plane')
+        }
       }
     }
   })

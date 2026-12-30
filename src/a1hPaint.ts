@@ -386,9 +386,7 @@ export function bladePaint() {
   p.rect(chalk, 0, 1.828, 0.334, 0.234)
   p.rect('#c13625', 0, 1.905, 0.334, 0.077)
   p.rect('#aaa895', 0.002, 0.38, 0.016, 1.44)
-  p.disk('#d39e39', 0.167, 0.694, 0.035)
-  p.disk('#882f26', 0.167, 0.694, 0.027)
-  p.rect('#dab43d', 0.149, 0.687, 0.036, 0.014)
+  // No legible maker's decal on 409 in the squadron photographs.
   for (let i = 0; i < 80; i++) p.wear(0.009 + 0.021 * p.random(), 0.66 + 1.371 * p.random(), 0.56)
   return p.finish(0.18)
 }

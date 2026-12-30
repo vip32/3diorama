@@ -12,6 +12,8 @@ import {
   radiatorPaint,
   spinnerPaint,
   fuselagePaint,
+  elevatorTab,
+  rudderTab,
   wingPaint,
   stabilizerPaint,
 } from './paint'
@@ -113,6 +115,50 @@ export function buildSpitfire() {
     [1.575, 8.452, 8.758],
     [1.6, 8.61, 8.611],
   ]
+  function tailHeight(x: number, z: number) {
+    const [front, back] = section(tailEdges, z)
+    const t = T.MathUtils.clamp((x - front) / (back - front), 0, 1)
+    return 0.059 * (back - front) * Math.sin(Math.PI * t) ** 0.66
+  }
+  // Fit each shroud and its fasteners to the local fabric. The pin on
+  // the tab sits over its hinge so the rod clears the moving surface.
+  function trim(name: string, hinge: number, at: (x: number, offset: number, cross?: number) => P) {
+    const from = hinge - 0.208,
+      exit = hinge - 0.077
+    mesh(
+      grid(16, 12, (u, v) => {
+        const a = Math.PI * v
+        return [
+          ...at(
+            from + (exit - from) * u,
+            (0.004 + 0.023 * u) * Math.sin(a),
+            (0.012 + 0.006 * u) * Math.cos(a),
+          ),
+          u,
+          v,
+        ]
+      }),
+      frame,
+    ).name = name + ' trim shroud'
+    for (const sign of sides) {
+      for (let i = 0; i < 5; i++) {
+        const x = from + 0.014 + i * 0.026,
+          cross = sign * (0.01 + 0.001 * i)
+        rod(at(x, 0, cross), at(x, 0.006, cross), 0.0025, rim, 0.002, 8)
+      }
+    }
+    const pin = at(hinge, 0.046)
+    rod(at(hinge + 0.024, -0.004), pin, 0.012, frame, 0.006).name = name + ' trim horn'
+    rod(at(hinge, 0.046, -0.01), at(hinge, 0.046, 0.01), 0.005, rim, 0.005, 8)
+    rod(at(exit - 0.02, 0.015), pin, 0.0045, rim).name = name + ' trim pushrod'
+  }
+  const trimY = 0.366
+  trim('Rudder', rudderTab(trimY), (x, offset, cross = 0) => {
+    const [high, low, b, k = 0.84] = section(fin, x),
+      y = trimY + cross
+    const t = Math.abs((2 * y - high - low) / (high - low))
+    return [x, y, -b * (1 - t ** (2 / k)) ** (k / 2) - offset]
+  })
   for (const s of sides) {
     const skin = fuselagePaint(s)
     airframe(body, s, skin, 280)
@@ -128,7 +174,7 @@ export function buildSpitfire() {
               [front, back] = section(tailEdges, z)
             const t = 0.5 - 0.5 * Math.cos(Math.PI * v),
               x = front + (back - front) * t
-            const y = 0.212 + (upper ? 1 : -1) * 0.059 * (back - front) * Math.sin(Math.PI * t) ** 0.66
+            const y = 0.212 + (upper ? 1 : -1) * tailHeight(x, z)
             return [x, y, z * s, (x - 7.65) / 2, z / 2]
           },
           upper !== s > 0,
@@ -136,6 +182,16 @@ export function buildSpitfire() {
         upper ? tailPaint : tailBelly,
       ).name = 'Horizontal stabilizer'
     }
+    const trimZ = 0.644
+    trim(s > 0 ? 'Port elevator' : 'Starboard elevator', elevatorTab(trimZ), (x, offset, cross = 0) => [
+      x,
+      0.212 + tailHeight(x, trimZ + cross) + offset,
+      s * (trimZ + cross),
+    ])
+    // Paired rudder controls below the tailplane, ahead of the trim tab.
+    oval([9.063, 0.073, s * 0.092], [0.047, 0.015, 0.045], ocean).name = 'Rudder horn'
+    rod([8.481, 0.071, s * 0.086], [9.059, 0.073, s * 0.126], 0.0055, rim).name = 'Rudder pushrod'
+    rod([9.059, 0.063, s * 0.126], [9.059, 0.085, s * 0.126], 0.006, dull, 0.006, 8)
     const nav = new T.MeshPhysicalMaterial({
       color: s === 1 ? '#bd1c13' : '#047d47',
       roughness: 0.13,

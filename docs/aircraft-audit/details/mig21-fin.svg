@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="166" viewBox="0 0 800 166" role="img" aria-labelledby="title description">
+  <title id="title">MiG-21PF ventral fin profiles at equal scale</title>
+  <desc id="description">Nose to the left. The exported fin expands from 0.64 m at its root to 2.55 m at its lower edge. The station table tapers from 2.88 m to 0.15 m.</desc>
+  <rect width="800" height="166" fill="#ecf0ee" rx="6"/>
+  <g font-family="system-ui, sans-serif" fill="#172e32">
+    <g font-size="18" font-weight="600">
+      <text x="26" y="34">Exported fin</text>
+      <text x="426" y="34">Profile from source stations</text>
+    </g>
+    <path d="M25 57H375 M425 57H775 M400 23V143" fill="none" stroke="#adbfba"/>
+    <g transform="translate(25 57) scale(1.166667)">
+      <path d="M57 0H121V5L269 7.5V40H14V7.5L57 5Z" fill="#a64b34"/>
+    </g>
+    <g transform="translate(425 57) scale(1.166667)">
+      <path d="M6 0H294L269 6 221 19 171 29 121 38 74 40H59L57 38 46 29 32.7 19 14 6Z" fill="#206963"/>
+    </g>
+    <g font-size="16"><text x="26" y="137">Root 0.64 m · Tip 2.55 m</text><text x="426" y="137">Root 2.88 m · Tip 0.15 m</text></g>
+  </g>
+</svg>

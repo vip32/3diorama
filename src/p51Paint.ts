@@ -87,6 +87,9 @@ function star(p: Sheet, x: number, y: number, r: number, angle = 0) {
     ctx.scale(r, r)
     ctx.fillStyle = b
     ctx.fillRect(-2.125, -0.434, 4.25, 0.75)
+    ctx.beginPath()
+    ctx.arc(0, 0, 1.125, 0, Math.PI * 2)
+    ctx.fill()
     ctx.fillStyle = w
     ctx.fillRect(-2, -0.309, 1.1, 0.5)
     ctx.fillRect(0.9, -0.309, 1.1, 0.5)
@@ -515,8 +518,7 @@ export function p51Scoop() {
     ])
   for (let k = 0; k < 5; k++)
     coat(p, k % 2 ? black : white, box(stripes[k] - 3.9, 0, stripes[k + 1] - stripes[k], 1.8))
-  // Open exit behind the radiator, under the hanging flap.
-  coat(p, '#111213', box(2.3, 1.08, 0.3, 0.54), '#80901a')
+  // Each door shares this skin. The dark surfaces are inside the ducts.
   for (const v of [1.25, 1.35, 1.45]) runback(p, 2.6, v, 0.4, 0.05)
   return p.finish(0.2)
 }

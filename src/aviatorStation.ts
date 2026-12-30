@@ -128,7 +128,7 @@ export function aviatorLegs(parent: T.Group, k: FlightKit, rear: boolean, limbs:
   const restrained = k.aircraft === 'f8e' || k.aircraft === 'f105d'
   // The three dedicated ejection seats already include the pan below the
   // parachute pack. The common station supplies only a padded backrest.
-  if (!restrained && k.aircraft !== 'f5a') {
+  if (!restrained && k.aircraft !== 'f5a' && !(rear && k.aircraft === 'il2')) {
     fixed.block([10, -27, 0], [345, 43, 372], k.dark, 12)
     fixed.block([10, -8, 0], [337, 26, 355], k.leather, 11)
     for (const s of [-1, 1]) fixed.rod([149, -29, s * 165], [152, 72, s * 165], 12, k.dark, 12, 8)

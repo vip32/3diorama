@@ -11,7 +11,7 @@ const sides = [-1, 1]
 
 // Front windscreen, two hinged hoods and the rear fixed fairing.
 // Stations hold crown height, rail height and half width.
-const glazing = [
+export const glazing = [
   [2.4, 0.42, 0.394, 0.071],
   [2.65, 0.558, 0.406, 0.236],
   [3.16, 0.842, 0.455, 0.379],
@@ -24,13 +24,165 @@ const glazing = [
   [5.901, 1.225, 0.793, 0.424],
   [6.201, 1.179, 0.855, 0.441],
 ]
-function pane(x: number, v: number): P {
+export function pane(x: number, v: number): P {
   const [high, low, width] = section(glazing, x)
   const angle = (v - 0.5) * Math.PI
   return [x, low + (high - low) * Math.cos(angle) ** 0.76, width * Math.sin(angle)]
 }
+// The hood, cockpit lining and outer shoulder all terminate on these
+// stations. Keep all three at the same resolution across the sill.
+export const front = glazing[0][0]
+export const back = glazing.at(-1)![0]
+export const hoodSteps = 104
+
+export function cockpitTub(parent: T.Group, dark: T.Material, silver: T.Material) {
+  const { mesh, rod, block, tube } = workshop(parent)
+  const wall = paint('#353b3b', 0.68, 0.18)
+  const deck = paint('#282b29', 0.73, 0.14)
+  const floor = (x: number) => 0.094 + 0.109 * T.MathUtils.smoothstep(x, 4.36, 4.54)
+  for (const s of sides) {
+    // A folded return under each canopy rail and the inside wall down
+    // to the stepped floor. The front and rear footrests sit on the steps.
+    mesh(
+      grid(
+        hoodSteps,
+        4,
+        (u, v) => {
+          const x = front + (back - front) * u
+          const [, low, w] = section(glazing, x)
+          return [x, low - 0.025 + 0.016 * Math.sin(v * Math.PI), s * (w + 0.049 - v * 0.085), u, v]
+        },
+        s < 0,
+      ),
+      dark,
+    ).name = 'Sill return'
+    mesh(
+      grid(
+        hoodSteps,
+        5,
+        (u, v) => {
+          const x = front + (back - front) * u
+          const [, low, w] = section(glazing, x)
+          return [x, low - 0.025 + (floor(x) - low + 0.025) * v, s * (w - 0.036), u, v]
+        },
+        s < 0,
+      ),
+      wall,
+    ).name = 'Cockpit side wall'
+  }
+  mesh(
+    grid(
+      hoodSteps,
+      6,
+      (u, v) => {
+        const x = front + (back - front) * u
+        const w = section(glazing, x)[2]
+        return [x, floor(x), (w - 0.036) * (2 * v - 1), u, v]
+      },
+      true,
+    ),
+    deck,
+  ).name = 'Stepped cockpit floor'
+  for (const x of [front, back]) {
+    mesh(
+      grid(
+        46,
+        8,
+        (u, v) => {
+          const [, y, z] = pane(x, u)
+          return [x, floor(x) + (y - floor(x)) * v, z, u, v]
+        },
+        x === front,
+      ),
+      dark,
+    ).name = 'Cockpit bulkhead'
+  }
+  // Shelves close only the dead space ahead of the instruments and
+  // behind the aft seat. The occupants sit in open wells between them.
+  for (const [x0, x1] of [
+    [front, 3.212],
+    [5.59, back],
+  ]) {
+    mesh(
+      grid(
+        28,
+        6,
+        (u, v) => {
+          const x = x0 + (x1 - x0) * u
+          const [, low, w] = section(glazing, x)
+          return [x, low - 0.031, (w - 0.035) * (2 * v - 1), u, v]
+        },
+        true,
+      ),
+      dark,
+    )
+    const end = x0 === front ? x1 : x0
+    const [, low, w] = section(glazing, end)
+    block([end, (low - 0.024 + floor(end)) / 2, 0], [0.033, low - 0.024 - floor(end), 2 * w - 0.065], wall)
+  }
+  // Supports for the instrument housings and the console banks that
+  // were previously hidden below the single sheet spanning both tubs.
+  for (const [x, y] of [
+    [3.887, 0.412],
+    [5.283, 0.527],
+  ]) {
+    const base = floor(x)
+    block([x - 0.52, y + 0.092, 0], [0.18, 0.042, 0.52], dark, 0.01)
+    for (const s of sides) {
+      block([x - 0.52, (base + y + 0.09) / 2, 0.228 * s], [0.16, y + 0.09 - base, 0.06], wall)
+      block([x - 0.092, (base + y + 0.124) / 2, s * 0.31], [0.554, y + 0.124 - base, 0.138], wall)
+      block([x + 0.186, (base + y + 0.125) / 2, 0.149 * s], [0.089, y + 0.125 - base, 0.048], dark, 0.012)
+      block([x - 0.204, base + 0.024, 0.162 * s], [0.703, 0.048, 0.064], wall, 0.012)
+    }
+  }
+  // The aft of the two arches leans towards the pilot. Its centre
+  // post and diagonal stays bear on the full-width shear web below.
+  const base = floor(4.59)
+  block([4.592, (base + 0.608) / 2, 0], [0.137, 0.608 - base, 0.848], wall).name = 'Cockpit dividing web'
+  block([4.592, 0.589, 0], [0.158, 0.04, 0.847], dark)
+  block([4.592, 0.906, 0], [0.103, 0.638, 0.182], dark).name = 'Centre canopy post'
+  const arch = (u: number): P => {
+    const [x, y, z] = pane(4.67 - 0.053 * Math.sin(Math.PI * u), u)
+    return [x, y - 0.012, z * 0.979]
+  }
+  tube(
+    Array.from({ length: 47 }, (_, i) => arch(i / 46)),
+    0.016,
+    dark,
+  ).name = 'Arch tie'
+  for (const s of sides) {
+    rod([4.608, 0.589, 0.352 * s], [4.604, 0.814, 0.081 * s], 0.017, dark)
+    rod([4.606, 0.596, 0.365 * s], [4.661, 0.613, 0.427 * s], 0.026, dark)
+    for (const y of [0.633, 1.173]) rod([4.64, y, s * 0.065], [4.648, y, s * 0.065], 0.008, silver)
+  }
+}
+
+function rearStick(parent: T.Group, dark: T.Material, rubber: T.Material, silver: T.Material) {
+  // The F-4C had dual flight controls (T.O. 1F-4C-1, Fig. 1-5).
+  // Keep the observer's hands on the existing side controls.
+  const stick = new T.Group()
+  stick.name = 'Rear flight control stick'
+  parent.add(stick)
+  const { rod, block, oval } = workshop(stick)
+  block([5.051, 0.237, 0], [0.128, 0.077, 0.125], dark)
+  rod([5.036, 0.266, 0], [5.036, 0.292, 0], 0.058, silver, 0.054)
+  for (let i = 0; i < 5; i++) {
+    const y = 0.286 + 0.014 * i
+    const r = 0.055 - i * 0.006
+    rod([5.036, y, 0], [5.036, y + 0.014, 0], r, rubber, r - 0.01)
+  }
+  rod([5.036, 0.34, 0], [5.01, 0.616, 0], 0.018, dark, 0.014)
+  rod([5.01, 0.59, 0], [5.01, 0.608, 0], 0.026, silver, 0.024)
+  rod([5.01, 0.607, 0], [5.023, 0.699, 0], 0.021, rubber, 0.023, 22)
+  block([5.019, 0.705, 0], [0.056, 0.041, 0.06], rubber)
+  block([4.99, 0.668, 0], [0.014, 0.049, 0.016], silver, 0.006).rotation.z = -0.16
+  rod([5.046, 0.707, -0.01], [5.054, 0.707, -0.01], 0.011, silver)
+  oval([5.054, 0.707, -0.01], [0.006, 0.009, 0.009], rubber)
+  oval([5.02, 0.725, 0.014], [0.009, 0.007, 0.009], paint('#91372c'))
+}
+
 export function crewStations(parent: T.Group) {
-  const { mesh, tube, rod, block, oval } = workshop(parent)
+  const { mesh, tube, rod, oval } = workshop(parent)
   const dark = paint('#1c2221', 0.56),
     rubber = paint('#1a1918', 0.8, 0.04)
   const silver = paint('#9a988b', 0.32, 0.68),
@@ -42,7 +194,7 @@ export function crewStations(parent: T.Group) {
     opacity: 0.2,
   })
   const hood = mesh(
-    grid(104, 46, (u, v) => [...pane(2.4 + 3.801 * u, v), u, v], true),
+    grid(hoodSteps, 46, (u, v) => [...pane(front + (back - front) * u, v), u, v], true),
     glass,
   )
   hood.name = 'Perspex hood'
@@ -75,19 +227,8 @@ export function crewStations(parent: T.Group) {
       rod([x, y + 0.015, z], [x + 0.128, y + 0.036, z], 0.024, silver)
     }
   }
-  mesh(
-    grid(
-      52,
-      12,
-      (u, v) => {
-        const x = 2.48 + 3.68 * u
-        const [, base, width] = section(glazing, x)
-        return [x, base + 0.009 - 0.032 * Math.sin(Math.PI * v), width * (2 * v - 1), u, v]
-      },
-      true,
-    ),
-    dark,
-  )
+  cockpitTub(parent, dark, silver)
+  rearStick(parent, dark, rubber, silver)
   for (const [x, y] of [
     [3.887, 0.862],
     [5.283, 0.99],
@@ -119,7 +260,6 @@ export function crewStations(parent: T.Group) {
     }
     instruments(seat, kit, [-0.354, -0.216, 0], rear)
   }
-  block([4.592, 0.894, 0], [0.103, 0.586, 0.182], dark)
   for (const s of sides) oval([3.316, 0.776, s * 0.238], [0.014, 0.042, 0.076], silver)
 }
 
@@ -144,10 +284,15 @@ function bombPaint() {
   p.rect('#e7b53c', 0.266, 0, 0.082, 1.3)
   p.rect('#b58427', 0.343, 0, 0.008, 1.3)
   for (const x of [0.087, 1.45, 1.516, 1.79, 2.07]) p.joint(x, 0, x, 1.3, 0.006)
-  for (const y of [0.22, 0.88]) {
-    p.text('750 LB', 0.81, y, 0.05, '#e1ba64')
-    p.text('M117', 0.795, y + 0.074, 0.052, '#e1ba64')
-    p.line('#cfb26b', 0.664, y + 0.106, 0.945, y + 0.106, 0.008)
+  // The aft and circumferential axes both reverse on the far face.
+  for (const s of sides) {
+    p.c.save()
+    p.c.translate(0.805, s > 0 ? 0.22 : 1.08)
+    if (s < 0) p.c.rotate(Math.PI)
+    p.text('750 LB', 0.005, 0, 0.05, '#e1ba64')
+    p.text('M117', -0.01, 0.074, 0.052, '#e1ba64')
+    p.line('#cfb26b', -0.141, 0.106, 0.14, 0.106, 0.008)
+    p.c.restore()
   }
   return p.finish()
 }

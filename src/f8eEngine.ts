@@ -66,6 +66,9 @@ export function tailpipe(root: T.Group) {
   barrel(16.01, 16.01, 0.492, 0.462, steel)
   barrel(15.68, 16.01, 0.472, 0.462, seal, true)
   barrel(14.029, 15.68, 0.46, 0.474, liner, true)
+  // Return the liner inward around the forward edge of the inner leaves.
+  // Leave their aft ends free to move inside the outer barrel.
+  barrel(15.505, 15.538, 0.476, 0.457, steel, true)
   // Overlapping corrugated nozzle segments and the recessed liner.
   for (let i = 0; i < 24; i++) {
     const a = (tau * i) / 24
@@ -77,7 +80,15 @@ export function tailpipe(root: T.Group) {
           (u, v) => {
             const r = outside ? 0.518 - 0.024 * u : 0.464 - 0.033 * u
             const x = outside ? 15.669 + 0.32 * u : 15.524 + 0.432 * u
-            return [...point(x, r + 0.005 * sin(PI * v), a + 0.251 * v), u, v]
+            const step = tau / 24
+            // Stagger the seam of each inner leaf radially. The high edge
+            // slides behind the low edge of the next without coincident faces.
+            const seam = outside ? 0 : 0.003 * v
+            return [
+              ...point(x, r + 0.005 * sin(PI * v) + seam, a + (outside ? 0.251 : step + 0.008) * v),
+              u,
+              v,
+            ]
           },
           outside,
         ),

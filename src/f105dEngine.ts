@@ -61,6 +61,8 @@ export function jetPipe(root: T.Group) {
   const blue = paint('#57515a', 0.46, 0.63)
   const carbon = paint('#252523', 0.71, 0.32)
   const liner = paint('#443e38', 0.63, 0.43)
+  const support = paint('#554d43', 0.57, 0.54)
+  support.name = 'Flameholder supports'
   const dark = paint('#171717', 0.87, 0.11)
   const radial = (x: number, r: number, a: number): P => [x, r * cos(a), r * sin(a)]
   // Dark relief underneath the four leaves, visible through the gaps.
@@ -101,7 +103,12 @@ export function jetPipe(root: T.Group) {
       i % 4 ? liner : blue,
     )
     rod(radial(18.75, 0.532, a), radial(19.606, 0.431, a), 0.006, carbon, 0.005, 7)
-    if (i % 2 === 0) rod(radial(17.91, 0.123, a), radial(17.91, 0.53, a), 0.012, liner, 0.012, 8)
+    if (i % 2 === 0) {
+      // Seat the spokes on the forward face of each ring. Their flared
+      // outer feet bridge the annular gap and enter the J75 liner.
+      rod(radial(17.914, 0.123, a), radial(17.914, 0.526, a), 0.012, support, 0.012, 8)
+      rod(radial(17.914, 0.507, a), radial(17.914, 0.545, a), 0.015, support, 0.022, 10)
+    }
   }
   mesh(
     grid(4, 84, (u, v) => [...radial(17.81 + 1.052 * u, 0.54 - 0.003 * u, tau * v), u, v]),

@@ -1,6 +1,6 @@
 import { section } from './geometry'
 import { sheet } from './paint'
-import { crownV, keelV, sideV, wing } from './fw190Details'
+import { crownV, fuelAccess, keelV, sideV, wing } from './fw190Details'
 import { balkenkreuz, hakenkreuz, luftwaffeFinish, mottle, rlm } from './luftwaffe'
 import { deposit, footTraffic, gunResidue, runback } from './weathering'
 
@@ -203,17 +203,7 @@ export function fw190Body(s: number) {
     })
     polyline(p, outline)
   }
-  // MG 17 troughs over the cowl and the hinged gun deck cover.
-  const trough = range(0.92, 1.8, 16)
-  polygon(p, '#2b302c', [
-    ...trough.map((x) => [x, crownV(x) + 0.09]),
-    ...[...trough].reverse().map((x) => [x, crownV(x) + 0.135]),
-  ])
-  polyline(
-    p,
-    trough.map((x) => [x, crownV(x) + 0.138]),
-    0.0025,
-  )
+  // Hinged gun deck behind the formed MG 17 channels.
   polyline(
     p,
     range(1.8, 2.9, 12).map((x) => [x, sideV(x, 0.45)]),
@@ -255,15 +245,25 @@ export function fw190Body(s: number) {
     )
   for (const x of [5.3, 5.8, 6.8]) rivets(x, crownV(x) + 0.04, x, keelV(x) - 0.04, 0.05, 0.003)
   if (s > 0) {
-    // Radio hatch, hand hold and the fuel filler with its C3 triangle.
+    // Keep the radio access on the port side.
     const top = sideV(4.95, 0.08)
     panel(4.95, top, 0.45, sideV(4.95, -0.3) - top, 0.03)
-    const fx = 4.1,
-      fy = sideV(fx, 0.22)
-    p.disk('#303431', fx, fy, 0.035)
-    p.disk('#606660', fx, fy, 0.026)
-    p.path(rlm.yellow, `M${fx - 0.06} ${fy + 0.055} h.12 l-.06 .1Z`)
-    text('C3', fx, fy + 0.1, 0.03, black)
+  } else {
+    for (const { x, y, litres } of fuelAccess) {
+      const bottom = sideV(x, y + 0.077)
+      const triangle = (colour: string, w: number, inset: number) => {
+        polygon(p, colour, [
+          [x - w, bottom - inset],
+          [x + w, bottom - inset],
+          [x, bottom - inset - w * 1.72],
+        ])
+      }
+      triangle(white, 0.066, 0)
+      triangle('#425b72', 0.06, 0.003)
+      triangle(rlm.yellow, 0.049, 0.009)
+      text('87', x, bottom - 0.018, 0.031, black, 0.85, true)
+      text(litres + ' l', x, bottom + 0.021, 0.016, black, 0.9, true)
+    }
   }
   // Markings: the Kommandeur's double chevron, the cross and the bar of
   // the II. Gruppe, reading the same way on both sides.
@@ -286,7 +286,7 @@ export function fw190Body(s: number) {
     [2.28, keelV(2.28) - 0.09, 0.135, 0.48],
     [3.15, keelV(3.15) - 0.1, 0.16, 0],
   ])
-  gunResidue(p, s, 1.82, sideV(1.82, 0.69), 0.025, 0.5)
+  gunResidue(p, s, 1.622, crownV(1.622) + 0.116, 0.025, 0.5)
   for (const x of [1.0, 1.3, 1.6]) runback(p, x, keelV(x) - 0.14, 0.6, 0.05)
   for (let i = 0; i < 80; i++) {
     const x = 0.6 + random() * 7.7

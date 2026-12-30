@@ -4,7 +4,8 @@ import { grid, paint, workshop, type P } from './geometry'
 
 // Pilot's view, in millimetres from the upper left. One dial drawing
 // drives the printed fascia, the turned bezel and the recessed glass.
-type Kind = 'scale' | 'altimeter' | 'horizon' | 'heading' | 'turn' | 'scope' | 'climb' | 'clock'
+type Kind =
+  'scale' | 'altimeter' | 'horizon' | 'heading' | 'turn' | 'scope' | 'climb' | 'clock' | 'oxygen' | 'duplex'
 type Dial = [x: number, y: number, radius: number, label: string, value: number, limit: number, kind?: Kind]
 export const dimensions = {
   raf: [512, 256],
@@ -145,20 +146,23 @@ const layouts: Record<Cockpit, Dial[]> = {
     [424, 120, 22, '', 0.3, 12, 'clock'],
     [488, 124, 28, 'Liter', 0.71, 400],
   ],
-  // Fw 190 A-1: ammunition counters above, then speed and height, turn
-  // and AFN 2, repeater compass, boost and rpm, pitch, fuel and engine.
+  // A-1 handbook, sheet II 09, drawing 8-190.000-6203. Main arc 1–6,
+  // clock on the upper casting, then auxiliary instruments 7, 8, 11,
+  // 12 (propeller pitch), 14 and 15 on the lower panel.
   fw190: [
-    [78, 112, 36, 'km/h', 0.46, 750],
-    [78, 196, 34, 'km', 0.27, 10, 'altimeter'],
-    [166, 112, 30, 'Wende', 0.5, 0, 'turn'],
-    [166, 196, 28, 'AFN', 0.5, 10],
-    [262, 152, 42, '', 0.58, 0, 'heading'],
-    [358, 112, 34, 'ata', 0.55, 2.5],
-    [358, 196, 34, 'U/min', 0.64, 30],
-    [446, 106, 26, '', 0.35, 12, 'clock'],
-    [446, 188, 28, 'Liter', 0.7, 300],
-    [514, 106, 24, 'kg/cm²', 0.45, 10],
-    [514, 184, 24, '°C', 0.6, 120],
+    [59, 139, 39, 'km', 0.27, 10, 'altimeter'],
+    [141, 104, 39, 'km/h', 0.57, 750],
+    [232, 104, 39, 'Wende', 0.5, 0, 'turn'],
+    [322, 104, 39, '', 0.58, 0, 'heading'],
+    [413, 104, 39, 'ata', 0.55, 2],
+    [501, 139, 39, 'U/min ×100', 0.7, 30],
+    [394, 32, 25, '', 0.35, 12, 'clock'],
+    [149, 203, 27, 'kg/cm²', 0.43, 10, 'duplex'],
+    [214, 203, 27, '°C', 0.6, 120],
+    [347, 203, 27, 'Liter', 0.7, 300],
+    [412, 203, 27, '', 0.14, 12, 'clock'],
+    [488, 216, 22, '', 0.5, 0, 'oxygen'],
+    [511, 267, 22, 'atü', 0.76, 200],
   ],
   // P-51D: manifold pressure, clock and suction at the left, the six-dial
   // blind-flying group with the remote compass below, then rpm and the
@@ -259,6 +263,38 @@ export function face(ctx: Pen, [x, y, r, name, value, limit, kind = 'scale']: Di
     for (let j = -15; j <= 15; j++) {
       ctx.fillStyle = '#b6ea9218'
       ctx.fillRect(-Math.sqrt(1000 - 4 * j * j), 2 * j, 2 * Math.sqrt(1000 - 4 * j * j), 0.34)
+    }
+  } else if (kind === 'oxygen') {
+    // Flow monitor, with the striped flag visible through its window.
+    disk(ctx, 0, 0, 30, '#686d69')
+    disk(ctx, 0, 0, 27, '#111411')
+    ctx.save()
+    ctx.rotate(-0.3)
+    for (let i = -1; i <= 1; i++) {
+      ctx.fillStyle = ivory
+      ctx.fillRect(-18, i * 9 - 2, 36, 4)
+    }
+    ctx.restore()
+  } else if (kind === 'duplex') {
+    // The A-1 uses a single housing for fuel and lubricant pressure.
+    label(ctx, name, 0, 0, 5)
+    for (const s of [-1, 1]) {
+      const head = s > 0 ? 'Öl' : 'Kraftst.'
+      label(ctx, head, 0, s * 9, 5)
+      for (let j = 0; j <= 10; j++) {
+        const a = (j - 5) * 0.215
+        if (j % 2 === 0) label(ctx, String(s > 0 ? j : j / 5), 23 * Math.sin(a), s * 23 * Math.cos(a), 4.8)
+        ctx.save()
+        ctx.rotate(-s * a)
+        ctx.fillStyle = ivory
+        ctx.fillRect(-0.45, s * 28, 0.9, s * 5)
+        ctx.restore()
+      }
+      ctx.save()
+      ctx.rotate(s > 0 ? -0.22 : -0.35)
+      ctx.fillStyle = ivory
+      ctx.fillRect(-0.7, s * 5, 1.4, s * 25)
+      ctx.restore()
     }
   } else if (kind === 'horizon') {
     ctx.save()
@@ -499,21 +535,102 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
     plate(384, 8, w - 396, h - 38)
     for (const [j, material] of [red, amber, green].entries()) light(410 + 44 * j, h - 46, material)
   } else if (service === 'fw190') {
-    // Twin SZKK 2 round counters for the fuselage MG 17s sit on the upper panel.
-    plate(14, 8, w - 28, 50, '#2c302f')
-    for (const [j, x] of [196, 328].entries()) {
-      c.fillStyle = '#0c0d0d'
-      c.fillRect(x, 16, 36, 34)
-      for (let k = 0; k < 9; k++) {
-        c.fillStyle = k < 6 ? ivory : '#b9483a'
-        c.fillRect(x + 4, 19 + k * 3.4, k % 3 ? 7 : 12, 0.9)
+    // Upper casting with a single four-window ammunition counter to
+    // the left of the offset Revi. The clock sits on its right.
+    const facet = (points: number[][], color: string) => {
+      for (const brush of [c, finish]) {
+        brush.beginPath()
+        for (const [x, y] of points) brush.lineTo(x, y)
+        brush.closePath()
+        brush.fillStyle = brush === c ? color : '#929b45'
+        brush.fill()
       }
-      c.fillStyle = ivory
-      c.fillRect(x + 22, 24 + j * 4, 9, 14)
-      label(c, 'MG 17', x + 18 + (j ? 56 : -56), 33, 7)
+      c.lineWidth = 1.6
+      c.strokeStyle = '#151716'
+      c.stroke()
     }
-    plate(14, 64, w - 28, 168, '#303433')
-    for (const [j, material] of [red, amber, green].entries()) light(410 + 48 * j, h - 30, material)
+    facet(
+      [
+        [68, 59],
+        [111, 3],
+        [448, 3],
+        [487, 59],
+      ],
+      '#2c302f',
+    )
+    plate(143, 5, 111, 51, '#343835')
+    for (const x of [161, 183, 213, 235]) {
+      c.fillStyle = '#0c0d0d'
+      c.fillRect(x - 5, 13, 10, 37)
+      c.fillStyle = ivory
+      c.fillRect(x - 2.5, 17, 5, 31)
+      for (let j = 0; j < 9; j++) {
+        c.fillStyle = j < 7 ? ivory : '#b9483a'
+        c.fillRect(x - 12, 16 + j * 4, j % 2 ? 4 : 6, 0.85)
+      }
+      screw(x, 9, 1.85)
+    }
+    plate(282, 5, 74, 51)
+    light(319, 45, red)
+    // Raised central bank with the two outer scales set lower.
+    facet(
+      [
+        [6, 146],
+        [68, 61],
+        [487, 61],
+        [554, 146],
+        [529, 187],
+        [412, 151],
+        [148, 151],
+        [31, 187],
+      ],
+      '#303433',
+    )
+    for (const [x, y] of [
+      [85, 73],
+      [476, 73],
+      [19, 147],
+      [541, 147],
+    ])
+      screw(x, y)
+    plate(46, 81, 27, 11)
+    label(c, 'Stau', 59, 86, 5)
+    // The lower board leaves knee clearance beneath the pressure and
+    // fuel groups. The separate magneto and radio switches are on the
+    // consoles. No outer MG FF counter is fitted on this aircraft.
+    facet(
+      [
+        [6, 188],
+        [94, 188],
+        [122, 162],
+        [444, 162],
+        [460, 188],
+        [554, 188],
+        [554, 291],
+        [478, 291],
+        [438, 239],
+        [112, 239],
+        [83, 291],
+        [6, 291],
+      ],
+      '#333735',
+    )
+    plate(110, 170, 338, 66)
+    label(c, 'Rest', 262, 188, 7)
+    light(288, 188, red)
+    plate(259, 203, 42, 23)
+    for (const x of [270, 291]) light(x, 214, green)
+    plate(18, 204, 67, 45)
+    label(c, 'Fahrwerk', 51, 215, 7)
+    rod(at(51, 233, 0), at(51, 233, 15), 11, rubber, 10, 18)
+    label(c, 'Brandhahn', 52, 261, 8)
+    rod(at(35, 278, 2), at(68, 278, 3), 5, steel)
+    rod(at(48, 278, 4), at(63, 278, 12), 6, red)
+    label(c, 'Vorn', 522, 203, 7)
+    rod(at(535, 215, 0), at(535, 215, 12), 7, steel, 6, 6)
+    rod(at(535, 215, 11), at(535, 211, 24), 2, rubber)
+    label(c, 'Hinten', 522, 229, 7)
+    label(c, 'O₂', 545, 268, 9)
   } else if (service === 'p38') {
     plate(14, 8, 309, 265, '#313333')
     plate(326, 8, 241, 265)
@@ -548,14 +665,14 @@ export function dashboard(parent: T.Group, service: Cockpit, rear = false): T.Gr
     vpaf: ['ПВД', 'КИСЛ.', 'СВЕТ', 'ФОРСАЖ', 'РЛС', 'ТОПЛ.'],
     bf110: ['Zündung 1', 'Zündung 2', 'Funk', 'Pitot', 'Kraftstoff', 'Netz'],
     bf109: ['Zündung', 'Licht', 'Funk', 'Pitot', 'Pumpe', 'Netz'],
-    fw190: ['Zündung', 'Funk', 'Licht', 'Pitot', 'Pumpe', 'Netz'],
+    fw190: [],
     p38: ['IGN L', 'IGN R', 'BATTERY', 'GEN L', 'GEN R', 'LIGHTS'],
     p51: ['IGNITION', 'BATTERY', 'GEN', 'GUNS', 'LIGHTS', 'PITOT'],
   }[service]
   const strip = jet || service === 'p38' || service === 'bf110' ? w - 32 : service === 'raf' ? 308 : 350
   const left = service === 'raf' ? 88 : 16
   const top = service === 'raf' ? 207 : service === 'p38' ? 267 : h - 58
-  plate(left, top, strip, h - top - 7)
+  if (legend.length) plate(left, top, strip, h - top - 7)
   for (const [i, name] of legend.entries()) {
     const x = left + ((i + 0.5) * strip) / 6,
       y = top + (h - top) * 0.56

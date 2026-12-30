@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { grid, paint, section, workshop, type P } from './geometry'
-import { bodyUV, migBody, migFin, migTail, migWing } from './mig21Paint'
+import { bodyUV, migBody, migFin, migKeel, migTail, migWing } from './mig21Paint'
 import { cockpit, externalStores, fuselage, hull, sill, surface } from './mig21Details'
 
 const tau = Math.PI * 2
@@ -31,12 +31,12 @@ const fin = [
 ]
 // Ventral fin by depth below the intake axis.
 const keelFin = [
-  [-0.54, 9.52, 12.4, 0, 0.024],
-  [-0.6, 9.6, 12.15, 0, 0.023],
-  [-0.73, 9.787, 11.67, 0, 0.02],
-  [-0.83, 9.92, 11.17, 0, 0.018],
-  [-0.92, 10.03, 10.67, 0, 0.015],
-  [-0.94, 10.05, 10.2, 0, 0.012],
+  [0.54, 9.52, 12.4, 0, 0.024],
+  [0.6, 9.6, 12.15, 0, 0.023],
+  [0.73, 9.787, 11.67, 0, 0.02],
+  [0.83, 9.92, 11.17, 0, 0.018],
+  [0.92, 10.03, 10.67, 0, 0.015],
+  [0.94, 10.05, 10.2, 0, 0.012],
 ]
 // Cosine spacing keeps a rolled leading edge and a sharp trailing edge.
 function foil(u: number, rows: number[][], span: number, face: number) {
@@ -198,19 +198,31 @@ function surfaces(root: T.Group) {
       ),
       rudder[i],
     ).name = 'Fin and rudder'
+    const keel = migKeel(s)
+    const panel = (u: number, depth: number, face: number): [number, number, number, number, number] => {
+      const [x, z] = foil(u, keelFin, depth, face)
+      return [x, -depth, z, (x - 9.46) / 3, (depth - 0.48) / 0.5]
+    }
     mesh(
-      grid(
-        30,
-        16,
-        (u, v) => {
-          const y = -0.54 - 0.4 * v
-          const [x, z] = foil(u, keelFin, y, s)
-          return [x, y, z, (x - 8.6) / 5.8, 0.97]
-        },
-        s > 0,
-      ),
-      rudder[i],
+      grid(30, 16, (u, v) => panel(u, 0.54 + 0.4 * v, s), s > 0),
+      keel,
     ).name = 'Ventral fin'
+    // The aft fuselage rises above the nominal root plane. Continue the
+    // flanks into the belly and close the short bottom edge with a shoe.
+    mesh(
+      grid(30, 1, (u, v) => panel(u, 0.5 + 0.04 * v, s), s > 0),
+      keel,
+    )
+    if (s > 0)
+      mesh(
+        grid(30, 4, (u, v) => {
+          const pt = panel(u, 0.94, 2 * v - 1)
+          pt[1] -= 0.007 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v)
+          pt[4] += v * 0.035
+          return pt
+        }),
+        keel,
+      )
     for (const face of [1, -1]) {
       const skin = migWing(s, face > 0)
       mesh(

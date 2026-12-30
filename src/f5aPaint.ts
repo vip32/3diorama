@@ -1,7 +1,7 @@
 import { sheet } from './paint'
 import { section } from './geometry'
 import { wing, tail, fin } from './f5aShape'
-import { deposit, footTraffic, gunResidue, runback } from './weathering'
+import { deposit, footTraffic, runback } from './weathering'
 
 type Sheet = ReturnType<typeof sheet>
 const olive = '#59603a',
@@ -96,13 +96,13 @@ export function freedomBody(s: number) {
   const { rect, rivets, profile, joint, panel, text } = p
   rect(olive, 0, 0, 14, 2.75)
   mask(p, dark, 'M1 0 H3.8 C3.78 .9 2.8 1.2 2.99 1.46 S2.25 1.71 2.54 2.05 H1Z')
-  mask(
-    p,
-    sand,
+  // Keep the side patterns asymmetric below the guns. The upper spray
+  // line from the nose to the rear canopy bow crosses both half skins.
+  const flank =
     s > 0
-      ? 'M2.31 2.1 C2.22 1.62 3.09 1.73 2.98 1.4 S3.66 1.11 3.82 1.45 C4.04 1.85 3.47 2 4.23 1.75 C4.84 1.5 4.49 1.02 4.08 1.02 Q4 .36 4.52 0 H6.85 C6.58 .45 5.96 .7 6.05 1.3 S5.58 1.6 5.64 2.08Z'
-      : 'M2.15 2.13 C2.19 1.66 2.9 1.89 2.65 1.41 L2.1 .53 H5.1 C5.25 .91 4.37 1.21 4.94 1.56 S5.87 1.76 6.09 2.12Z',
-  )
+      ? 'M2.31 2.1 C2.22 1.62 3.09 1.73 2.98 1.4 S3.66 1.11 3.82 1.45 C4.04 1.85 3.47 2 4.23 1.75 C4.84 1.5 4.49 1.02 4.08 1.02'
+      : 'M2.15 2.13 C2.19 1.66 2.9 1.89 2.65 1.41 C2.87 1.32 3.13 1.13 3.46 1.15 S3.91 1.23 4.08 1.02'
+  mask(p, sand, flank + ' Q4 .36 4.52 0 H6.85 C6.58 .45 5.96 .7 6.05 1.3 S5.58 1.6 5.64 2.08Z')
   mask(p, dark, 'M3.55 2.11 Q4.56 1.13 4.95 2.07Z')
   mask(
     p,
@@ -203,7 +203,20 @@ export function freedomBody(s: number) {
   for (let i = 0; i < 3; i++)
     p.line(ink, 4.512, 1.814 + 0.013 * i, 4.721 - 0.016 * i, 1.814 + 0.013 * i, 0.006)
   for (let i = 0; i < 100; i++) p.wear(6.14 + p.random() * 0.15, 1.3 + p.random() * 0.36, 0.51)
-  gunResidue(p, s, 2.57, 1.227, 0.055, 0.48)
+  // Follow the rising cheek aft of the two recessed gun mouths.
+  deposit(
+    p,
+    s,
+    [
+      [2.38, 1.384, 0.022, 0],
+      [2.433, 1.374, 0.031, 0.48],
+      [2.67, 1.326, 0.042, 0.29],
+      [2.94, 1.235, 0.05, 0.19],
+      [3.17, 1.143, 0.053, 0.105],
+      [3.6, 0.982, 0.061, 0],
+    ],
+    { kind: 'gunResidue', colour: [30, 26, 22] },
+  )
   deposit(p, s, [
     [11.77, 2.21, 0.04, 0],
     [12.28, 2.151, 0.087, 0.33],

@@ -32,6 +32,7 @@ export const end = 10.76
 export const sheetHeight = 2.45
 export const { hull, sideV, crownV, keelV, skin } = loft(nacelle, [], [], 1.095)
 
+export const rudderTab = { hinge: 11.265, bottom: 0.2, top: 0.679 }
 // Height, LE, TE and half thickness. The hinge is at station 423.6.
 // Both broad counterbalances sweep back *under* the horizontal tail.
 export const vertical = [

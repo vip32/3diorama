@@ -9,7 +9,8 @@ import { deflateSync } from 'three/addons/libs/fflate.module.js'
 import { mountLoadouts } from '../src/loadouts'
 import { transferStride } from '../src/occlusion'
 import { bombFit, rackName } from '../src/bf110Stores'
-import { chord, span, tailSpan } from '../src/bf110WingShape'
+import { wings } from '../src/bf110Wings'
+import { chord, height, hinge, span, tailSpan } from '../src/bf110WingShape'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
@@ -17,6 +18,16 @@ test('Bf 110 C crew face opposite directions beneath an unbroken hood', () => {
   const root = new Group()
   cockpit(root)
   root.updateMatrixWorld(true)
+  assert(!root.getObjectByName('Padded head rests'))
+  for (const [name, y, z] of [
+    ['Compass repeater and loop bearing', 0.487, 0.205],
+    ['Blind approach indicator', 0.625, -0.049],
+  ] as const) {
+    const display = root.getObjectByName(name) as Mesh
+    assert(display instanceof Mesh)
+    const ray = new Raycaster(new Vector3(4.44, y, z), new Vector3(1, 0, 0))
+    assert(ray.intersectObject(display).length > 0)
+  }
   const hood = root.getObjectByName('Perspex hood') as Mesh
   assert(!Array.isArray(hood.material))
   hood.material.side = DoubleSide
@@ -95,4 +106,25 @@ test('Bf 110 C planform retains 16.25 m span and 38.4 square metres', () => {
   let area = 0
   for (let i = 0; i < 2000; i++) area += (chord((span * (i + 0.5)) / 2000) * 2 * span) / 2000
   assert(Math.abs(area - 38.4) < 0.02)
+})
+
+test('Bf 110 C balances are seated aft of each hinge with the weights below and forward', () => {
+  const root = new Group()
+  wings(root)
+  const m = root.getObjectByName('Aileron mass balances') as Mesh
+  const v = m.geometry.attributes.position
+  for (const s of [-1, 1])
+    for (const z of [5.29, 7.205]) {
+      const pivot = hinge(z)
+      let seated = false,
+        counterweight = 0
+      for (let i = 0; i < v.count; i++) {
+        if (Math.abs(v.getZ(i) - z * s) > 0.06) continue
+        const x = v.getX(i)
+        const gap = height(x, z, -1) - v.getY(i)
+        if (x > pivot + 0.04 && gap <= 0) seated = true
+        if (x < pivot - 0.11 && gap > 0.1) counterweight++
+      }
+      assert(seated && counterweight > 60)
+    }
 })

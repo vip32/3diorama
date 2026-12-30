@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { foil, wing } from './f5aShape'
 import { assemble } from './flightKit'
 import { grid, paint, section, workshop, type P } from './geometry'
 import { sheet } from './paint'
@@ -85,7 +86,7 @@ function aluminium() {
     p.c.translate(0, v)
     p.c.scale(1, s)
     p.path('#9e402b', 'M.848 0L.878 -.012 V-.006H.934V.006H.878V.012Z')
-    p.text('FWD', 0.983, 0.012, 0.033, '#9b3824', 0.83)
+    p.text('FWD', 0.983, 0.012, 0.033, '#9b3824', 0.83, s < 0)
     rect('#383c36', 0.885, -0.176, 0.079, 0.077)
     for (let i = 0; i < 5; i++) rect('#d0cfc3', 0.887, -0.17 + i * 0.014, 0.075, 0.005)
     rect('#9e3222', 1.22, 0.013, 0.162, 0.237)
@@ -139,6 +140,7 @@ export function externalStores(root: T.Group) {
     silver = aluminium(),
     green = drab(),
     pylon = pylonPaint()
+  pylon.name = 'Wing pylons'
   function body(parent: T.Group, rows: number[][], x: number, y: number, z: number, mat: T.Material) {
     const len = rows.at(-1)![0]
     return workshop(parent).mesh(
@@ -165,19 +167,38 @@ export function externalStores(root: T.Group) {
       const y = outer ? -0.692 : -0.629
       const front = outer ? 8.636 : 8.247
       const rail = y + (outer ? 0.193 : 0.136)
-      // Swept pylons with rounded fronts and visible sway braces.
+      // Set the rounded shoulder behind the local swept edge and into
+      // the lower skin. Keep the rack station and the sway braces fixed.
+      const shoulder = section(wing, Math.abs(z))[0] + 0.087
+      function top(t: number, span: number) {
+        const [le, te] = section(wing, Math.abs(span))
+        const x = shoulder + (9.952 - shoulder) * t
+        const phase = Math.acos(1 - (2 * (x - le)) / (te - le)) / PI
+        return foil(wing, Math.abs(span), phase, -1)[1] + 0.008
+      }
+      const width = (a: number) => 0.066 * sin(a) * (1 + 0.36 * cos(a))
       mesh(
-        grid(17, 30, (u, v) => {
+        grid(
+          24,
+          4,
+          (u, v) => {
+            const t = (1 - cos(u * PI)) / 2
+            const span = z + width(u * PI) * (2 * v - 1)
+            return [shoulder + (9.952 - shoulder) * t, top(t, span), span, t, 0]
+          },
+          true,
+        ),
+        pylon,
+      )
+      mesh(
+        grid(23, 48, (u, v) => {
           const a = tau * v
-          const leading = front - 0.558 * u + 0.132 * u * u
+          const t = (1 - cos(a)) / 2
+          const leading = front - 0.558 * u + 0.132 * u * u + (shoulder - front) * (1 - u) ** 3
           const trailing = 9.952 - 0.267 * u
-          return [
-            leading + (trailing - leading) * (1 - cos(a)) * 0.5,
-            -0.153 + u * (rail + 0.172),
-            z + 0.066 * sin(a) * (1 + 0.36 * cos(a)),
-            (1 - cos(a)) * 0.5,
-            u,
-          ]
+          const span = z + width(a)
+          const y = top(t, span)
+          return [leading + (trailing - leading) * t, y + u * (rail + 0.019 - y), span, t, u]
         }),
         pylon,
       )

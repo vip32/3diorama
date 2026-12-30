@@ -26,6 +26,12 @@ const spread = (u: number) => (1 - cos(u * PI)) * 0.5
 
 const finWidth = (t: number, h: number) => h * sqrt(max(0, 4 * t * (1 - t))) * (1.23 - 0.63 * t)
 
+// Symmetric section yawed three degrees to port at the leading edge.
+// Fair the offset into the straight fuselage and long dorsal fillet.
+function finCentre(x: number, y: number) {
+  return (11.15 - x) * Math.tan(PI / 60) * T.MathUtils.smootherstep(y, 0.63, 1.65)
+}
+
 function airframe(root: T.Group) {
   const { mesh } = workshop(root)
   const elevators = sides.map((f) => stabilizer(f > 0))
@@ -78,7 +84,7 @@ function airframe(root: T.Group) {
           const [a, b, h] = section(fin, y)
           const t = spread(u)
           const x = a + (b - a) * t
-          const z = s * finWidth(t, h)
+          const z = finCentre(x, y) + s * finWidth(t, h)
           return [x, y, z, (x - 7.2) / 4.8, (3.22 - y) / 3.5]
         },
         s < 0,
@@ -196,7 +202,7 @@ function propeller(root: T.Group) {
         true,
       ),
       mat,
-    ).name = 'Hamilton Standard blade'
+    ).name = 'Aeroproducts blade'
   }
 }
 
@@ -331,7 +337,7 @@ function aerials(root: T.Group) {
     amber = paint('#dda049', 0.24, 0.14)
   const boomY = 2.91
   const [leading] = section(fin, boomY)
-  const boom = (d: number): P => [leading - d, boomY, 0]
+  const boom = (d: number): P => [leading - d, boomY, finCentre(leading, boomY)]
   // About 45 pixels from socket to tip at 59 px/m. The forward
   // section is bare metal and necks down twice before the rounded end.
   rod(boom(-0.051), boom(0.035), 0.029, steel, 0.019)
@@ -343,15 +349,16 @@ function aerials(root: T.Group) {
   rod(boom(0.677), boom(0.755), 0.0085, steel, 0.006)
   oval(boom(0.755), [0.007, 0.006, 0.006], steel)
 
-  // The aft eye and forward feed-through are on the centreline. The
+  // The aft eye follows the fin. Keep the forward feed on centre. The
   // wire clears the dorsal fairing and ends behind the swept blade.
   const lugY = boomY - 0.052
   const [lip] = section(fin, lugY)
   const [deck] = section(body, 5.673)
-  const eye: P = [lip - 0.036, lugY, 0],
+  const lugZ = finCentre(lip, lugY)
+  const eye: P = [lip - 0.036, lugY, lugZ],
     foot: P = [5.673, deck, 0]
   const end: P = [foot[0] + 0.039, deck + 0.057, 0]
-  block([lip + 0.002, lugY, 0], [0.072, 0.037, 0.019], steel, 0.009)
+  block([lip + 0.002, lugY, lugZ], [0.072, 0.037, 0.019], steel, 0.009)
   mesh(new T.TorusGeometry(0.015, 0.005, 8, 18), steel, eye)
   rod(foot, [foot[0], deck + 0.019, 0], 0.037, steel, 0.029)
   tube([[foot[0], deck + 0.012, 0], [foot[0] + 0.009, deck + 0.036, 0], end], 0.014, black)
@@ -370,16 +377,18 @@ function aerials(root: T.Group) {
 
   // The fin cap carries a beacon ahead of the rudder balance. Two
   // short static dischargers trail the rudder, facing aft.
-  rod([10.806, 3.073, 0], [10.806, 3.17, 0], 0.082, grey, 0.072, 28)
-  rod([10.806, 3.164, 0], [10.806, 3.184, 0], 0.073, steel, 0.071, 28)
-  oval([10.806, 3.184, 0], [0.06, 0.062, 0.06], paint('#981816', 0.18, 0.18))
+  const capZ = finCentre(10.806, 3.143)
+  rod([10.806, 3.073, capZ], [10.806, 3.17, capZ], 0.082, grey, 0.072, 28)
+  rod([10.806, 3.164, capZ], [10.806, 3.184, capZ], 0.073, steel, 0.071, 28)
+  oval([10.806, 3.184, capZ], [0.06, 0.062, 0.06], paint('#981816', 0.18, 0.18))
   for (const [y, reach] of [
     [2.796, 0.2],
     [2.312, 0.153],
   ]) {
     const [, x] = section(fin, y)
-    rod([x - 0.024, y, 0], [x + 0.026, y - 0.005, 0], 0.009, steel, 0.006)
-    rod([x + 0.022, y - 0.004, 0], [x + reach, y - 0.055, 0], 0.0042, black, 0.0026, 9)
+    const z = finCentre(x, y)
+    rod([x - 0.024, y, z], [x + 0.026, y - 0.005, z], 0.009, steel, 0.006)
+    rod([x + 0.022, y - 0.004, z], [x + reach, y - 0.055, z], 0.0042, black, 0.0026, 9)
   }
   for (const [y, lens] of [
     [2.477, amber],
@@ -389,8 +398,8 @@ function aerials(root: T.Group) {
     const [le, te, h] = section(fin, y)
     const z = finWidth((x - le) / (te - le), h)
     for (const s of sides) {
-      oval([x, y, s * z], [0.059, 0.033, 0.011], steel)
-      oval([x - 0.006, y, s * (z + 0.006)], [0.045, 0.025, 0.014], lens)
+      oval([x, y, finCentre(x, y) + s * z], [0.059, 0.033, 0.011], steel)
+      oval([x - 0.006, y, finCentre(x - 0.006, y) + s * (z + 0.006)], [0.045, 0.025, 0.014], lens)
     }
   }
 
@@ -544,10 +553,20 @@ function fittings(parts: T.Group) {
     dark,
   )
   rod([11.684, -0.209, 0], [11.626, -0.234, 0], 0.026, dark, 0.009)
-  // Probe on the outboard starboard leading edge.
-  const y = foil(wing, 0, 5.54, 1)[1]
-  rod([2.653, y, -5.54], [3.12, y, -5.54], 0.017, steel, 0.025)
-  rod([2.49, y, -5.54], [2.661, y, -5.54], 0.006, steel)
+  // Cutaway item 58, a short L-shaped pitot under the outer starboard
+  // panel, clear of the last rack. Its foot follows the lower skin.
+  const spanStation = 6.32
+  const [x, y] = foil(wing, 0.195, spanStation, -1)
+  const z = -spanStation
+  oval([x, y, z], [0.091, 0.014, 0.052], white)
+  for (const dx of [-0.059, 0.059]) rod([x + dx, y - 0.016, z], [x + dx, y, z], 0.007, steel, 0.007, 8)
+  const foot: P = [x, y + 0.006, z]
+  const elbow: P = [x - 0.034, y - 0.161, z]
+  rod(foot, elbow, 0.031, white, 0.018)
+  oval(elbow, [0.024, 0.021, 0.019], steel)
+  rod(elbow, [x - 0.192, elbow[1], z], 0.018, steel, 0.013)
+  rod([x - 0.184, elbow[1], z], [x - 0.339, elbow[1], z], 0.008, steel, 0.006)
+  rod([x - 0.34, elbow[1], z], [x - 0.337, elbow[1], z], 0.004, dark)
 }
 
 // The long AD-6 centre rack rises aft from the oil-cooler outlet. Its
@@ -602,9 +621,14 @@ export function stores(root: T.Group) {
   shell.rect('#5c593d', 0, 0, 2.4, 0.95)
   for (const x of [0.817, 1.613]) shell.joint(x, 0, x, 0.95)
   shell.rect('#dbab34', 0.242, 0, 0.048, 0.95)
-  for (const y of [0.205, 0.681]) {
-    shell.text('BOMB   GP', 1.168, y, 0.042, '#d7ad50', 1.3, y > 0.4)
-    shell.text('500 LB', 1.168, y + 0.06, 0.032, '#d7ad50', 1.16, y > 0.4)
+  for (const reverse of [false, true]) {
+    // At -Z both axes reverse. Rotate the two lines as one stencil.
+    shell.c.save()
+    shell.c.translate(1.168, reverse ? 0.7125 : 0.2375)
+    if (reverse) shell.c.rotate(PI)
+    shell.text('BOMB   GP', 0, -0.003, 0.042, '#d7ad50', 1.3)
+    shell.text('500 LB', 0, 0.057, 0.032, '#d7ad50', 1.16)
+    shell.c.restore()
   }
   const bomb = shell.finish(0.447)
   const tankSheet = sheet(3.811, 2.336, 313, 1966)

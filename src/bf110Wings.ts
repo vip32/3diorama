@@ -334,7 +334,9 @@ function radiator(parts: T.Group, s: number, f: Finish, finish: T.Material) {
   }
 }
 function fittings(parts: T.Group, f: Finish) {
-  const { rod, oval } = workshop(parts)
+  const { rod, oval, block } = workshop(parts)
+  const balance = f.pale.clone()
+  balance.name = 'Aileron mass balances'
   // Early T-shaped pressure head slung under the starboard wing.
   const x = 3.809,
     z = 6.586,
@@ -360,6 +362,26 @@ function fittings(parts: T.Group, f: Finish) {
       oval([x - 0.054, h, s * z], [0.157, 0.034, 0.027], f.pale)
       rod([x - 0.064, h - 0.023, s * z], [x + 0.094, h - 0.02, s * z], 0.012, f.steel)
       rod([x + 0.094, h - 0.02, s * z], [x + 0.104, height(x + 0.104, z, -1) + 0.003, s * z], 0.009, f.pale)
+    }
+    // Two G48 locations per panel on the C underside assembly drawing.
+    // Keep the low hinges and pushrod distinct from the balance arms.
+    for (const z of [5.29, 7.205]) {
+      const pivot = hinge(z)
+      const x = pivot + 0.102
+      const y = height(x, z, -1)
+      const centre: P = [pivot - 0.157, y - 0.192, s * z]
+      const foot: P = [x, y - 0.014, s * z]
+      block(foot, [0.105, 0.04, 0.067], balance, 0.009)
+      for (const dx of [-0.038, 0.038])
+        rod([x + dx, y - 0.032, s * z], [x + dx, y - 0.038, s * z], 0.007, f.steel, 0.007, 6)
+      const arm = block(
+        [(x + centre[0]) / 2, (foot[1] + centre[1]) / 2, s * z],
+        [Math.hypot(x - centre[0], foot[1] - centre[1]), 0.04, 0.029],
+        balance,
+        0.008,
+      )
+      arm.rotation.z = Math.atan2(foot[1] - centre[1], x - centre[0])
+      oval(centre, [0.099, 0.046, 0.044], balance)
     }
     const at = 6.513
     const pivot = hinge(at)

@@ -97,6 +97,13 @@ const roof = [
   [4.6, 0.815],
   [4.63, 0.806],
 ]
+// The A-1 service sheet identifies the side and grade. Positions of the
+// two hand holes are estimated from the early short-nose A-2 stencil plan.
+export const fuelAccess = [
+  { x: 2.532, y: 0.275, litres: 232 },
+  { x: 4.109, y: 0.316, litres: 292 },
+]
+
 export const opening = [2.9, 4.63]
 export const length = 8.8
 

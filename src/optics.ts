@@ -229,6 +229,55 @@ function perspex(sky: T.Texture, probe: T.CubeCamera, wingSurface: number) {
   })
 }
 
+// BMW 801 C/D handbook p. 42. A stationary photograph integrates the
+// geared fan over the same shutter interval as the three propeller blades.
+function fanExposure(blades: T.Object3D) {
+  const film = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    toneMapped: false,
+    uniforms: { sweep: { value: 0 }, illumination: { value: 1 } },
+    vertexShader: `
+      varying vec2 plane;
+      void main(){
+        plane=position.yz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 plane;
+      uniform float sweep,illumination;
+      // Integrated angular coverage of a periodic train of projected
+      // blades. Include complete passages, even at long exposure times.
+      float integrated(float angle,float pitch,float width){
+        float x=angle+.5*width;
+        return floor(x/pitch)*width+min(width,mod(x,pitch));
+      }
+      void main(){
+        float pitch=6.28318530718/12.;
+        float angle=atan(plane.y,plane.x);
+        float chord=.075*cos(.6)+.010*sin(.6);
+        float width=min(pitch,2.*asin(chord/(2.*length(plane))));
+        float covered=integrated(angle+sweep,pitch,width)-integrated(angle-sweep,pitch,width);
+        float alpha=clamp(covered/(2.*sweep),0.,1.);
+        gl_FragColor=vec4(vec3(.029,.033,.031)*illumination,alpha);
+      }`,
+  })
+  const annulus = new T.Mesh(new T.RingGeometry(0.13, 0.38, 96).rotateY(Math.PI / 2), film)
+  annulus.name = 'Cooling fan exposure'
+  annulus.position.x = 0.622
+  // Exclude the transparent annulus from tap focus. The stopped vanes
+  // remain part of the unmodified GLB and the opaque path-traced scene.
+  annulus.raycast = () => {}
+  blades.parent!.add(annulus)
+  return (state: Settings, illumination: number) => {
+    film.uniforms.sweep.value = (3.2 * state.rpm * Math.PI) / (60 * state.shutter)
+    film.uniforms.illumination.value = illumination
+    blades.visible = !state.blur
+    annulus.visible = state.blur
+  }
+}
+
 function propellerExposure(blades: T.Object3D, prop: Propeller) {
   // A local shaft frame pairs the blades and spinner even on a twin.
   const aircraft = blades.parent!
@@ -271,6 +320,8 @@ export function optics(aircraft: T.Group, sky: T.Texture, probe: T.CubeCamera, m
       if (part.name === 'Propeller') rotors.push(part)
     })
     for (const blades of rotors) exposures.push(propellerExposure(blades, prop))
+    const fan = aircraft.getObjectByName('BMW 801 cooling fan')
+    if (fan) exposures.push(fanExposure(fan))
   }
   return (state: Settings, sun: T.Vector3, day: number, warmth: number, sunlight: T.Color) => {
     const { weather } = state

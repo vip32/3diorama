@@ -5,6 +5,17 @@ import { section, type P } from './geometry'
 // and plan (89.8 px/m across the span) on the 2200 px drawing.
 export const length = 16.606
 export const opening = [1.212, 3.994]
+// Gun fairing start and centre height on each cheek.
+export const guns = [
+  [2.8, -0.413],
+  [2.98, -0.181],
+]
+// NAVWEPS 01-45HHD-1, Fig. 1-2 and Catapult Provisions. The pin
+// locations are estimates. The aft socket sits to port of the hook.
+export const sockets = [
+  { name: 'Catapult pin', x: 5.593, z: 0 },
+  { name: 'Holdback pin', x: 11.449, z: 0.238 },
+]
 const rails = [
   [1.212, 0.245],
   [1.56, 0.26],
@@ -74,7 +85,24 @@ export function skin(x: number, y: number) {
 export function canopy(x: number, v: number): P {
   return at(x, angle(x, sill(x)) * (2 * v - 1), 1)
 }
+export function belly(x: number, z: number) {
+  const [, bottom, width, , waist, , low] = section(body, x)
+  return waist + (bottom - waist) * (1 - (abs(z) / width) ** (2 / low)) ** (low / 2)
+}
 export function shell(x: number, v: number, s: number, open: boolean): P {
   const start = open ? angle(x, sill(x)) : 0
-  return at(x, start + (PI - start) * v, s)
+  const p = at(x, start + (PI - start) * v, s)
+  // Carry the underlying skin behind the new cheek and belly recesses.
+  if (open) {
+    for (const [front, cy] of guns) {
+      const d = ((x - front - 0.191) / 0.145) ** 2 + ((p[1] - cy) / 0.044) ** 2
+      p[2] -= s * 0.027 * Math.min(1, Math.max(0, 1.32 - d))
+    }
+  } else if (p[1] < -0.5) {
+    for (const socket of sockets) {
+      const d = ((x - socket.x) / 0.123) ** 4 + ((p[2] - socket.z) / 0.068) ** 4
+      p[1] += 0.05 * Math.min(1, Math.max(0, 1.55 - d))
+    }
+  }
+  return p
 }

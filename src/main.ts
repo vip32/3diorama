@@ -14,6 +14,7 @@ import {
   Camera,
   ArrowLeft,
   ArrowUpRight,
+  ArrowDown,
   SlidersHorizontal,
   RotateCcw,
   ChevronDown,
@@ -90,6 +91,7 @@ const icons = {
   ArrowLeft,
   SlidersHorizontal,
   ArrowUpRight,
+  ArrowDown,
   RotateCcw,
   ChevronDown,
   Sun,
@@ -362,9 +364,15 @@ function selectFilm(style: FilmStyle) {
   syncPanel?.()
 }
 const loadout = el<HTMLSelectElement>('loadout')
+const verticalLoad = el<HTMLInputElement>('verticalLoad')
+verticalLoad.onchange = () => {
+  viewer?.setVerticalLoad(verticalLoad.checked)
+  syncDock()
+}
 const savedLoadouts = new Map<Model['id'], number>()
 function selectLoadout(index: number) {
   const fit = loadouts[model.id]?.[index]
+  el('verticalLoadRow').hidden = model.id !== 'ch47a' || fit?.id === 'empty'
   if (fit) {
     viewer?.setLoadout(index)
     loadout.selectedIndex = index
@@ -1036,7 +1044,10 @@ const tabs = Array.from(el('tabs').querySelectorAll<HTMLButtonElement>('[role=ta
 function syncDock() {
   const dirty: Record<DockTab, boolean> = {
     sky: edits.anyEdited(skyKeys),
-    aircraft: edits.anyEdited(aircraftKeys) || loadout.selectedIndex > 0,
+    aircraft:
+      edits.anyEdited(aircraftKeys) ||
+      loadout.selectedIndex > 0 ||
+      (model.id === 'ch47a' && !verticalLoad.checked),
     crew: crewEdited,
     look:
       state.film !== model.defaults.film ||
@@ -1257,6 +1268,10 @@ const resetters: Record<DockTab, () => void> = {
     update(false, 'keepView')
   },
   aircraft() {
+    if (model.id === 'ch47a' && !verticalLoad.checked) {
+      verticalLoad.checked = true
+      viewer?.setVerticalLoad(true)
+    }
     if (loadout.selectedIndex > 0) {
       clearFocus()
       selectLoadout(0)
