@@ -551,8 +551,8 @@ export const models: Model[] = [
     era: '1969–70',
     badge: 'usaf',
     article:
-      'With its cabin doors slid aft, 68-16237 flies over the rice fields near Núi Bà Đen. D Troop, 3rd Squadron, 4th Cavalry called these troop carriers “slicks”. Two crewmen face outboard beside the transmission, behind the pilot and copilot.',
-    note: 'Photographs show 237 as a slick. Its nose insignia and blade tips draw on 224 and 217. Both gunship studies add two M134 miniguns and 14 rockets in two M158 pods. Bushranger also pairs two M60s at each door, as flown by No. 9 Squadron RAAF. Both fits are hypothetical for 237. Crew, terrain and flight are illustrative.',
+      'D Troop, 3rd Squadron, 4th Cavalry photographed 68-16237 near Núi Bà Đen with its cabin doors slid aft. On these troop carriers, known as “slicks”, removing the narrow hinged panels ahead of the sliding doors widened the opening to 92 inches.',
+    note: 'Only the open slick is documented for 237. The closed transport seats the door crew on the bench. Both gunship studies add two M134 miniguns and 14 rockets in two M158 pods. Bushranger also pairs two M60s at each door, as flown by No. 9 Squadron RAAF. The nose insignia and blade tips draw on 224 and 217. Window proportions, track depths, crew and setting are interpreted.',
     reference: [
       'D Troop photographs of 68-16237',
       'https://www.centaursinvietnam.org/WarStories/WarDiscussions/D_CentaurAircraftPhotos.html#uh1h6816237nemeyer',
@@ -562,7 +562,7 @@ export const models: Model[] = [
     length: 16.176,
     rotors: { diameter: 14.71, exposure: rotorExposure },
     engine: 'Lycoming T53-L-13 turboshaft',
-    configuration: 'Four crew, two door stations',
+    configuration: 'Pilot, copilot, crew chief and gunner',
     build: buildHuey,
     file: 'Bell-UH-1H-Iroquois',
     occlusion: 'uh1h.bin',

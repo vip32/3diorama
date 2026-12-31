@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { assemble, flightKit, type FlightKit } from './flightKit'
 import { helmet, setHeadgear } from './uh1hHelmet'
-import { seatedBody } from './seatedBody'
+import { seatedBody, type RestingHands } from './seatedBody'
 import { crewIdentity, defaultCrewPose, type CrewPose, type CrewStation } from './crew'
 import { assembleSkin, type Grip } from './crewContacts'
 import { doorStation } from './uh1hDoors'
@@ -31,7 +31,14 @@ function mm([x, y, z]: P): P {
   return [x * 1000, y * 1000, z * 1000]
 }
 
-function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, RigSide], prone: boolean) {
+function legs(
+  parent: T.Group,
+  k: FlightKit,
+  cabin: boolean,
+  limbs: [RigSide, RigSide],
+  prone: boolean,
+  bench?: number,
+) {
   const { cloth, leather, rubber } = k
   const parts = new T.Group()
   const { block, rod, tube, mesh } = workshop(parts)
@@ -40,10 +47,11 @@ function legs(parent: T.Group, k: FlightKit, cabin: boolean, limbs: [RigSide, Ri
   const support = cabin ? doorStation.foot : pedal
   const extended = cabin && k.aircraft === 'ch47a'
   const heel = extended ? 78 : cabin ? -310 : -532
-  const floor = extended ? -930 : cabin ? 740 - doorStation.position(1)[1] * 1000 : ground
+  const floor = extended ? -930 : cabin ? 740 - (bench ?? doorStation.position(1)[1]) * 1000 : ground
   const dx = heel - support.x * 1000,
     dy = floor - support.y * 1000
-  const tilt = extended ? 0 : Math.atan2(dy, dx) - Math.asin((support.radius * 1000) / Math.hypot(dx, dy))
+  const tilt =
+    extended || bench ? 0 : Math.atan2(dy, dx) - Math.asin((support.radius * 1000) / Math.hypot(dx, dy))
   for (const s of sides) {
     const z = 122 * s
     const shoe = (forward: number, up: number, across = 0): P => [
@@ -282,7 +290,7 @@ export function airman(
   kit: FlightKit,
   cabin: boolean,
   name: CrewStation,
-  grip?: (side: number) => Grip,
+  grip?: ((side: number) => Grip) | (RestingHands & { seatHeight: number }),
 ) {
   const pilot = new T.Group()
   pilot.name = name
@@ -293,7 +301,8 @@ export function airman(
   const grips = grip ?? ((side: number) => (cabin ? doorStation.grip(side) : side < 0 ? cyclic : collective))
   const { limbs, shirt, cuffs } = seatedBody(pilot, k, identity, name, cabin, grips)
   const head = helmet(pilot, k, identity)
-  const trousers = legs(pilot, k, cabin, limbs, name === 'Flight engineer')
+  const bench = typeof grip === 'object' ? grip.seatHeight : undefined
+  const trousers = legs(pilot, k, cabin, limbs, name === 'Flight engineer', bench)
   const rig: CharacterRig = createCharacterRig({
     pelvis: new T.Vector3(0, 0.067, 0),
     lumbar: new T.Vector3(0, 0.161, 0),
@@ -305,7 +314,7 @@ export function airman(
       const helmet = joints[trunk.head]
       const clearance =
         k.aircraft === 'uh1h'
-          ? 2.025 - (cabin ? doorStation.position(1)[1] : height)
+          ? 2.025 - (bench ?? (cabin ? doorStation.position(1)[1] : height))
           : k.aircraft === 'ah1g'
             ? 0.8
             : 1.04

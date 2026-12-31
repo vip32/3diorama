@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
-import { Box3, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+import { Box3, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
 import { buildHuey } from '../src/uh1h'
 import { crewLimits, crewRange, defaultCrewPose, type CrewStation } from '../src/crew'
 import { aircraftCrew } from '../src/crewPortrait'
+import { lightingFits, prepareLoadouts } from '../src/loadouts'
 import { rotorExposure } from '../src/uh1hRotors'
 import { traceGeometry } from '../src/traceGeometry'
-import { aft } from '../src/uh1hShape'
+import { aft, doorPost, join, opening } from '../src/uh1hShape'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
@@ -135,6 +136,131 @@ function checkSeat(member: ReturnType<ReturnType<typeof aircraftCrew>>, mount?: 
   }
 }
 
+function checkCabinDoors(aircraft: Group) {
+  const fits = lightingFits('uh1h')!
+  const select = prepareLoadouts(aircraft, fits)
+  // Bind once, as in the viewer. Changing seats must retarget the same controls.
+  const member = aircraftCrew(aircraft, 'uh1h')
+  const glass = aircraft.getObjectByName('Perspex hood')
+  assert(glass instanceof Mesh)
+  const parked = glass.geometry
+  for (const id of ['slick', 'closed', 'slick']) {
+    const closed = id === 'closed'
+    const index = fits.findIndex((fit) => fit.id === id)
+    assert(index >= 0, id)
+    select(index)
+    aircraft.updateMatrixWorld(true)
+    const surfaces: Mesh[] = []
+    const crew = new Set<Group>()
+    const mounts: string[] = []
+    aircraft.traverseVisible((part) => {
+      if (part instanceof Mesh) surfaces.push(part)
+      if (part instanceof Group && part.userData.crew) crew.add(part)
+      if (/M23 and M60D|twin M60s|gunship stores/.test(part.name)) mounts.push(part.name)
+    })
+    assert.equal(crew.size, 4)
+    assert.deepEqual(mounts.sort(), closed ? [] : ['Port M23 and M60D', 'Starboard M23 and M60D'])
+    for (const name of ['Pilot', 'Copilot', 'Crew chief', 'Door gunner'] as const) {
+      const { person } = member(name)
+      assert(crew.has(person), id + ' selected a hidden ' + name)
+      if (name === 'Crew chief' || name === 'Door gunner') {
+        const seat = person.getWorldPosition(new Vector3())
+        assert(closed ? seat.x > 2.85 && seat.x < 3.28 : seat.x > 3.5, name + ' seat')
+        assert.equal(Math.sign(seat.z), name === 'Door gunner' ? 1 : -1)
+      }
+    }
+
+    // Broadside probes stop before the far wall. Check both the foremost
+    // surface and the clear sheet, which has its own reflection pass.
+    for (const s of [-1, 1]) {
+      const ray = (x: number, y: number) =>
+        new Raycaster(new Vector3(x, y, 1.5 * s), new Vector3(0, 0, -s), 0, 0.84)
+      const probe = (x: number, y: number, expected?: string) => {
+        const hits = ray(x, y).intersectObjects(surfaces, false)
+        const label = `${id} ${s > 0 ? 'port' : 'starboard'} at ${x}, ${y}`
+        assert.equal(hits[0]?.object.name, expected, label)
+        const panes = hits.filter((hit) => hit.object === glass)
+        assert.equal(panes.length, expected === glass.name ? 1 : 0, label + ' glass')
+        if (panes.length) assert(panes[0].face!.normal.z * s > 0.9, label + ' reversed pane')
+        return hits[0]
+      }
+      // Forward triangle, descending pane and fixed upper light.
+      probe(1.25, 1.43, glass.name)
+      probe(1.55, 1.56, glass.name)
+      probe(1.55, 1.956, glass.name)
+      probe(1.15, 1.63, 'Worn canopy enamel')
+      probe(1.36, 1.58, 'Crew door pressed returns and hinges')
+      probe(1.57, 1.893, 'Crew door latches and hinge pins')
+      probe(1.955, 1.55, 'Fixed pillar behind crew door')
+      probe(2.26, 0.97, closed ? 'Hinged forward cabin panel' : undefined)
+      for (const x of [2.26, 2.8, 3.835]) probe(x, 1.54, closed ? glass.name : undefined)
+      // The wider sliding-door light is forward on the port side.
+      if (closed) {
+        probe(s > 0 ? 3.517 : 3.385, 1.54, 'Centaur sliding door')
+        probe(s > 0 ? 3.385 : 3.517, 1.54, glass.name)
+        // Measure the actual skins 10 mm either side of each seam. Stay
+        // between the guide slots, hinge pins and external latch fittings.
+        for (const y of [0.83, 1.02, 1.46, 1.855]) {
+          const width = (x: number, skin: string): number => s * probe(x, y, skin).point.z
+          const pillar = width(opening - 0.01, 'Fixed pillar behind crew door')
+          const hinge = width(opening + 0.01, 'Hinged forward cabin panel')
+          const post = width(doorPost - 0.01, 'Hinged forward cabin panel')
+          const front = width(doorPost + 0.01, 'Centaur sliding door')
+          const rear = width(join - 0.01, 'Centaur sliding door')
+          const shell = width(join + 0.01, 'Riveted belly and aft shell')
+          const label = `${s > 0 ? 'port' : 'starboard'} at y=${y}`
+          assert(Math.abs(hinge - pillar) < 0.012, 'FS 74 step ' + label)
+          assert(Math.abs(front - post) < 0.007, 'FS 92 step ' + label)
+          assert(Math.abs(rear - shell) < 0.025, 'FS 166 step ' + label)
+          if (y === 1.02) {
+            const peak = width(3.24, 'Centaur sliding door')
+            assert(Math.abs(peak - 1.27) < 0.01, 'BL 50 half-breadth ' + label)
+            assert(peak - (front + rear) / 2 > 0.05, 'flat lower panel ' + label)
+          }
+          // Look into the aft seal from both quarters. End the ray just
+          // inside the wall so an interior bulkhead cannot hide a gap.
+          const seam = new Vector3(join - 0.002, y, (s * (rear + shell)) / 2)
+          for (const dx of [-1, 0, 1]) {
+            const dir = new Vector3(dx, 0, -s).normalize()
+            const sight = new Raycaster(seam.clone().addScaledVector(dir, -0.06), dir, 0, 0.11)
+            assert(sight.intersectObjects(surfaces, false).length, 'open aft seam ' + label)
+          }
+        }
+        // Sight across the upper and lower channels with the sliders
+        // forward. Neither track may project from the surrounding skin.
+        for (const y of [1.556, 1.127]) {
+          // Look forward under the short bridge at the mouth, just
+          // above the folded link. The seal must close this sightline.
+          const h = y + 0.0095
+          const skin = ray(join + 0.004, h).intersectObjects(surfaces, false)[0].point
+          const aim = new Vector3(join, h, skin.z - s * 0.018)
+          const dir = new Vector3(-3.5, 0, -s).normalize()
+          const track = new Raycaster(aim.clone().addScaledVector(dir, -0.115), dir, 0, 0.16)
+          const first = track.intersectObjects(surfaces, false)[0]
+          assert(first && first.point.x > join - 0.005, 'daylight through guide socket at ' + [y, s])
+          for (const x of [4.88, 5.61, 6.03]) {
+            const depth = (h: number) => ray(x, y + h).intersectObjects(surfaces, false)[0].distance
+            // Interpolate across the slot to follow the changing slope
+            // of the skin as it curves down to meet the tail boom.
+            const lower = depth(-0.02)
+            const upper = depth(0.02)
+            for (const h of [-0.009, 0, 0.009]) {
+              const outside = lower + ((h + 0.02) / 0.04) * (upper - lower)
+              const recess = depth(h) - outside
+              assert(recess > 0.023 && recess < 0.03, 'track depth ' + recess + ' at ' + [x, y, s])
+            }
+          }
+        }
+      }
+      for (const x of [4.92, 5.73]) {
+        if (closed) assert.equal(ray(x, 1.54).intersectObject(glass).length, 0, 'ghost glazing aft')
+        else probe(x, 1.54, glass.name)
+      }
+    }
+    assert.equal(glass.geometry === parked, !closed, 'restore parked glazing')
+  }
+}
+
 test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every mesh', () => {
   const aircraft = buildHuey()
   aircraft.position.set(0, 0, 0)
@@ -228,4 +354,5 @@ test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every
       assert.deepEqual(head.position, center)
     }
   }
+  checkCabinDoors(aircraft)
 })

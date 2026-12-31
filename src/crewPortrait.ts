@@ -49,8 +49,7 @@ export function aircraftCrew(root: Group, id: string) {
       ? 'Flight helmet and sun visor'
       : 'Flying helmet and goggles'
   const updateBody = helicopter ? updateCrewBody : updateAviator
-  function bind(station: CrewStation) {
-    const person = root.getObjectByName(station) as Group
+  function bind(station: CrewStation, person: Group) {
     const head = person.getObjectByName(headName)!
     const door = station === 'Door gunner' || station === 'Crew chief'
     const side = station === 'Door gunner' || station === 'Copilot' ? 1 : -1
@@ -92,7 +91,7 @@ export function aircraftCrew(root: Group, id: string) {
         const across = new Vector3(0, 0, 1).transformDirection(person.matrixWorld)
         centre.addScaledVector(up, -0.071 * reach).addScaledVector(across, side * 0.022 * reach)
       }
-      const azimuth = side * (door ? 0.32 - 0.42 * reach : 0.57)
+      const azimuth = side * (person.userData.bench ? 1.24 : door ? 0.32 - 0.42 * reach : 0.57)
       const axis = new Vector3(-Math.cos(azimuth), door ? -0.035 + 0.155 * reach : 0.085, Math.sin(azimuth))
       axis.transformDirection(person.matrixWorld)
       return {
@@ -108,6 +107,16 @@ export function aircraftCrew(root: Group, id: string) {
     }
     return { person, apply, framing, direction }
   }
-  const slots = new Map(stationsFor(id).map((station) => [station, bind(station)]))
-  return (station: CrewStation) => slots.get(station)!
+  // The Huey has a second seated pose for each door crew member. Only
+  // the station's parent changes visibility when the cabin is closed.
+  const slots = new Map(
+    stationsFor(id).map((station) => [
+      station,
+      root.getObjectsByProperty('name', station).map((person) => bind(station, person as Group)),
+    ]),
+  )
+  return (station: CrewStation) => {
+    const positions = slots.get(station)!
+    return positions.find((slot) => slot.person.parent?.visible) ?? positions[0]
+  }
 }

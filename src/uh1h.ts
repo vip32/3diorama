@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { grid, paint, workshop, type P } from './geometry'
 import { assemble } from './flightKit'
-import { aft, crown, join, mix, noseStation, pan, sill } from './uh1hShape'
+import { crown, join, mix, noseStation, pan } from './uh1hShape'
 import { drab, shellPaint } from './uh1hPaint'
+import { sideSkins } from './uh1hSkins'
 import { rotors } from './uh1hRotors'
 import { tail } from './uh1hTail'
 import { powerplant } from './uh1hEngine'
@@ -33,56 +34,19 @@ export function shell(root: T.Group) {
       ),
       skin,
     )
-    mesh(
-      grid(
-        80,
-        100,
-        (u, v) => {
-          const x = mix(join, 6.572, u)
-          return [...aft(x, s, v), (x - 0.885) / 5.77, v]
-        },
-        s > 0,
-      ),
-      skin,
-    )
-    for (const x of [4.254, 4.876, 5.644, 6.233]) {
-      const at = (v: number) => aft(x, s, v)
-      tube(
-        Array.from({ length: 31 }, (_, i) => at(0.52 + i * 0.015)),
-        0.006,
-        blade,
-      )
-    }
-    // Jamb reinforcements wrap the lower longeron. The aft pair lie
-    // directly beneath the cabin track, ahead of the M23 mount.
-    for (const x of [2.26, 3.012, 3.336]) {
-      const [a, y, z] = pan(x, s, 0.86)
-      block([a, (sill + y) / 2, z], [0.104, sill - y + 0.016, 0.053], blade, 0.009)
-      for (const h of [y + 0.031, sill - 0.049])
-        rod([a, h, z + 0.019 * s], [a, h, z + 0.037 * s], 0.012, silver, 0.011, 6)
-    }
+    sideSkins(parts, s, skin)
     // TM 55-1520-210-10, 2-65. Each side has two coloured lights,
     // plus a white lens inboard of the upper one on the crown.
     const lens = paint(s > 0 ? '#ab211c' : '#186d4e', 0.19, 0.28)
     lens.name = (s > 0 ? 'Port' : 'Starboard') + ' upper and lower position lights'
-    oval([2.35, 2.14, s * 1.033], [0.133, 0.043, 0.083], blade)
-    oval([2.328, 2.14, 1.091 * s], [0.064, 0.034, 0.044], lens)
+    oval([2.35, 2.14, s * 1.033], [0.091, 0.038, 0.071], blade)
+    oval([2.303, 2.14, 1.087 * s], [0.039, 0.029, 0.031], lens)
     const [, y, z] = crown(2.35, s, 0.577)
     oval([2.35, y, z], [0.086, 0.027, 0.057], blade)
     oval([2.339, y + 0.019, z], [0.054, 0.027, 0.037], white)
-    const [, low, side] = pan(2.35, s, 0.873)
-    oval([2.35, low, side], [0.112, 0.048, 0.052], blade)
-    oval([2.326, low - 0.021, side + s * 0.037], [0.059, 0.028, 0.033], lens)
-    oval([6.094, 1.343, 0.723 * s], [0.14, 0.074, 0.035], blade)
-    tube(
-      [
-        [5.493, 1.391, 0.931 * s],
-        [5.774, 1.505, 1.033 * s],
-        [6.355, 1.521, 1.116 * s],
-      ],
-      0.009,
-      dark,
-    )
+    const [, low, side] = pan(1.979, s, 0.873)
+    oval([1.979, low, side], [0.079, 0.038, 0.046], blade)
+    oval([1.937, low - 0.009, side + s * 0.031], [0.035, 0.024, 0.026], lens)
     // Step and handhold alongside the transmission inspection platform.
     tube(
       [

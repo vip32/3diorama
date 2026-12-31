@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'vite'
 import { models } from '../src/models'
-import { lightingFile, loadouts } from '../src/loadouts'
+import { lightingFile, lightingFits } from '../src/loadouts'
 
 test('the offline viewer embeds the collection, photo gallery and opt-in tuning without the project writer', async () => {
   const bundle = await build({ logLevel: 'silent', build: { write: false } })
@@ -55,7 +55,7 @@ test('the offline viewer embeds the collection, photo gallery and opt-in tuning 
   const binaries = ['billows.bin', 'terrain.bin']
   for (const { id, occlusion } of models) {
     binaries.push(occlusion)
-    for (const fit of loadouts[id]?.slice(1) ?? []) binaries.push(lightingFile(id, fit))
+    for (const fit of lightingFits(id)?.slice(1) ?? []) binaries.push(lightingFile(id, fit))
   }
   for (const file of binaries) {
     const data = readFileSync('assets/' + file, 'base64')

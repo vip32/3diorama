@@ -1303,6 +1303,9 @@ export async function makeScene(
       if (!applyLoadout || index === loadoutIndex) return
       applyLoadout(index)
       loadoutIndex = index
+      if (model.id === 'uh1h' && stations) {
+        for (const seat of ['Crew chief', 'Door gunner'] as const) stations(seat).apply(crew.pose(seat))
+      }
       // Account for released bombs in automatic framing, preserving free orbit.
       updateOutline(bank.children[0])
       if (initial) frame()

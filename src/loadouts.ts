@@ -9,6 +9,8 @@ import { addF105Tanks } from './f105dTanks'
 import { addP51Tanks } from './p51Tanks'
 import { addHueyGunship } from './uh1hGunship'
 import { addTwinDoorGuns } from './uh1hTwins'
+import { cabinGlazing, closedSliders, openDoors } from './uh1hCargoDoors'
+import { transitCrew } from './uh1hTransit'
 import { inboardLaunchers } from './ah1gStores'
 import { supplyLoad, jeepLoad, recoveryLoad, coralLoad } from './ch47aCargo'
 import type { AircraftId } from './settings'
@@ -20,6 +22,7 @@ export interface Loadout {
   label: string
   hide?: (part: Object3D) => boolean
   add?: StoreBuilder | StoreBuilder[]
+  active?: (root: Group, on: boolean) => void
 }
 
 const named =
@@ -131,6 +134,23 @@ export const loadouts: Partial<Record<AircraftId, Loadout[]>> = {
   ],
 }
 
+// A closed Huey is a transport configuration. The door guns and
+// gunship feeds cross the openings, so this has its own lighting bake.
+export const transport: Loadout = {
+  id: 'closed',
+  label: 'Closed cabin · unarmed transport',
+  hide: named(openDoors, 'Open door stations', 'Port M23 and M60D', 'Starboard M23 and M60D'),
+  add(group, root) {
+    closedSliders(group, root)
+    transitCrew(group)
+  },
+  active: cabinGlazing,
+}
+
+export function lightingFits(id: AircraftId) {
+  return id === 'uh1h' ? [...loadouts.uh1h!, transport] : loadouts[id]
+}
+
 export function lightingFile(id: AircraftId, fit: Loadout) {
   return id + '-' + fit.id + '.bin'
 }
@@ -140,7 +160,10 @@ export async function loadLighting(
   { id, occlusion }: { id: AircraftId; occlusion: string },
   read: (file: string) => Promise<Uint8Array>,
 ) {
-  const alternates = loadouts[id]?.slice(1).map((fit) => lightingFile(id, fit)) ?? []
+  const alternates =
+    lightingFits(id)
+      ?.slice(1)
+      .map((fit) => lightingFile(id, fit)) ?? []
   const names = [occlusion, ...alternates]
   const data = await Promise.all(names.map(async (name) => [name, await read(name)] as const))
   const files = new Map(data)
@@ -187,6 +210,8 @@ export function prepareLoadouts(root: Group, choices: Loadout[]) {
     for (const part of hidden[index]) part.visible = false
     for (const group of additions[current]) group.visible = false
     for (const group of additions[index]) group.visible = true
+    choices[current].active?.(root, false)
+    choices[index].active?.(root, true)
     current = index
   }
 }
@@ -199,7 +224,7 @@ export function mountLoadouts(
   base: Uint8Array,
   read: (file: string) => Uint8Array,
 ) {
-  const choices = loadouts[id]
+  const choices = lightingFits(id)
   if (!choices) {
     applyOcclusion(root, base)
     return

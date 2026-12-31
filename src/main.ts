@@ -67,7 +67,7 @@ import { crewGaze } from './crewGaze'
 import { makeScene } from './scene'
 import { isJet } from './jetPower'
 import type { EnginePower } from './pistonPower'
-import { loadouts } from './loadouts'
+import { loadouts, transport } from './loadouts'
 import { aircraftInfo } from './aircraftInfo'
 import { panelEdits } from './panelEdits'
 import { dayPhase, sunHeight, timeAtElevation } from './sunPath'
@@ -198,7 +198,7 @@ function identify() {
   }
   for (const [id, value] of Object.entries(labels)) el(id).textContent = value
   const choices = loadouts[model.id] ?? []
-  el('loadoutRow').hidden = !choices.length
+  el('cabinDoorsRow').hidden = model.id !== 'uh1h'
   loadout.replaceChildren(...choices.map((fit) => new Option(fit.label, fit.id)))
   selectLoadout(savedLoadouts.get(model.id) ?? 0)
   el('powerRow').hidden = !model.views.exhaust
@@ -382,6 +382,9 @@ function selectFilm(style: FilmStyle) {
   syncPanel?.()
 }
 const loadout = el<HTMLSelectElement>('loadout')
+const cabinDoors = el<HTMLSelectElement>('cabinDoors')
+const closedCabin = () => model.id === 'uh1h' && cabinDoors.value === 'closed'
+const fitIndex = (index: number) => (closedCabin() ? loadouts.uh1h!.length : index)
 const enginePower = el<HTMLSelectElement>('enginePower')
 const savedPower = new Map<Model['id'], EnginePower>()
 function selectPower(power: EnginePower) {
@@ -402,16 +405,18 @@ verticalLoad.onchange = () => {
 }
 const savedLoadouts = new Map<Model['id'], number>()
 function selectLoadout(index: number) {
-  const fit = loadouts[model.id]?.[index]
+  const fit = closedCabin() ? transport : loadouts[model.id]?.[index]
+  el('loadoutRow').hidden = !fit || closedCabin()
+  el('cabinHint').hidden = !closedCabin()
   el('verticalLoadRow').hidden = model.id !== 'ch47a' || fit?.id === 'empty'
   if (fit) {
-    viewer?.setLoadout(index)
+    viewer?.setLoadout(fitIndex(index))
     loadout.selectedIndex = index
     savedLoadouts.set(model.id, index)
   }
   updateInfo(model, fit?.label)
 }
-loadout.onchange = () => {
+loadout.onchange = cabinDoors.onchange = () => {
   clearFocus()
   selectLoadout(loadout.selectedIndex)
   syncDock()
@@ -1078,6 +1083,7 @@ function syncDock() {
     aircraft:
       edits.anyEdited(aircraftKeys) ||
       loadout.selectedIndex > 0 ||
+      closedCabin() ||
       enginePower.value !== 'cruise' ||
       (model.id === 'ch47a' && !verticalLoad.checked),
     crew: crewEdited,
@@ -1300,11 +1306,13 @@ const resetters: Record<DockTab, () => void> = {
     update(false, 'keepView')
   },
   aircraft() {
+    const closed = closedCabin()
+    if (closed) cabinDoors.value = 'open'
     if (model.id === 'ch47a' && !verticalLoad.checked) {
       verticalLoad.checked = true
       viewer?.setVerticalLoad(true)
     }
-    if (loadout.selectedIndex > 0) {
+    if (loadout.selectedIndex > 0 || closed) {
       clearFocus()
       selectLoadout(0)
     }
@@ -1643,7 +1651,7 @@ function startViewer() {
       if (import.meta.env.DEV) performance.mark('diorama-model-ready')
       viewer = scene
       syncCrew()
-      if (loadout.selectedIndex > 0) viewer.setLoadout(loadout.selectedIndex)
+      if (loadout.selectedIndex > 0 || closedCabin()) viewer.setLoadout(fitIndex(loadout.selectedIndex))
       if (model.views.exhaust) viewer.setEnginePower(enginePower.value as EnginePower)
       el('renderChoice').hidden = !viewer.canTrace
       layout()

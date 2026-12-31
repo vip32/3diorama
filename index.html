@@ -307,10 +307,21 @@
                 </button>
               </div>
               <div id="slot-pose"></div>
+              <div class="row" id="cabinDoorsRow" hidden>
+                <i data-lucide="panel-right"></i><label for="cabinDoors">Cabin doors</label>
+                <span class="grow"></span>
+                <select id="cabinDoors">
+                  <option value="open">Open</option>
+                  <option value="closed">Closed · transport</option>
+                </select>
+              </div>
               <div class="row" id="loadoutRow" hidden>
                 <i data-lucide="plane"></i><label for="loadout">Loadout</label><span class="grow"></span>
                 <select id="loadout"></select>
               </div>
+              <p class="hint" id="cabinHint" hidden>
+                The crew chief and gunner ride on the bench. Reopen the doors to restore the previous loadout.
+              </p>
               <div class="row" id="powerRow" hidden>
                 <i data-lucide="wind"></i><label for="enginePower">Engine power</label
                 ><span class="grow"></span>

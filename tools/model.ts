@@ -7,7 +7,7 @@ import { deflateSync } from 'three/addons/libs/fflate.module.js'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { skinMap, slopeScale } from '../src/skin'
 import { models } from '../src/models'
-import { lightingFile, loadouts, prepareLoadouts } from '../src/loadouts'
+import { lightingFile, lightingFits, prepareLoadouts } from '../src/loadouts'
 import { bakeOcclusion, bakeLoadout } from './occlusion'
 import { applyOcclusion, solidParts, transferSize, transferStride } from '../src/occlusion'
 import assert from 'node:assert/strict'
@@ -99,7 +99,7 @@ for (const model of targets) {
   const aircraft = model.build()
   const patchesOnly = process.argv[3] === '--loadouts'
   const ao = patchesOnly ? await readFile('assets/' + model.occlusion) : bakeOcclusion(aircraft)
-  const choices = loadouts[model.id]
+  const choices = lightingFits(model.id)
   if (patchesOnly) {
     assert(choices, 'No alternate loadouts for ' + model.id)
     assert.equal(ao.length, transferSize(solidParts(aircraft)), 'Rebuild the base model first')

@@ -6,6 +6,10 @@ import { isJet, type FlightKit } from './flightKit'
 import { assembleSkin, fitTorso, grasp, type Grip } from './crewContacts'
 import type { RigSide } from './characterRig'
 
+export interface RestingHands {
+  hand(parts: T.Group, kit: FlightKit, side: number, elbow: T.Vector3, arm: RigSide): ReturnType<typeof grasp>
+}
+
 // Bind the clothing, fingers and elbows to the same contact points.
 // Station builders supply the restraints, foot positions and headroom.
 export function seatedBody(
@@ -14,7 +18,7 @@ export function seatedBody(
   identity: number,
   station: CrewStation,
   rear: boolean,
-  grip: (side: number) => Grip,
+  grip: ((side: number) => Grip) | RestingHands,
 ) {
   const upright = helicopterCrew(k.aircraft)
   const suit = new T.Group(),
@@ -44,11 +48,13 @@ export function seatedBody(
     }
   }
   flightSuit(suit, sleeves, { ...k, skin }, rear, station, (side, elbow) => {
-    const handle = grip(side)
     const index = side < 0 ? 0 : 1
     const arm = limbs[index]
     const start = sleeves.children.length
-    const contact = grasp(sleeves, k, handle, side, elbow, arm)
+    const contact =
+      typeof grip === 'function'
+        ? grasp(sleeves, k, grip(side), side, elbow, arm)
+        : grip.hand(sleeves, k, side, elbow, arm)
     for (const piece of sleeves.children.slice(start)) {
       piece.userData.hand = true
       piece.userData.side = index
@@ -71,7 +77,7 @@ export function seatedBody(
   })
   if (upright) fitTorso(torso)
   const arms = new T.Group()
-  arms.name = 'Hands on controls'
+  arms.name = typeof grip === 'function' ? 'Hands on controls' : 'Hands on knees'
   pilot.add(arms)
   const cuffs = assembleSkin(arms, sleeves, (piece) => (piece.userData.hand ? 'hand' : 'forearm'))
   return { limbs, shirt, cuffs }

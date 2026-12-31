@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { assemble } from './flightKit'
 import { paint, workshop, type P } from './geometry'
+import { join, sliderPoint } from './uh1hShape'
 import { shell, skids } from './uh1h'
 import { armyKit } from './uh1hCrew'
 import { windows } from './uh1hGlazing'
@@ -194,8 +195,8 @@ export function recoveredHuey() {
   skids(root)
   const parts = new T.Group()
   const { rod, block, mesh } = workshop(parts)
-  block([2.643, 0.706, 0], [3.484, 0.072, 2.079], tread)
-  block([4.169, 1.434, 0], [0.113, 1.42, 2.046], green)
+  block([2.688, 0.706, 0], [3.574, 0.072, 2.079], tread)
+  block([join + 0.052, 1.434, 0], [0.113, 1.42, 2.046], green)
   block([0.974, 1.251, 0], [0.32, 0.306, 1.766], tread, 0.028)
   block([3.56, 1.546, 0], [0.879, 1.343, 0.894], green, 0.085)
   for (const s of [-1, 1]) {
@@ -210,15 +211,19 @@ export function recoveredHuey() {
       [4.924, 0.879, 0.014],
       [5.077, 1.078, 0.024],
     ]) {
-      const u = (x - 4.126) / 1.99,
-        v = (y - 0.705) / 1.422
-      const z = 1.17 - 0.066 * v + 0.022 * sin(PI * v) - 0.044 * u ** 3
-      const patch = mesh(new T.RingGeometry(r * 0.66, r, 9), steel, [x, y, s * (z + 0.002)])
-      patch.scale.y = 0.74
-      patch.rotation.z = x
-      const hole = mesh(new T.CircleGeometry(r * 0.69, 9), shadow, [x, y, s * (z + 0.0025)])
-      hole.scale.y = 0.74
-      hole.rotation.z = x
+      // Conform the damage to the doubly curved skin of the parked door.
+      function dent(disk: T.BufferGeometry, lift: number) {
+        const pos = disk.attributes.position
+        for (let i = 0; i < pos.count; i++) {
+          const u = pos.getX(i) * cos(x) - pos.getY(i) * sin(x)
+          const v = pos.getY(i) * cos(x) + pos.getX(i) * sin(x)
+          pos.setXYZ(i, ...sliderPoint(s, false, x - 4.126 + u, y + 0.74 * v, lift))
+        }
+        disk.computeVertexNormals()
+        return disk
+      }
+      mesh(dent(new T.RingGeometry(r * 0.66, r, 9), 0.002), steel)
+      mesh(dent(new T.CircleGeometry(r * 0.69, 9), 0.0025), shadow)
     }
     block([1.62, 0.897, s * 0.5], [0.061, 0.31, 0.287], tread, 0.014)
     block([3.56, 2.104, s * 0.481], [1.166, 0.164, 0.161], web, 0.053)

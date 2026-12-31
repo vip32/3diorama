@@ -72,6 +72,9 @@ export function cargo(root: T.Group, k: FlightKit) {
   canvas.name = 'Olive canvas troop seats'
   canvas.color.set('#596040')
   const liner = blankets()
+  const doorCrew = new T.Group()
+  doorCrew.name = 'Open door stations'
+  root.add(doorCrew)
   // Leave the bottom chin glazing clear ahead of the rudder pedals.
   mesh(
     grid(
@@ -140,7 +143,7 @@ export function cargo(root: T.Group, k: FlightKit) {
       ),
       ash,
     )
-    block([1.54, 0.776, 1.065 * s], [1.16, 0.116, 0.062], ash)
+    block([1.514, 0.744, 1.041 * s], [1.096, 0.074, 0.049], ash)
     tube(
       [
         [0.602, 0.731, 0.08 * s],
@@ -192,7 +195,7 @@ export function cargo(root: T.Group, k: FlightKit) {
       )
       rod([x, 0.756, s * 0.48], [x, 1.11, s * 0.88], 0.017, steel)
     }
-    const chief = crewman(root, k, s)
+    const chief = crewman(doorCrew, k, s)
     // Keep the other end of the personal lead and the safety tether with
     // this occupant. Fixed jack and overhead rail remain when he is hidden.
     const seat = (x: number, y: number, z: number): P => [
@@ -237,19 +240,6 @@ export function cargo(root: T.Group, k: FlightKit) {
       oval([x, 2.05, 0.661 * s], [0.073, 0.022, 0.054], cable)
       oval([x, 2.04, 0.661 * s], [0.051, 0.023, 0.037], ash)
     }
-    block([2.188, 1.391, s * 1.058], [0.114, 1.443, 0.098], pipe)
-    rod([2.188, 0.703, s * 1.099], [4.18, 0.703, s * 1.099], 0.023, steel)
-    for (const x of [2.272, 3.991]) rod([x, 0.668, s * 1.066], [x, 0.744, s * 1.066], 0.021, steel)
-    tube(
-      [
-        [2.205, 1.074, s * 1.086],
-        [2.292, 1.121, s * 1.106],
-        [2.295, 1.443, s * 1.106],
-        [2.211, 1.493, s * 1.086],
-      ],
-      0.014,
-      pipe,
-    )
   }
   // Forward-facing bench and tubular folding frame. Keep an unobstructed
   // aisle between this and the two armoured pilot seats.
