@@ -1,26 +1,6 @@
-import { buildIl2 } from './ilyushin'
-import { buildStuka } from './stuka'
-import { buildSpitfire } from './spitfire'
-import { buildHurricane } from './hurricane'
-import { buildPhantom } from './phantom'
-import { buildFreedomFighter } from './f5a'
-import { buildThunderchief } from './f105d'
-import { buildCrusader } from './f8e'
-import { rotorExposure } from './uh1hRotors'
-import { buildHuey } from './uh1h'
-import { buildCobra } from './ah1g'
-import { buildChinook, rotorExposure as chinookExposure } from './ch47a'
-import { buildSkyraider } from './a1h'
-import { buildMig21 } from './mig21'
-import { buildBf110 } from './bf110'
-import { bf110Prop } from './bf110EngineShape'
-import { buildBf109 } from './bf109'
-import { buildFw190 } from './fw190'
-import { buildP38, lightningProp } from './p38'
-import { buildP51 } from './p51'
 import type { Group, Mesh } from 'three'
+import { bf110Prop, lightningProp } from './twinProps'
 import type { P } from './geometry'
-
 import { factory, type Settings, type AircraftId } from './settings'
 export type { Settings } from './settings'
 export const collections = {
@@ -39,6 +19,10 @@ export interface RotorExposure {
   moving: ReadonlySet<Mesh>
   pose(seconds: number): void
 }
+export interface ModelFactory {
+  build: () => Group
+  exposure?: (root: Group) => RotorExposure
+}
 export interface Model {
   id: AircraftId
   collection: keyof typeof collections
@@ -56,7 +40,7 @@ export interface Model {
   length: number
   engine: string
   configuration: string
-  build: () => Group
+  load: () => Promise<ModelFactory>
   file: string
   occlusion: string
   terrain:
@@ -87,14 +71,15 @@ export interface Model {
   probe: P
   wingSurface: number // representative upper wing height in metres for canopy reflections
   prop?: Propeller
-  rotors?: { diameter: number; exposure: (root: Group) => RotorExposure }
+  rotors?: { diameter: number }
 }
 
 const il2Profiles =
   'https://massimotessitori.altervista.org/sovietwarplanes/pages/il-2/il2-camo/il-2m/il2m-early1943.htm'
 
 // One catalogue is used by the selector, photography controls and GLB builder.
-// Each factory builds a fresh static model with a named hood.
+// Literal imports let the web build defer geometry and rotor code until
+// selection. The offline build inlines the same synchronous factories.
 export const models: Model[] = [
   {
     id: 'il2',
@@ -117,7 +102,7 @@ export const models: Model[] = [
     length: 11.6,
     engine: 'Mikulin AM-38F',
     configuration: 'Straight wings, two seats',
-    build: buildIl2,
+    load: async () => ({ build: (await import('./ilyushin')).buildIl2 }),
     file: 'Il-2',
     occlusion: 'il2.bin',
     terrain: 'steppe',
@@ -161,7 +146,7 @@ export const models: Model[] = [
     length: 11,
     engine: 'Junkers Jumo 211 J',
     configuration: 'Short wings, fixed gear',
-    build: buildStuka,
+    load: async () => ({ build: (await import('./stuka')).buildStuka }),
     file: 'Ju-87-D-3',
     occlusion: 'stuka.bin',
     terrain: 'river',
@@ -202,7 +187,7 @@ export const models: Model[] = [
     length: 9.47,
     engine: 'Rolls-Royce Merlin 66',
     configuration: 'Standard wingtips',
-    build: buildSpitfire,
+    load: async () => ({ build: (await import('./spitfire')).buildSpitfire }),
     file: 'Spitfire-Mk-IX',
     occlusion: 'occlusion.bin',
     terrain: 'channel',
@@ -244,7 +229,7 @@ export const models: Model[] = [
     length: 9.576,
     engine: 'Rolls-Royce Merlin III',
     configuration: 'Metal wings, eight .303 Brownings',
-    build: buildHurricane,
+    load: async () => ({ build: (await import('./hurricane')).buildHurricane }),
     file: 'Hurricane-Mk-I',
     occlusion: 'hurricane.bin',
     terrain: 'dunkirk',
@@ -291,7 +276,7 @@ export const models: Model[] = [
     length: 17.73,
     engine: '2 × General Electric J79-GE-15',
     configuration: 'Two seats, swept wings',
-    build: buildPhantom,
+    load: async () => ({ build: (await import('./phantom')).buildPhantom }),
     file: 'F-4C-Phantom-II',
     occlusion: 'f4.bin',
     terrain: 'jungle',
@@ -337,7 +322,7 @@ export const models: Model[] = [
     length: 14.93,
     engine: 'Tumansky R-11F2-300',
     configuration: 'Single seat, delta wing',
-    build: buildMig21,
+    load: async () => ({ build: (await import('./mig21')).buildMig21 }),
     file: 'MiG-21PF-Fishbed-D',
     occlusion: 'mig21.bin',
     terrain: 'delta',
@@ -383,7 +368,7 @@ export const models: Model[] = [
     length: 14.308,
     engine: '2 × General Electric J85-GE-13',
     configuration: 'Single seat, wingtip tanks',
-    build: buildFreedomFighter,
+    load: async () => ({ build: (await import('./f5a')).buildFreedomFighter }),
     file: 'F-5A-Freedom-Fighter',
     occlusion: 'f5a.bin',
     terrain: 'dongnai',
@@ -429,7 +414,7 @@ export const models: Model[] = [
     length: 16.606,
     engine: 'Pratt & Whitney J57-P-20A',
     configuration: 'Single seat, variable-incidence wing',
-    build: buildCrusader,
+    load: async () => ({ build: (await import('./f8e')).buildCrusader }),
     file: 'F-8E-Crusader',
     occlusion: 'f8e.bin',
     terrain: 'yankee',
@@ -475,7 +460,7 @@ export const models: Model[] = [
     length: 19.634,
     engine: 'Pratt & Whitney J75-P-19W',
     configuration: 'Single seat, five external stations',
-    build: buildThunderchief,
+    load: async () => ({ build: (await import('./f105d')).buildThunderchief }),
     file: 'F-105D-Thunderchief',
     occlusion: 'f105d.bin',
     terrain: 'karst',
@@ -517,7 +502,7 @@ export const models: Model[] = [
     length: 11.938,
     engine: 'Wright R-3350-26WD',
     configuration: 'Single seat, four-bladed propeller',
-    build: buildSkyraider,
+    load: async () => ({ build: (await import('./a1h')).buildSkyraider }),
     file: 'A-1H-Skyraider',
     occlusion: 'a1h.bin',
     terrain: 'tonkin',
@@ -560,10 +545,13 @@ export const models: Model[] = [
     morePhotos: ['Bell UH-1 Iroquois', 'https://en.wikipedia.org/wiki/Bell_UH-1_Iroquois'],
     span: 7.36435,
     length: 16.176,
-    rotors: { diameter: 14.71, exposure: rotorExposure },
+    rotors: { diameter: 14.71 },
     engine: 'Lycoming T53-L-13 turboshaft',
     configuration: 'Pilot, copilot, crew chief and gunner',
-    build: buildHuey,
+    load: async () => {
+      const { buildHuey, rotorExposure } = await import('./uh1h')
+      return { build: buildHuey, exposure: rotorExposure }
+    },
     file: 'Bell-UH-1H-Iroquois',
     occlusion: 'uh1h.bin',
     terrain: 'tayninh',
@@ -603,10 +591,13 @@ export const models: Model[] = [
     morePhotos: ['Bell AH-1 Cobra', 'https://en.wikipedia.org/wiki/Bell_AH-1_Cobra'],
     span: 8.15934,
     length: 15.131,
-    rotors: { diameter: 13.4112, exposure: (root) => rotorExposure(root, 1677) },
+    rotors: { diameter: 13.4112 },
     engine: 'Lycoming T53-L-13 turboshaft',
     configuration: 'Pilot and gunner in tandem',
-    build: buildCobra,
+    load: async () => {
+      const { buildCobra, rotorExposure } = await import('./ah1g')
+      return { build: buildCobra, exposure: rotorExposure }
+    },
     file: 'Bell-AH-1G-Cobra',
     occlusion: 'ah1g.bin',
     terrain: 'vamco',
@@ -643,10 +634,13 @@ export const models: Model[] = [
     morePhotos: ['Boeing CH-47 Chinook', 'https://en.wikipedia.org/wiki/Boeing_CH-47_Chinook'],
     span: 17.83857,
     length: 27.463,
-    rotors: { diameter: 18.015, exposure: chinookExposure },
+    rotors: { diameter: 18.015 },
     engine: '2 × Lycoming T55-L-7 turboshafts',
     configuration: 'Five crew, tandem rotors',
-    build: buildChinook,
+    load: async () => {
+      const { buildChinook, rotorExposure } = await import('./ch47a')
+      return { build: buildChinook, exposure: rotorExposure }
+    },
     file: 'Boeing-Vertol-CH-47A-Chinook',
     occlusion: 'ch47a.bin',
     terrain: 'coral',
@@ -691,7 +685,7 @@ export const models: Model[] = [
     length: 8.9,
     engine: 'Daimler-Benz DB 601N',
     configuration: 'Single seat, unbraced tailplane',
-    build: buildBf109,
+    load: async () => ({ build: (await import('./bf109')).buildBf109 }),
     file: 'Bf-109-F-2',
     occlusion: 'bf109.bin',
     terrain: 'barbarossa',
@@ -739,7 +733,7 @@ export const models: Model[] = [
     length: 8.8,
     engine: 'BMW 801 C-1',
     configuration: 'Single seat, air-cooled radial',
-    build: buildFw190,
+    load: async () => ({ build: (await import('./fw190')).buildFw190 }),
     file: 'Fw-190-A-1',
     occlusion: 'fw190.bin',
     terrain: 'kanal',
@@ -787,7 +781,7 @@ export const models: Model[] = [
     length: 9.83,
     engine: 'Packard V-1650-7 Merlin',
     configuration: 'Single seat, ventral radiator',
-    build: buildP51,
+    load: async () => ({ build: (await import('./p51')).buildP51 }),
     file: 'P-51D-15-NA',
     occlusion: 'p51.bin',
     terrain: 'weser',
@@ -835,7 +829,7 @@ export const models: Model[] = [
     length: 11.53,
     engine: 'Two Allison V-1710s, -89 and -91',
     configuration: 'Twin booms, centre-section tank racks',
-    build: buildP38,
+    load: async () => ({ build: (await import('./p38')).buildP38 }),
     file: 'P-38J-10-LO',
     occlusion: 'p38.bin',
     terrain: 'rhine',
@@ -880,7 +874,7 @@ export const models: Model[] = [
     length: 12.07,
     engine: 'Two Daimler-Benz DB 601 A engines',
     configuration: 'Two crew, four MG 17s, two MG FF cannon and a rear MG 15',
-    build: buildBf110,
+    load: async () => ({ build: (await import('./bf110')).buildBf110 }),
     file: 'Bf-110-C',
     occlusion: 'bf110.bin',
     terrain: 'oslofjord',

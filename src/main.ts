@@ -64,10 +64,8 @@ import {
 } from './crew'
 import { identityName } from './crewIdentities'
 import { crewGaze } from './crewGaze'
-import { makeScene } from './scene'
-import { isJet } from './jetPower'
+import type { makeScene } from './scene'
 import type { EnginePower } from './pistonPower'
-import { loadouts, transport } from './loadouts'
 import { aircraftInfo } from './aircraftInfo'
 import { panelEdits } from './panelEdits'
 import { dayPhase, sunHeight, timeAtElevation } from './sunPath'
@@ -164,7 +162,7 @@ let isPhoto = false,
   hidden = compact.matches,
   sheet: Sheet = 'half',
   wasPhoto = false
-let viewer: Awaited<ReturnType<typeof makeScene>> | undefined
+let viewer: ReturnType<typeof makeScene> | undefined
 const body = document.body,
   canvas = document.querySelector('canvas')!,
   dialog = el<HTMLDialogElement>('infoDialog')
@@ -197,16 +195,13 @@ function identify() {
     era: model.era,
   }
   for (const [id, value] of Object.entries(labels)) el(id).textContent = value
-  const choices = loadouts[model.id] ?? []
-  el('cabinDoorsRow').hidden = model.id !== 'uh1h'
-  loadout.replaceChildren(...choices.map((fit) => new Option(fit.label, fit.id)))
-  selectLoadout(savedLoadouts.get(model.id) ?? 0)
+  if (viewer) configureLoadouts()
   el('powerRow').hidden = !model.views.exhaust
   enginePower.replaceChildren(
     new Option('Cruise', 'cruise'),
-    ...(isJet(model.id)
-      ? [new Option('Military · max dry', 'military'), new Option('Afterburner', 'afterburner')]
-      : [new Option('Climb', 'climb'), new Option('Full power', 'full')]),
+    ...(model.prop
+      ? [new Option('Climb', 'climb'), new Option('Full power', 'full')]
+      : [new Option('Military · max dry', 'military'), new Option('Afterburner', 'afterburner')]),
   )
   selectPower(savedPower.get(model.id) ?? 'cruise')
   const siblings = modelsInCollection(models, model.collection)
@@ -223,12 +218,29 @@ function identify() {
   configureCrew()
   syncCrew()
 }
+// Navigation may supersede a first visit, a switch or a pending loadout.
+let pending: AbortController | undefined
+function beginLoad(next: Model) {
+  pending = new AbortController()
+  const { signal } = pending
+  const label = 'Loading ' + next.name
+  busy(label + '…')
+  function report(done: number, total: number) {
+    if (!signal.aborted) loading.textContent = label + ' · ' + done + '/' + total
+  }
+  return { signal, report }
+}
 async function changeModel(next: Model) {
   if (!viewer || model === next) return
+  const { signal, report } = beginLoad(next)
   let previous: Settings | undefined
   try {
-    const assets = await viewer.prepareAircraft(next)
+    const { prepareAircraft } = await import('./sceneAssets')
+    const assets = await prepareAircraft(next, savedLoadouts.get(next.id)?.fit ?? 0, signal, report)
     // Keep the current scene intact if navigation changed during the fetch.
+    signal.throwIfAborted()
+    await building(next)
+    signal.throwIfAborted()
     if (next !== selectedModel()) return
     gaze.cancel()
     previous = { ...state }
@@ -236,11 +248,14 @@ async function changeModel(next: Model) {
     Object.assign(state, saved.get(next.id) ?? next.defaults, filmOverrides)
     viewer.select(next, assets)
   } catch (error) {
-    if (next !== selectedModel()) return
+    if (signal.aborted || next !== selectedModel()) return
+    pending?.abort()
     if (previous) Object.assign(state, previous)
     console.error(error)
-    message('Could not load this aircraft.')
+    message('Could not load this aircraft. Check your connection and try again.')
     return
+  } finally {
+    pending = undefined
   }
   model = next
   clearFocus()
@@ -259,7 +274,7 @@ function afterPaint() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 }
 function busy(text: string) {
-  modelSelect.disabled = scenePreset.disabled = shuffle.disabled = true
+  for (const control of [modelSelect, scenePreset, shuffle, loadout, cabinDoors]) control.disabled = true
   view.setAttribute('aria-busy', 'true')
   loading.textContent = text
   loading.hidden = false
@@ -277,7 +292,7 @@ function ready() {
   // Keep the backdrop over an intermediate frame if another choice is queued.
   if (stage.hidden || selectedModel() === model) loading.removeAttribute('data-startup')
   view.setAttribute('aria-busy', 'false')
-  modelSelect.disabled = scenePreset.disabled = shuffle.disabled = false
+  for (const control of [modelSelect, scenePreset, shuffle, loadout, cabinDoors]) control.disabled = false
 }
 // The URL is the requested aircraft, including back/forward navigation. If it
 // changes while a frame is being prepared, finish on the most recent request.
@@ -287,8 +302,6 @@ async function loadSelection() {
     for (;;) {
       const next = selectedModel()
       if (!next || next === model) break
-      await building(next)
-      if (next !== selectedModel()) continue
       await changeModel(next)
       if (next !== selectedModel()) continue
       if (model !== next) {
@@ -384,7 +397,7 @@ function selectFilm(style: FilmStyle) {
 const loadout = el<HTMLSelectElement>('loadout')
 const cabinDoors = el<HTMLSelectElement>('cabinDoors')
 const closedCabin = () => model.id === 'uh1h' && cabinDoors.value === 'closed'
-const fitIndex = (index: number) => (closedCabin() ? loadouts.uh1h!.length : index)
+const fitIndex = (index: number) => (closedCabin() ? loadout.options.length : index)
 const enginePower = el<HTMLSelectElement>('enginePower')
 const savedPower = new Map<Model['id'], EnginePower>()
 function selectPower(power: EnginePower) {
@@ -403,23 +416,51 @@ verticalLoad.onchange = () => {
   viewer?.setVerticalLoad(verticalLoad.checked)
   syncDock()
 }
-const savedLoadouts = new Map<Model['id'], number>()
+// Preserve the armed choice underneath the Huey's closed transport fit.
+const savedLoadouts = new Map<Model['id'], { index: number; fit: number }>()
+function configureLoadouts() {
+  const choices = viewer!.fits().filter((fit) => fit.id !== 'closed')
+  el('cabinDoorsRow').hidden = model.id !== 'uh1h'
+  loadout.replaceChildren(...choices.map((fit) => new Option(fit.label, fit.id)))
+  selectLoadout(savedLoadouts.get(model.id)?.index ?? 0)
+}
 function selectLoadout(index: number) {
-  const fit = closedCabin() ? transport : loadouts[model.id]?.[index]
+  const fit = viewer?.fits()[fitIndex(index)]
   el('loadoutRow').hidden = !fit || closedCabin()
   el('cabinHint').hidden = !closedCabin()
   el('verticalLoadRow').hidden = model.id !== 'ch47a' || fit?.id === 'empty'
   if (fit) {
     viewer?.setLoadout(fitIndex(index))
     loadout.selectedIndex = index
-    savedLoadouts.set(model.id, index)
+    savedLoadouts.set(model.id, { index, fit: fitIndex(index) })
   }
   updateInfo(model, fit?.label)
 }
-loadout.onchange = cabinDoors.onchange = () => {
-  clearFocus()
-  selectLoadout(loadout.selectedIndex)
-  syncDock()
+loadout.onchange = cabinDoors.onchange = async () => {
+  if (!viewer || isBusy()) return
+  const index = loadout.selectedIndex
+  const previous = savedLoadouts.get(model.id)!
+  pending = new AbortController()
+  const { signal } = pending
+  busy('Loading ' + viewer.fits()[fitIndex(index)].label + '…')
+  try {
+    await viewer.prepareLoadout(fitIndex(index), signal)
+    signal.throwIfAborted()
+    clearFocus()
+    selectLoadout(index)
+  } catch (error) {
+    loadout.selectedIndex = previous.index
+    if (model.id === 'uh1h') cabinDoors.value = previous.fit === previous.index ? 'open' : 'closed'
+    if (!signal.aborted) {
+      console.error(error)
+      message('Could not load this configuration. Try again.')
+    }
+  } finally {
+    pending = undefined
+    ready()
+    syncDock()
+    void loadSelection()
+  }
 }
 const guides = el<HTMLInputElement>('guides')
 const weatherButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#weather button'))
@@ -1306,6 +1347,7 @@ const resetters: Record<DockTab, () => void> = {
     update(false, 'keepView')
   },
   aircraft() {
+    if (isBusy()) return
     const closed = closedCabin()
     if (closed) cabinDoors.value = 'open'
     if (model.id === 'ch47a' && !verticalLoad.checked) {
@@ -1576,6 +1618,13 @@ function navigate() {
   gaze.cancel()
   if (hints.open) hints.close()
   const next = selectedModel()
+  if (pending) {
+    pending.abort()
+    if (!viewer) {
+      started = false
+      pending = undefined
+    }
+  }
   // The collection hides the viewer without invalidating its WebGL scene.
   // Cancel here as well as on camera edits, including during PNG encoding.
   if (next !== model) photoJob?.abort()
@@ -1596,12 +1645,13 @@ function navigate() {
     view.style.setProperty('--aircraft-preview', 'url("' + catalogue.preview(next.id) + '")')
   if (!started) {
     started = true
+    loading.classList.remove('failed')
     model = next
     Object.assign(state, model.defaults)
     identify()
     update()
     layout()
-    startViewer()
+    void startViewer()
   } else {
     if (entering) {
       if (next !== model) loading.dataset.startup = ''
@@ -1616,77 +1666,91 @@ function navigate() {
 window.addEventListener('hashchange', navigate)
 navigate()
 
-function startViewer() {
+async function startViewer() {
   // Vite's individual modules can fill the browser's default buffer before
   // the first scenery request. Keep those requests visible to performance tools.
   if (import.meta.env.DEV) performance.setResourceTimingBufferSize(1000)
-  loading.textContent = 'Loading scenery…'
-  makeScene(
-    canvas,
-    state,
-    model,
-    () => {
-      preset.value = 'custom'
-      syncScene()
-    },
-    {
-      scenery(done, total) {
-        if (!loading.classList.contains('failed'))
-          loading.textContent = 'Loading scenery · ' + done + '/' + total
+  const next = model
+  const { signal, report } = beginLoad(next)
+  let downloaded = false
+  try {
+    const [{ makeScene }, scenery] = await Promise.all([
+      import('./scene'),
+      import('./sceneAssets').then(({ prepareScenery }) => {
+        signal.throwIfAborted()
+        return prepareScenery(next, signal, report)
+      }),
+    ])
+    signal.throwIfAborted()
+    downloaded = true
+    if (import.meta.env.DEV) performance.mark('diorama-assets-ready')
+    await building(model)
+    signal.throwIfAborted()
+    pending = undefined
+    const scene = makeScene(
+      canvas,
+      state,
+      model,
+      () => {
+        preset.value = 'custom'
+        syncScene()
       },
-      refining(done, total) {
+      scenery,
+      (done, total) => {
         const visible = done < total
         body.dataset.refining = String(visible)
         const label = el('refining')
         label.hidden = !visible
         if (visible) label.textContent = 'Refining · ' + Math.round((100 * done) / total) + '%'
       },
-      beforeBuild: () => {
-        if (import.meta.env.DEV) performance.mark('diorama-assets-ready')
-        return building(model)
-      },
-    },
-  )
-    .then(async (scene) => {
-      if (import.meta.env.DEV) performance.mark('diorama-model-ready')
-      viewer = scene
-      syncCrew()
-      if (loadout.selectedIndex > 0 || closedCabin()) viewer.setLoadout(fitIndex(loadout.selectedIndex))
-      if (model.views.exhaust) viewer.setEnginePower(enginePower.value as EnginePower)
-      el('renderChoice').hidden = !viewer.canTrace
-      layout()
-      await rendering()
-      ready()
-      if (import.meta.env.DEV) performance.mark('diorama-ready')
-      await loadSelection()
-      import('./dev/panel').then(({ mountPanel }) => {
-        syncPanel = mountPanel({
-          state,
-          view,
-          dimensions,
-          current: () => model,
-          locked: () => locks[model.id],
-          apply(settings, drag) {
-            if (settings.film !== state.film) filmOverrides.film = settings.film
-            if (settings.archiveCondition !== state.archiveCondition)
-              filmOverrides.archiveCondition = settings.archiveCondition
-            edits.forgetChanged(settings)
-            Object.assign(state, settings)
-            update(drag)
-          },
-          loadDefaults,
-          calibration: scene.calibration,
-          setBefore: scene.setBefore,
-          setShadowView: scene.setShadowView,
-        })
+    )
+    if (import.meta.env.DEV) performance.mark('diorama-model-ready')
+    viewer = scene
+    configureLoadouts()
+    syncCrew()
+    el('renderChoice').hidden = !viewer.canTrace
+    layout()
+    await rendering()
+    ready()
+    if (import.meta.env.DEV) performance.mark('diorama-ready')
+    await loadSelection()
+    import('./dev/panel').then(({ mountPanel }) => {
+      syncPanel = mountPanel({
+        state,
+        view,
+        dimensions,
+        current: () => model,
+        locked: () => locks[model.id],
+        apply(settings, drag) {
+          if (settings.film !== state.film) filmOverrides.film = settings.film
+          if (settings.archiveCondition !== state.archiveCondition)
+            filmOverrides.archiveCondition = settings.archiveCondition
+          edits.forgetChanged(settings)
+          Object.assign(state, settings)
+          update(drag)
+        },
+        loadDefaults,
+        calibration: scene.calibration,
+        setBefore: scene.setBefore,
+        setShadowView: scene.setShadowView,
       })
     })
-    .catch((error) => {
-      console.error(error)
-      view.setAttribute('aria-busy', 'false')
-      loading.hidden = false
-      loading.classList.add('failed')
-      loading.textContent =
-        'Unable to start 3D view. Open this page in a WebGL 2 browser with graphics acceleration enabled.'
-    })
+  } catch (error) {
+    if (signal.aborted) return
+    pending?.abort()
+    pending = undefined
+    if (!downloaded) started = false
+    console.error(error)
+    view.setAttribute('aria-busy', 'false')
+    loading.hidden = false
+    loading.classList.add('failed')
+    loading.textContent = downloaded
+      ? 'Unable to start 3D view. Check that WebGL 2 and graphics acceleration are enabled.'
+      : 'Some files could not be loaded. Check your connection.'
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.textContent = 'Retry'
+    retry.onclick = () => location.reload()
+    loading.append(retry)
+  }
 }

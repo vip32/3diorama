@@ -4,7 +4,7 @@ import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { BoxGeometry, Group, Mesh } from 'three'
 import { deflateSync } from 'three/addons/libs/fflate.module.js'
 import { transferStride } from '../src/occlusion'
-import { loadLighting, loadouts, mountLoadouts, prepareLoadouts } from '../src/loadouts'
+import { loadLighting, lightingFits, mountLoadouts, prepareLoadouts } from '../src/loadouts'
 import { stores as skyraider } from '../src/a1h'
 import { stores as thunderchief } from '../src/f105dStores'
 import { externalStores as freedomFighter } from '../src/f5aStores'
@@ -17,28 +17,48 @@ import type { AircraftId } from '../src/settings'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
-test('opening an aircraft only requests its own lighting and keeps its fits ready', async () => {
+test('opening an aircraft fetches only its current lighting and reuses patches on demand', async () => {
   const reads: string[] = []
   async function read(file: string) {
     return Uint8Array.of(reads.push(file))
   }
   const spitfire = await loadLighting({ id: 'spitfire', occlusion: 'occlusion.bin' }, read)
   assert.deepEqual(reads, ['occlusion.bin'])
-  assert.equal(spitfire('occlusion.bin')[0], 1)
-  assert.throws(() => spitfire('stuka.bin'), /Missing lighting/)
+  assert.equal(spitfire.base[0], 1)
+  assert.throws(() => spitfire.patch('stuka.bin'), /Missing lighting/)
 
   reads.length = 0
   const stuka = await loadLighting({ id: 'stuka', occlusion: 'stuka.bin' }, read)
-  assert.equal(stuka('stuka-empty.bin')[0], 3)
-  assert.equal(stuka('stuka-mounted.bin')[0], 2)
-  assert.equal(stuka('stuka.bin')[0], 1)
-  assert.deepEqual(reads, ['stuka.bin', 'stuka-mounted.bin', 'stuka-empty.bin'])
+  assert.deepEqual(reads, ['stuka.bin'])
+  assert.equal(stuka.base[0], 1)
+  await stuka.prepare(2)
+  await stuka.prepare(0)
+  await stuka.prepare(2)
+  assert.deepEqual(reads, ['stuka.bin', 'stuka-empty.bin'])
+  assert.equal(stuka.patch('stuka-empty.bin')[0], 2)
+
+  reads.length = 0
+  const saved = await loadLighting({ id: 'stuka', occlusion: 'stuka.bin' }, read, 1)
+  assert.deepEqual(reads, ['stuka.bin', 'stuka-mounted.bin'])
+  assert.equal(saved.patch('stuka-mounted.bin')[0], 2)
 })
 
-function check(id: AircraftId, build: (root: Group) => void, names: string[], counts: number[][]) {
+test('interrupted lighting fetches leave the active fit intact and can be retried', async () => {
+  const lighting = await loadLighting({ id: 'mig21', occlusion: 'mig21.bin' }, async (file, signal) => {
+    signal?.throwIfAborted()
+    return Uint8Array.of(file === 'mig21.bin' ? 1 : 2)
+  })
+  await assert.rejects(lighting.prepare(1, AbortSignal.abort()), { name: 'AbortError' })
+  assert.throws(() => lighting.patch('mig21-missiles.bin'), /Missing lighting/)
+  assert.equal(lighting.base[0], 1)
+  await lighting.prepare(1)
+  assert.equal(lighting.patch('mig21-missiles.bin')[0], 2)
+})
+
+async function check(id: AircraftId, build: (root: Group) => void, names: string[], counts: number[][]) {
   const root = new Group()
   build(root)
-  const choices = loadouts[id]!
+  const choices = (await lightingFits(id))!.filter((fit) => fit.id !== 'closed')
   assert.equal(choices.length, counts.length)
   const select = prepareLoadouts(root, choices)
   // Exercise direct transitions between partial loads as well as a reset.
@@ -57,8 +77,8 @@ function check(id: AircraftId, build: (root: Group) => void, names: string[], co
   return root
 }
 
-test('jet loadouts keep the correct tanks, rails and pylons', () => {
-  check(
+test('jet loadouts keep the correct tanks, rails and pylons', async () => {
+  await check(
     'f105d',
     thunderchief,
     ['M117 · 750 lb', '450 US gal tank shell', 'Port inner rack', 'Port outer pylon'],
@@ -68,7 +88,7 @@ test('jet loadouts keep the correct tanks, rails and pylons', () => {
       [0, 0, 1, 1],
     ],
   )
-  check(
+  await check(
     'mig21',
     fishbed,
     ['R-3S missile', 'PTB-490'],
@@ -79,7 +99,7 @@ test('jet loadouts keep the correct tanks, rails and pylons', () => {
       [0, 0],
     ],
   )
-  check(
+  await check(
     'f8e',
     sidewinders,
     ['AIM-9D Sidewinder', 'Upper AIM-9D Sidewinder', 'Port Y rack', 'Starboard Y rack'],
@@ -89,7 +109,7 @@ test('jet loadouts keep the correct tanks, rails and pylons', () => {
       [0, 0, 1, 1],
     ],
   )
-  check(
+  await check(
     'f5a',
     freedomFighter,
     ['Olive-drab bomb', 'Napalm canister', 'Wingtip fuel tank'],
@@ -100,7 +120,7 @@ test('jet loadouts keep the correct tanks, rails and pylons', () => {
       [0, 0, 2],
     ],
   )
-  check(
+  await check(
     'f4',
     phantom,
     ['M117 · released', 'M117 · mounted', 'Wing tank'],
@@ -112,7 +132,7 @@ test('jet loadouts keep the correct tanks, rails and pylons', () => {
   )
 })
 
-test('alternate WWII stores appear only in their respective fits', () => {
+test('alternate WWII stores appear only in their respective fits', async () => {
   for (const [id, name, count] of [
     ['il2', 'RS-82', 4],
     ['p51', 'Pressed tank shell', 2],
@@ -122,7 +142,7 @@ test('alternate WWII stores appear only in their respective fits', () => {
     const released = new Group()
     released.name = 'Released bomb'
     if (id === 'stuka') root.add(released)
-    const select = prepareLoadouts(root, loadouts[id]!)
+    const select = prepareLoadouts(root, (await lightingFits(id))!)
     const visible = () => {
       let n = 0
       root.traverseVisible((part) => {
@@ -145,8 +165,8 @@ test('alternate WWII stores appear only in their respective fits', () => {
   }
 })
 
-test('both Huey gunships share external stores and swap complete door stations', () => {
-  const root = check(
+test('both Huey gunships share external stores and swap complete door stations', async () => {
+  const root = await check(
     'uh1h',
     doorMounts,
     [
@@ -174,8 +194,8 @@ test('both Huey gunships share external stores and swap complete door stations',
   }
 })
 
-test('the Skyraider and Lightning can return with empty racks', () => {
-  check(
+test('the Skyraider and Lightning can return with empty racks', async () => {
+  await check(
     'a1h',
     skyraider,
     ['500 lb GP bomb', 'Auxiliary fuel tank', 'Empty centreline pylon'],
@@ -186,7 +206,7 @@ test('the Skyraider and Lightning can return with empty racks', () => {
       [0, 0, 1],
     ],
   )
-  check(
+  await check(
     'p38',
     tanks,
     ['Pressed tank shell', 'Tank rack fairing'],
@@ -197,7 +217,7 @@ test('the Skyraider and Lightning can return with empty racks', () => {
   )
 })
 
-test('changing directly between partial fits clears lighting left by the previous fit', () => {
+test('changing directly between partial fits clears lighting left by the previous fit', async () => {
   const root = new Group()
   const wing = new Mesh(new BoxGeometry())
   const tank = new Group()
@@ -206,10 +226,14 @@ test('changing directly between partial fits clears lighting left by the previou
   tank.name = 'PTB-490'
   root.add(wing, tank, missile)
   const base = new Uint8Array(wing.geometry.attributes.position.count * transferStride).fill(192)
-  const select = mountLoadouts(root, 'mig21', base, (file) => {
-    const delta = new Uint8Array(base.length)
-    delta[file === 'mig21-missiles.bin' ? 0 : transferStride] = 192 ^ 221
-    return deflateSync(delta)
+  const select = mountLoadouts(root, 'mig21', {
+    base,
+    choices: await lightingFits('mig21'),
+    patch(file) {
+      const delta = new Uint8Array(base.length)
+      delta[file === 'mig21-missiles.bin' ? 0 : transferStride] = 192 ^ 221
+      return deflateSync(delta)
+    },
   })!
   const colour = wing.geometry.getAttribute('color')
   select(1)
@@ -218,8 +242,9 @@ test('changing directly between partial fits clears lighting left by the previou
   assert.deepEqual([...colour.array.slice(0, 6)], [192, 192, 192, 221, 221, 221])
   select(0)
   assert(colour.array.every((byte) => byte === 192))
+  const choices = await lightingFits('mig21')
   assert.throws(
-    () => mountLoadouts(root, 'mig21', base.slice(10), () => new Uint8Array()),
+    () => mountLoadouts(root, 'mig21', { choices, base: base.slice(10), patch: () => new Uint8Array() }),
     /Rebuild occlusion/,
   )
 })

@@ -6,7 +6,7 @@ import { aerials } from '../src/bf110'
 import { cockpit } from '../src/bf110Details'
 import { keel } from '../src/bf110Shape'
 import { deflateSync } from 'three/addons/libs/fflate.module.js'
-import { mountLoadouts } from '../src/loadouts'
+import { lightingFits, mountLoadouts } from '../src/loadouts'
 import { transferStride } from '../src/occlusion'
 import { bombFit, rackName } from '../src/bf110Stores'
 import { wings } from '../src/bf110Wings'
@@ -71,7 +71,7 @@ test('Fornebu option removes both SC 250s and carrier as a single unit', () => {
   assert(Math.abs(wires.max.z - tailSpan) < 0.005 && Math.abs(wires.min.z + tailSpan) < 0.005)
 })
 
-test('changing the Bf 110 fit replaces the rack shadow and restores the original lighting', () => {
+test('changing the Bf 110 fit replaces the rack shadow and restores the original lighting', async () => {
   const root = new Group()
   const fuselage = new Mesh(new BoxGeometry()),
     wing = new Mesh(new BoxGeometry()),
@@ -84,9 +84,13 @@ test('changing the Bf 110 fit replaces the rack shadow and restores the original
   delta[0] = 127 ^ 205
   delta[next + 10] = 127 ^ 242
   delta[next + 11] = 127 ^ 68
-  const toggle = mountLoadouts(root, 'bf110', data, (file) => {
-    assert.equal(file, 'bf110-fornebu.bin')
-    return deflateSync(delta)
+  const toggle = mountLoadouts(root, 'bf110', {
+    base: data,
+    choices: await lightingFits('bf110'),
+    patch(file) {
+      assert.equal(file, 'bf110-fornebu.bin')
+      return deflateSync(delta)
+    },
   })!
   toggle(1)
   assert(!rack.visible)

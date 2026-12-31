@@ -15,15 +15,16 @@ import { cloudTransmittance } from './cloudShadow'
 import { daylight, scatter } from './daylight'
 import { optics } from './optics'
 import { viewRay, skyDirection, cloudVolume } from './clouds'
-import { crewSession, stationsFor, type CrewStation, type CrewPose, type CrewPreset } from './crew'
+import { crewSession } from './crewSession'
+import { stationsFor, type CrewStation, type CrewPose, type CrewPreset } from './crew'
 import { aircraftCrew } from './crewPortrait'
 import { isJet, jetOutlet, setJetPower } from './jetPower'
 import { pistonEngine, setPistonPower, type EnginePower } from './pistonPower'
 import { mountLoadouts } from './loadouts'
-import { suspendedLoads, hangLoads } from './ch47aCargo'
+import { suspendedLoads, hangLoads } from './suspendedLoads'
 import { aircraftFinish, buildFinish, weatheringLevels } from './finish'
 import { aircraftShadows, highCloud, shadowResponse } from './shadows'
-import { prepareAircraft, prepareScenery, type AircraftAssets } from './sceneAssets'
+import type { prepareScenery, AircraftAssets } from './sceneAssets'
 const { degToRad } = T.MathUtils
 // This backdrop samples distant sky plates by view direction. The low and high
 // elevations fade out instead of sampling an adjacent row of the weather atlas.
@@ -129,15 +130,18 @@ void main(){
   color=mix(color,top,smoothstep(.0,.196,.196-h));
   // Apply a smaller displacement to the distant, downward-facing terrain.
   vec2 lookDown=(dir.xz+cameraPosition.xz*max(0.,-dir.y)/1650.)/(1.-min(dir.y,0.));
-  vec2 groundUV=lookDown*vec2(.58,.29)*1.03+vec2(.5,.25);
-  groundUV=clamp(groundUV,vec2(.001,.002),vec2(.999,.498));
-  vec3 ground=texture2D(nadir,groundUV).rgb;
-  vec3 fields=texture2D(nadir,groundUV+vec2(0.,.5)).rgb;
-  if(surveyChannel)fields=infraredPlate(fields,elevation);
-  if(weather==0)ground=mix(fields,ground,smoothstep(.57,1.,level));
-  if(weather==2)ground=ground*.86+vec3(.08,.091,.11);
-  if(weather==3)ground=ground*vec3(.37,.45,.52);
-  color=mix(color,ground,smoothstep(.82,.984,h));
+  // The other terrains replace the entire downward view with their local plates.
+  if(!winter && !steppe && !tropical){
+    vec2 groundUV=lookDown*vec2(.58,.29)*1.03+vec2(.5,.25);
+    groundUV=clamp(groundUV,vec2(.001,.002),vec2(.999,.498));
+    vec3 ground=texture2D(nadir,groundUV).rgb;
+    vec3 fields=texture2D(nadir,groundUV+vec2(0.,.5)).rgb;
+    if(surveyChannel)fields=infraredPlate(fields,elevation);
+    if(weather==0)ground=mix(fields,ground,smoothstep(.57,1.,level));
+    if(weather==2)ground=ground*.86+vec3(.08,.091,.11);
+    if(weather==3)ground=ground*vec3(.37,.45,.52);
+    color=mix(color,ground,smoothstep(.82,.984,h));
+  }
   if(winter){
     // Project the Volga panorama in azimuth, overlapping the two margins.
     // Blend to the independent vertical aerial at steep angles. Both maps
@@ -273,12 +277,7 @@ void main(){
   gl_FragColor=vec4(color,panorama ? 1. : 0.);
 }`
 
-function atmosphere(
-  texture: T.Texture,
-  atlas: T.Texture,
-  ground: T.Texture,
-  volume: ReturnType<typeof cloudVolume>,
-) {
+function atmosphere(texture: T.Texture, atlas: T.Texture, volume: ReturnType<typeof cloudVolume>) {
   const mat = new T.ShaderMaterial({
     uniforms: {
       ...volume.shared,
@@ -286,7 +285,7 @@ function atmosphere(
       panorama: { value: false },
       volumeLayer: { value: volume.map },
       atlas: { value: atlas },
-      nadir: { value: ground },
+      nadir: { value: null },
       winter: { value: false },
       steppe: { value: false },
       tropical: { value: false },
@@ -327,16 +326,13 @@ function atmosphere(
   return background
 }
 
-export async function makeScene(
+export function makeScene(
   canvas: HTMLCanvasElement,
   state: Settings,
   model: Model,
   onOrbit: () => void,
-  progress: {
-    scenery(done: number, total: number): void
-    beforeBuild(): Promise<void>
-    refining?(done: number, total: number): void
-  },
+  { clouds, atlas, noise, kernels, aircraft }: Awaited<ReturnType<typeof prepareScenery>>,
+  refiningProgress: (done: number, total: number) => void,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -368,9 +364,6 @@ export async function makeScene(
   rim.position.set(2.7, 3.9, -3.2)
   scene.add(sun, fill, rim)
   for (const light of [sun, fill, rim]) light.layers.enable(1)
-  const manager = new T.LoadingManager()
-  manager.onProgress = (_, done, total) => progress.scenery(done, total)
-  const { clouds, atlas, ground, noise, kernels, aircraft } = await prepareScenery(model, manager)
   const air = daylight()
   const volume = cloudVolume(software, renderer.extensions.has('EXT_color_buffer_float'), air.map, noise)
   const reflected = screenReflections(renderer, software)
@@ -386,7 +379,7 @@ export async function makeScene(
       root: bank.children[0],
     }),
   )
-  const sky = atmosphere(clouds, atlas, ground, volume)
+  const sky = atmosphere(clouds, atlas, volume)
   const uniforms = sky.material.uniforms
   const bank = new T.Group()
   scene.add(sky, bank)
@@ -418,6 +411,7 @@ export async function makeScene(
   let portraitStation: CrewStation | undefined
   let pilot: T.Object3D
   let applyLoadout: ReturnType<typeof mountLoadouts>
+  let activeLighting: AircraftAssets['lighting']
   let loadoutIndex = 0
   let lifts: T.Object3D[] = []
   let verticalLoad = true
@@ -722,20 +716,20 @@ export async function makeScene(
   let exporting: AbortController | undefined
   async function refine(ticket: number) {
     const count = software ? 2 : mobile ? 8 : 32
-    progress.refining?.(0, count)
+    refiningProgress(0, count)
     for (let i = 0; i < count; i++) {
       // Bound the command queue so orbiting can interrupt even a slow GPU.
       await gpuReady()
       if (ticket !== revision || gl.isContextLost()) return
       draw(false, exposureSample(i, count))
-      progress.refining?.(i + 1, count)
+      refiningProgress(i + 1, count)
     }
   }
   function stopRefining() {
     revision++
     if (refining) {
       refining = undefined
-      progress.refining?.(0, 0)
+      refiningProgress(0, 0)
     }
   }
   function invalidate() {
@@ -845,9 +839,9 @@ export async function makeScene(
   let localPlates: T.Texture[] = []
   function mount(next: Model, assets: AircraftAssets) {
     // Live tuning can raise any weathering level, so the finish is always adjustable.
-    const aircraft = buildFinish(true, next.build)
-    const { lighting, plates } = assets
-    const selectFit = mountLoadouts(aircraft, next.id, lighting(next.occlusion), lighting)
+    const { factory, lighting, plates } = assets
+    const aircraft = buildFinish(true, factory.build)
+    const selectFit = mountLoadouts(aircraft, next.id, lighting)
     if (isJet(next.id)) setJetPower(aircraft, 'cruise')
     if (next.prop) setPistonPower(aircraft, 'cruise')
     lifts = next.id === 'ch47a' ? suspendedLoads(aircraft) : []
@@ -880,6 +874,7 @@ export async function makeScene(
     if (previous) for (const station of stationsFor(next.id)) stations(station).apply(crew.pose(station))
     pilot = aircraft.getObjectByName('Pilot')!
     loadoutIndex = 0
+    activeLighting = lighting
     applyLoadout = selectFit
     model = next
     const side = Math.ceil(Math.max(model.span, model.length) * 0.53)
@@ -905,14 +900,14 @@ export async function makeScene(
     const [oblique, vertical, close] = plates
     uniforms.clouds.value = englishChannel ? terrain.resolve(clouds) : clouds
     uniforms.atlas.value = englishChannel ? terrain.resolve(atlas, 3) : atlas
-    uniforms.nadir.value = englishChannel ? terrain.resolve(ground, 2) : ground
+    uniforms.nadir.value = englishChannel ? terrain.resolve(oblique, 2) : null
     uniforms.landscape.value = englishChannel ? null : terrain.resolve(oblique)
     uniforms.overhead.value = englishChannel ? null : terrain.resolve(vertical)
     uniforms.nearField.value = steppe ? terrain.resolve(close) : null
     const active = englishChannel ? uniforms.clouds.value : uniforms.landscape.value
     plateScale = active?.isRenderTargetTexture ? 2 : 1
     canopy = aircraft.getObjectByName('Perspex hood') as Hood
-    rotorExposure = model.rotors?.exposure(aircraft)
+    rotorExposure = factory.exposure?.(aircraft)
     setOptics = optics(aircraft, dome.texture, probe, model)
     shellKey = ''
     updateOutline(aircraft)
@@ -1266,7 +1261,6 @@ export async function makeScene(
       invalidate()
     }
   }
-  await progress.beforeBuild()
   mount(model, aircraft)
   update()
   function select(next: Model, assets: AircraftAssets) {
@@ -1276,7 +1270,8 @@ export async function makeScene(
     reset()
   }
   return {
-    prepareAircraft,
+    fits: () => activeLighting.choices ?? [],
+    prepareLoadout: (index: number, signal: AbortSignal) => activeLighting.prepare(index, signal),
     select,
     zoom,
     frameReady,

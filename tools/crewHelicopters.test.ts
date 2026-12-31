@@ -7,7 +7,8 @@ import { sightGrip } from '../src/ah1gPanel'
 import { cockpit as chinook } from '../src/ch47a'
 import { cargoHook } from '../src/ch47aUndercarriage'
 import { finishes } from '../src/ch47aShape'
-import { crewSession, crewPresets, stationsFor, presetsFor } from '../src/crew'
+import { crewSession } from '../src/crewSession'
+import { crewPresets, stationsFor, presetsFor } from '../src/crew'
 import { aircraftCrew } from '../src/crewPortrait'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })

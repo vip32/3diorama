@@ -6,16 +6,17 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { models } from '../src/models'
 import { aircraftCrew } from '../src/crewPortrait'
 import { crewPresets, defaultCrewPose, stationsFor } from '../src/crew'
-import { loadouts, prepareLoadouts } from '../src/loadouts'
-import { hangLoads, suspendedLoads } from '../src/ch47aCargo'
+import { lightingFits, prepareLoadouts } from '../src/loadouts'
+import { hangLoads, suspendedLoads } from '../src/suspendedLoads'
 import { canopyRail } from '../src/wet'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
 for (const id of ['ah1g', 'ch47a'] as const)
-  test(id + ' has independent crew stations, working rotor exposure and complete loadouts', () => {
+  test(id + ' has independent crew stations, working rotor exposure and complete loadouts', async () => {
     const model = models.find((m) => m.id === id)!
-    const root = model.build()
+    const { build, exposure } = await model.load()
+    const root = build()
     root.updateMatrixWorld(true)
     const size = new Box3().setFromObject(root, true).getSize(new Vector3())
     assert(Math.abs(size.x - model.length) < 0.05)
@@ -48,7 +49,8 @@ for (const id of ['ah1g', 'ch47a'] as const)
       station.apply(defaultCrewPose(name, 'Transit', id))
       assert(station.framing().centre.distanceTo(saved) < 0.001, name)
     }
-    const rotor = model.rotors!.exposure(root)
+    assert(exposure)
+    const rotor = exposure(root)
     assert(rotor.moving.size)
     const yaw = (name: string) => root.getObjectByName(name)!.rotation.y
     const turns =
@@ -92,7 +94,7 @@ for (const id of ['ah1g', 'ch47a'] as const)
     rotor.pose(0)
     for (const { head, phase } of axes) assert.equal(head.rotation.y, phase)
     assert.equal(yaw('Pilot'), r)
-    const fits = loadouts[id]!
+    const fits = (await lightingFits(id))!
     const select = prepareLoadouts(root, fits)
     root.updateMatrixWorld(true)
     const normal = new Vector3()

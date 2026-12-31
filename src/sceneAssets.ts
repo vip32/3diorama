@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Model } from './models'
 import { loadLighting } from './loadouts'
+import { decodeLighting } from './packedLighting'
 import salient from '../assets/salient.png'
 import kursk from '../assets/kursk.png'
 import aerial from '../assets/steppe.png'
@@ -40,27 +41,29 @@ import channel from '../assets/channel.png'
 import nadir from '../assets/nadir.png'
 import weather from '../assets/weather.png'
 
-// Dev serves small URL modules and raw binary responses. The single-file
-// build turns the same URLs into data URIs, including offline loadouts.
-const files = import.meta.glob<string>('../assets/*.bin', { query: '?url', import: 'default' })
-
-async function binary(file: string) {
-  const url = await files['../assets/' + file]()
+// The dev server already serves these paths. Only production needs the
+// table of hashed URLs (data URIs for the standalone viewer).
+const binaries = import.meta.env.PROD ? import('./binaryUrls') : undefined
+async function binary(file: string, signal?: AbortSignal) {
+  const url = binaries
+    ? (await binaries).files['../assets/' + file]
+    : import.meta.env.BASE_URL + 'assets/' + file
+  signal?.throwIfAborted()
   if (url.startsWith('data:')) {
     const raw = atob(url.slice(url.indexOf(',') + 1))
     const bytes = new Uint8Array(raw.length)
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
     return bytes
   }
-  const response = await fetch(url)
+  const response = await fetch(url, { signal })
   if (!response.ok) throw new Error('Cannot load ' + file + ' (' + response.status + ')')
-  return new Uint8Array(await response.arrayBuffer())
+  return decodeLighting(url, response)
 }
 
-// Channel, weather and nadir also supply sky and ground to every other
-// terrain. Only the active location needs its own panorama and overhead.
+// The two sky plates are shared. Only the Spitfire uses the Channel nadir.
+// Every other location has its own panorama and overhead view.
 const locations: Record<Model['terrain'], string[]> = {
-  channel: [],
+  channel: [nadir],
   river: [river, streets],
   steppe: [salient, aerial, kursk],
   jungle: [valley, jungle],
@@ -80,25 +83,67 @@ const locations: Record<Model['terrain'], string[]> = {
   coral: [coral, grassland],
 }
 
-export async function prepareAircraft(model: Model, loader = new T.TextureLoader()) {
-  const [lighting, plates] = await Promise.all([
-    loadLighting(model, binary),
-    Promise.all(locations[model.terrain].map((url) => loader.loadAsync(url))),
+// Decode before the first WebGL upload. On navigation, release pending
+// image requests as well as the (usually larger) lighting downloads.
+async function plate(url: string, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const image = new Image()
+  const cancel = () => image.removeAttribute('src')
+  signal.addEventListener('abort', cancel)
+  try {
+    image.src = url
+    await image.decode()
+    signal.throwIfAborted()
+    const texture = new T.Texture(image)
+    texture.needsUpdate = true
+    return texture
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
+// Register the whole batch synchronously before any promise settles.
+// Include model code and lighting alongside the photographic plates.
+type Progress = (done: number, total: number) => void
+function progress(report: Progress) {
+  let done = 0,
+    total = 0
+  return async <T>(task: Promise<T>) => {
+    total++
+    const result = await task
+    report(++done, total)
+    return result
+  }
+}
+
+async function aircraftAssets(
+  model: Model,
+  fit: number,
+  signal: AbortSignal,
+  track: ReturnType<typeof progress>,
+) {
+  const [factory, lighting, plates] = await Promise.all([
+    track(model.load()),
+    track(loadLighting(model, binary, fit, signal)),
+    Promise.all(locations[model.terrain].map((url) => track(plate(url, signal)))),
   ])
-  return { lighting, plates }
+  return { factory, lighting, plates }
+}
+
+export function prepareAircraft(model: Model, fit: number, signal: AbortSignal, report: Progress) {
+  return aircraftAssets(model, fit, signal, progress(report))
 }
 
 export type AircraftAssets = Awaited<ReturnType<typeof prepareAircraft>>
 
-export async function prepareScenery(model: Model, manager: T.LoadingManager) {
-  const loader = new T.TextureLoader(manager)
-  const [clouds, atlas, ground, noise, filter, aircraft] = await Promise.all([
-    loader.loadAsync(channel),
-    loader.loadAsync(weather),
-    loader.loadAsync(nadir),
-    binary('billows.bin'),
-    binary('terrain.bin'),
-    prepareAircraft(model, loader),
+export async function prepareScenery(model: Model, signal: AbortSignal, report: Progress) {
+  const track = progress(report)
+  const [clouds, atlas, noise, filter, aircraft] = await Promise.all([
+    track(plate(channel, signal)),
+    track(plate(weather, signal)),
+    track(binary('billows.bin', signal)),
+    track(binary('terrain.bin', signal)),
+    aircraftAssets(model, 0, signal, track),
   ])
-  return { clouds, atlas, ground, noise, kernels: new Float32Array(filter.buffer), aircraft }
+  return { clouds, atlas, noise, kernels: new Float32Array(filter.buffer), aircraft }
 }

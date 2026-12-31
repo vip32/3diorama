@@ -8,9 +8,9 @@ import { applyOcclusion, solidParts, transferStride } from '../src/occlusion'
 
 Object.assign(globalThis, { Path2D, document: { createElement: () => createCanvas(1, 1) } })
 
-test('BMW 801 fan covers 3.2 times the propeller arc and restores the parked vanes', () => {
+test('BMW 801 fan covers 3.2 times the propeller arc and restores the parked vanes', async () => {
   const model = models.find((m) => m.id === 'fw190')!
-  const root = model.build()
+  const root = (await model.load()).build()
   const fan = root.getObjectByName('BMW 801 cooling fan')!
   assert(fan?.visible)
   const count = solidParts(root).reduce((n, m) => n + m.geometry.attributes.position.count, 0)

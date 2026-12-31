@@ -1,7 +1,6 @@
 import * as T from 'three'
-import { foil } from './bf109'
 import { assemble } from './flightKit'
-import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
+import { foil, grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
 import { pistonPort } from './pistonPower'
 import { cockpit, gunStations, hull, keelV, rackStation, semispan, skin, wing } from './p51Details'

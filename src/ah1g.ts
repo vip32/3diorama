@@ -9,6 +9,9 @@ import { cobraStores } from './ah1gStores'
 import { powerplant } from './ah1gEngine'
 import { tail, wings } from './ah1gSurfaces'
 import { cobraRotors } from './ah1gRotors'
+import { rotorExposure as bellExposure } from './uh1hRotors'
+
+export const rotorExposure = (root: T.Group) => bellExposure(root, 1677)
 
 const { PI, cos, sin } = Math
 const mix = T.MathUtils.lerp

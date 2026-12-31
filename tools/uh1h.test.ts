@@ -136,8 +136,8 @@ function checkSeat(member: ReturnType<ReturnType<typeof aircraftCrew>>, mount?: 
   }
 }
 
-function checkCabinDoors(aircraft: Group) {
-  const fits = lightingFits('uh1h')!
+async function checkCabinDoors(aircraft: Group) {
+  const fits = (await lightingFits('uh1h'))!
   const select = prepareLoadouts(aircraft, fits)
   // Bind once, as in the viewer. Changing seats must retarget the same controls.
   const member = aircraftCrew(aircraft, 'uh1h')
@@ -261,7 +261,7 @@ function checkCabinDoors(aircraft: Group) {
   }
 }
 
-test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every mesh', () => {
+test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every mesh', async () => {
   const aircraft = buildHuey()
   aircraft.position.set(0, 0, 0)
   aircraft.updateMatrixWorld(true)
@@ -354,5 +354,5 @@ test('UH-1H cabin, crew and skids fit the Army datum, with unit normals on every
       assert.deepEqual(head.position, center)
     }
   }
-  checkCabinDoors(aircraft)
+  await checkCabinDoors(aircraft)
 })

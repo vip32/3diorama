@@ -96,10 +96,10 @@ const targets = models.filter((m) => !process.argv[2] || m.id === process.argv[2
 assert(targets.length, 'Unknown model')
 for (const model of targets) {
   console.log('Building', model.name)
-  const aircraft = model.build()
+  const aircraft = (await model.load()).build()
   const patchesOnly = process.argv[3] === '--loadouts'
   const ao = patchesOnly ? await readFile('assets/' + model.occlusion) : bakeOcclusion(aircraft)
-  const choices = lightingFits(model.id)
+  const choices = await lightingFits(model.id)
   if (patchesOnly) {
     assert(choices, 'No alternate loadouts for ' + model.id)
     assert.equal(ao.length, transferSize(solidParts(aircraft)), 'Rebuild the base model first')

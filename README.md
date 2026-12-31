@@ -1,6 +1,8 @@
 # 3Diorama — WW2 and the Vietnam War
 
-**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. This self-contained build includes all eighteen aircraft generators, artwork, fonts and controls. For offline use, run `npm ci` and `npm run build` and open `dist/index.html` in your browser. The aircraft information links open external websites.
+**[Open 3Diorama](https://vip32.github.io/3diorama/)** in a browser with WebGL 2. The online catalogue opens with previews. Selecting an aircraft loads the 3D viewer, its model, lighting and scenery. A direct link such as [the Huey](https://vip32.github.io/3diorama/#uh1h) starts with that aircraft. Opening **Photos** loads the reference images for the selected aircraft.
+
+**For offline use**, run `npm ci` and `npm run build`, then open `dist/index.html` in your browser. This single file includes all eighteen aircraft, scenery, reference photos, fonts and controls. The aircraft information links open external websites.
 
 ## Choose a model
 
@@ -248,13 +250,14 @@ npm ci
 npm run dev
 ```
 
-- `npm run build` type-checks the code and bundles the viewer into one HTML file.
+- `npm run build` type-checks the code and bundles the offline viewer into one HTML file in `dist/`. Use `npm run preview` to serve it locally.
+- `npm run build:web` type-checks the code and creates the GitHub Pages site in `dist-web/`. Use `npm run preview:web` to serve it locally. Keep the HTML and its `assets/` directory together.
 - `node --import tsx tools/plates.ts` measures the terrain panoramas and rewrites [the plate profiles](src/plateLooks.ts).
 - `node --import tsx tools/terrain.ts` fits the [terrain reconstruction filters](tools/terrainFilters.ts) to the bundled landscapes and writes [the weights](assets/terrain.bin). The viewer uses the saved weights offline. The tests reserve the Weser and Volga images for validation.
 - `npm run clouds` regenerates the seamless 128³ density texture in `assets/billows.bin` from four scales of cellular noise.
 - `npm run model` generates [the Il-2](models/Il-2.glb), [the Stuka](models/Ju-87-D-3.glb), [the Spitfire](models/Spitfire-Mk-IX.glb), [the Hurricane](models/Hurricane-Mk-I.glb), [the Phantom II](models/F-4C-Phantom-II.glb), [the MiG-21PF](models/MiG-21PF-Fishbed-D.glb), [the F-5A](models/F-5A-Freedom-Fighter.glb), [the F-8E](models/F-8E-Crusader.glb), [the Thunderchief](models/F-105D-Thunderchief.glb), [the Skyraider](models/A-1H-Skyraider.glb), [the Huey](models/Bell-UH-1H-Iroquois.glb), [the Cobra](models/Bell-AH-1G-Cobra.glb), [the Chinook](models/Boeing-Vertol-CH-47A-Chinook.glb), [the Bf 109 F-2](models/Bf-109-F-2.glb), [the Fw 190 A-1](models/Fw-190-A-1.glb), [the P-51D](models/P-51D-15-NA.glb), [the P-38J](models/P-38J-10-LO.glb) and [the Bf 110 C](models/Bf-110-C.glb). Rebuild one with `npm run model -- <id>` using `il2`, `stuka`, `spitfire`, `hurricane`, `f4`, `mig21`, `f5a`, `f8e`, `f105d`, `a1h`, `uh1h`, `ah1g`, `ch47a`, `bf109`, `fw190`, `p51`, `p38` or `bf110`. It traces 40 rays per vertex to bake indirect shadowing, checks nominal dimensions and runs the Khronos glTF validator.
-- `npm test` checks the cockpit fittings, instrument maps, pilot poses and materials, scene variations, preset validation, the local project writer and the contents of the production build.
-- `npm run check` runs the tests and model generator, then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included. `npm run preview` serves the production build.
+- `npm test` checks the cockpit fittings, instrument maps, pilot poses and materials, scene variations, preset validation, the local project writer and both the web and offline builds.
+- `npm run check` runs the tests and model generator, then builds the viewer. Run it after any geometry change because occlusion data follows the order of the mesh vertices. The cloud and occlusion data are included.
 
 The static GLBs use the original fits. The [loadout catalogue](src/loadouts.ts) defines which groups come off and which parts the viewer adds. The model builder bakes each alternate fit with its visible geometry and stores a compressed difference from the original lighting in `assets/<id>-<fit>.bin`. Run `npm run model -- <id> --loadouts` to update just these files when only the alternate fits have changed.
 
@@ -266,7 +269,9 @@ Rendering is on demand. The browser uses fewer pixels and fewer cloud samples wh
 
 ## Publishing
 
-Each push to `main` starts the [GitHub Pages workflow](https://github.com/vip32/3diorama/actions/workflows/pages.yml). It installs the locked dependencies on Node.js 26, type-checks the project, builds the standalone viewer and publishes `dist/`. The last successful deployment stays live if the build fails. To republish the same commit, select **Run workflow** on `main` in GitHub Actions.
+Each push to `main` starts the [GitHub Pages workflow](https://github.com/vip32/3diorama/actions/workflows/pages.yml). It installs the locked dependencies on Node.js 26, type-checks the project, runs `npm run build:web` and publishes `dist-web/`. The last successful deployment stays live if the build fails. To republish the same commit, select **Run workflow** on `main` in GitHub Actions.
+
+The site uses relative URLs and content hashes so the browser can reuse shared files across aircraft. The web build [packs the lighting and cloud data](tools/packedLighting.ts) losslessly and encodes the eight original PNG scenery plates as [full-resolution WebP at quality 98](tools/webPlates.ts). The offline build keeps the original PNGs. The viewer fetches alternate lighting when a configuration is first selected and keeps it available while the aircraft is mounted.
 
 For aircraft geometry changes, run `npm run model -- <id>` locally and commit the regenerated occlusion data and GLB with the source changes. The workflow uses the checked-in assets. The photos and downloadable models remain in the repository.
 
@@ -275,10 +280,10 @@ For aircraft geometry changes, run `npm run model -- <id>` locally and commit th
 Coding agents can follow the [add-model skill](.agents/skills/add-model/SKILL.md), which expands these steps into a full checklist with validation.
 
 1. Create a model factory in `src/`. Use metres and the same axis conventions. The optics expect a mesh named `Perspex hood`. The portrait camera uses the seat origin of the `Pilot` group returned by [aviator](src/pilot.ts). The interior camera targets the centre of the `Instrument panel` group created by [dashboard](src/dashboard.ts). Propeller aircraft also need a `Spinner` mesh with `spinnerSides` segments and a `Propeller` group for the solid blades. Omit the `prop` field on a jet.
-2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, factory, dimensions, metadata, optional propeller, cockpit, terrain, lighting defaults and eight standard camera presets. Place the reflection `probe` above the cockpit and set `wingSurface` to a representative upper wing height in model coordinates. A second forward-facing crew station can also supply a `rearInstruments` view with `Rear instrument panel` and `Backseater` groups. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
+2. Add factory defaults to [src/settings.ts](src/settings.ts) and a record in [src/models.ts](src/models.ts) with a unique ID, filenames, a dynamic `load` function returning the synchronous factory, dimensions, metadata, optional propeller, cockpit, terrain, lighting defaults and eight standard camera presets. Place the reflection `probe` above the cockpit and set `wingSurface` to a representative upper wing height in model coordinates. A second forward-facing crew station can also supply a `rearInstruments` view with `Rear instrument panel` and `Backseater` groups. The selector, detail sheet, framing, PNG names and GLB builder use this catalogue. A new landscape or a different propulsion system needs corresponding renderer support.
 3. Add three named compositions and any aircraft-specific random ranges in [src/variations.ts](src/variations.ts). Import at least one credited photo from `assets/references/` in [src/referencePhotos.ts](src/referencePhotos.ts) for the aircraft’s Photos tab.
 4. Assign the model a `collection` key, such as `ww2`. For a new collection, add its key and display name to `collections` in [src/models.ts](src/models.ts). Save a landscape preview as `assets/collection/models/your-id.webp`. The collection uses the model’s name, maker, setting and era from the catalogue.
-5. Run `npm run model -- your-id` and `npm run build`. The viewer embeds the binary geometry shading maps from `assets/`. Check the model in both modes and in portrait crops.
+5. Run `npm run model -- your-id`, `npm run build` and `npm run build:web`. Check the collection card and direct link in each build, both photo modes and portrait crops.
 
 ## Cockpits and aircrew
 

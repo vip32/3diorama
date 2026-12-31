@@ -172,7 +172,13 @@ main:has(#loading[data-startup]) > :not(#loading, #view) {
     transform: rotate(1turn);
   }
 }
+#loading.failed button {
+  color: var(--gold);
+  font-weight: 600;
+  padding: 6px;
+}
 #loading.failed {
+  pointer-events: auto;
   max-width: min(500px, 85vw);
   text-align: center;
 }

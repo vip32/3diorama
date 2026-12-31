@@ -38,7 +38,7 @@ test('Mustang radio and battery sit behind the armour and inside the sliding hoo
 })
 
 for (const model of models) {
-  test(model.id + ' cockpit has textured seats, instruments and canopy fittings', () => {
+  test(model.id + ' cockpit has textured seats, instruments and canopy fittings', async () => {
     // Skip painting the entire airframe where a standalone cockpit builder exists.
     const builders: Partial<Record<string, (parent: Group) => void>> = {
       f4: crewStations,
@@ -59,7 +59,7 @@ for (const model of models) {
       p38: p38Cockpit,
     }
     const build = builders[model.id]
-    const aircraft = build ? new Group() : model.build()
+    const aircraft = build ? new Group() : (await model.load()).build()
     build?.(aircraft)
     const pilot = aircraft.getObjectByName('Pilot')!
     const panel = aircraft.getObjectByName('Instrument panel')!

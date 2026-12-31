@@ -1,19 +1,12 @@
 import * as T from 'three'
-import { grid, paint, section, workshop, type P } from './geometry'
+import { foil, grid, paint, section, workshop, type P } from './geometry'
 import { wing } from './bf109Details'
 import { bf109Wing } from './bf109Paint'
 import { rlm } from './luftwaffe'
 
 export const span = 4.958
 
-// Cosine spacing keeps a rolled leading edge and a sharp trailing edge.
-// Camber lifts the upper surface relative to the lower.
-export function foil(u: number, rows: number[][], at: number, face: number, camber = 0) {
-  const [front, back, mid, half] = section(rows, at)
-  const t = (1 - Math.cos(Math.PI * u)) / 2
-  const f = 1.48 * Math.sin(Math.PI * u) * (1 - 0.91 * t)
-  return [front + t * (back - front), mid - camber * half + face * half * (1 + face * camber) * f]
-}
+export { foil } from './geometry'
 export const wingSurface = (u: number, z: number, face: number) => foil(u, wing, z, face, 0.18)
 
 const tau = 2 * Math.PI

@@ -10,7 +10,8 @@ Paths are relative to the repo root. Where an entry says "copy", use the F-4C (`
 | `src/<id>Details.ts`     | Glazing with a `Perspex hood` mesh, `canopyFrames`, the cockpit with `crewStation`, grips and `instruments`, and named store groups. Export the cockpit builder standalone for the test.                                                                                                      |
 | `src/<id>Paint.ts`       | Skin sheets with `sheet(w, h, pxPerM, seed)` in metres, plus insignia, numbers, stencils and soot. Paint markings as applied at the time, from period photos (see SKILL.md §3). Natural metal must refill `p.metal` with a high blue channel.                                                 |
 | `src/settings.ts`        | `factory.<id>`, spread from a weather preset such as `channel`. `AircraftId` derives from these keys. Values must sit on the steps in `src/dev/presets.ts`.                                                                                                                                   |
-| `src/models.ts`          | Import the factory and add the record. See the field list below. Add a key to `collections` for a new collection.                                                                                                                                                                             |
+| `src/models.ts`          | Add the record with a dynamic factory import in `load`. Add a key to `collections` for a new collection.                                                                                                                                                                                      |
+| `src/loadouts.ts`        | For selectable fits, add an async loader to `loadouts`. Use literal dynamic imports for fitting builders. Keep the original fit first. The viewer and exporter both call `await lightingFits(id)`.                                                                                            |
 | `src/variations.ts`      | Three named compositions in `scenes.<id>`, usually profile, chase and underside or nose. Each needs every condition key, and the names appear in the README presets table. Adjust `randomScene` for any unusual range, such as the Stuka's 58° dive or the Spitfire's lack of a dive control. |
 | `src/referencePhotos.ts` | Import each JPG and add `{ src, alt, title, caption, credit, license, source }` entries. Add any new licence to `licenses`.                                                                                                                                                                   |
 | `src/style.css`          | A `.badge.<key>` insignia plus `::after` next to `.badge.usaf` and `.badge.vpaf`. The record's `badge` names the class.                                                                                                                                                                       |
@@ -26,7 +27,8 @@ Paths are relative to the repo root. Where an entry says "copy", use the F-4C (`
   - `reference: [label, url]` and optional `morePhotos`
 - Dimensions: `span` and `length` taken from the built bounding box, including the pitot and every store. Run `scripts/outline.mjs <id>` after the first build.
 - Build:
-  - `engine`, `configuration`, `build`
+  - `engine`, `configuration` and `load`, for example `load: async () => ({ build: (await import('./phantom')).buildPhantom })`. The returned factory builds a fresh group synchronously. Keep the catalogue free of static imports of aircraft geometry.
+  - For helicopters set `rotors.diameter` on the record and return `exposure` alongside `build` from the loader.
   - `file`, the GLB name without extension
   - `occlusion`, as `<id>.bin`
   - `terrain`, `defaults: factory.<id>` and `adjustableDive`

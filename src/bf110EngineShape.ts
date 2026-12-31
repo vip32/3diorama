@@ -9,7 +9,7 @@ export const front = 1.367
 export const rear = 5.534
 export const sheetLength = 5.62
 export const sheetDepth = 2.13
-export const bf110Prop = { x: 1.23, radius: 1.55, blades: 3, yellowTips: false }
+export { bf110Prop } from './twinProps'
 
 // x, crown, keel, half-width, upper exponent, waist, taper, lower exponent.
 const stations = [

@@ -12,6 +12,8 @@ import { windows } from './uh1hGlazing'
 import { doorMounts } from './uh1hDoors'
 import { cargo } from './uh1hCabin'
 
+export { rotorExposure } from './uh1hRotors'
+
 export function shell(root: T.Group) {
   const skin = shellPaint()
   const parts = new T.Group()

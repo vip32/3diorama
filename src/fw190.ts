@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { foil } from './bf109'
-import { grid, paint, section, spinnerSides, workshop, type P } from './geometry'
+import { foil, grid, paint, section, spinnerSides, workshop, type P } from './geometry'
 import { exhaustSteel, stackUV } from './paint'
 import { pistonPort } from './pistonPower'
 import { cowlAngle, mg17 } from './mg17'

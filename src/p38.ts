@@ -6,11 +6,10 @@ import { od, yellow } from './p38Paint'
 import { pod } from './p38Pod'
 import { wings } from './p38Wings'
 import { tanks } from './p38Tanks'
+import { lightningProp, shaftZ } from './twinProps'
 
-// Lockheed stations are in inches aft of the gondola nose. Propeller
-// planes at station 61.875 on the two 96 in boom lines, 11 ft 6 in discs.
-export const lightningProp = { x: 61.875 * 0.0254, radius: 69 * 0.0254, blades: 3, yellowTips: true }
-export const shaftZ = 96 * 0.0254
+export { lightningProp, shaftZ } from './twinProps'
+
 const turn = Math.PI * 2
 const { sin, cos } = Math
 // The station drawing shows a long ogive and a small radius at the tip.

@@ -1,18 +1,6 @@
 import { Group, type Object3D } from 'three'
 import { inflateSync } from 'three/addons/libs/fflate.module.js'
 import { applyOcclusion, solidParts, transferSize, transferStride } from './occlusion'
-import { rackName } from './bf110Stores'
-import { mountedPhantomBombs } from './phantomDetails'
-import { mountedStukaBomb } from './stuka'
-import { addIl2Rockets } from './ilyushin'
-import { addF105Tanks } from './f105dTanks'
-import { addP51Tanks } from './p51Tanks'
-import { addHueyGunship } from './uh1hGunship'
-import { addTwinDoorGuns } from './uh1hTwins'
-import { cabinGlazing, closedSliders, openDoors } from './uh1hCargoDoors'
-import { transitCrew } from './uh1hTransit'
-import { inboardLaunchers } from './ah1gStores'
-import { supplyLoad, jeepLoad, recoveryLoad, coralLoad } from './ch47aCargo'
 import type { AircraftId } from './settings'
 
 type StoreBuilder = (group: Group, aircraft: Group) => void
@@ -32,145 +20,195 @@ const named =
 
 // The first entry always matches the static GLB and the original scene.
 // Keep the mounting hardware unless this fit replaces the entire carrier.
-export const loadouts: Partial<Record<AircraftId, Loadout[]>> = {
-  il2: [
-    { id: 'empty', label: 'Empty rails' },
-    { id: 'rockets', label: '4 RS-82 rockets', add: addIl2Rockets },
-  ],
-  bf110: [
-    { id: 'study', label: 'Fighter-bomber · study' },
-    { id: 'fornebu', label: 'Fornebu · 9 April', hide: named(rackName) },
-  ],
-  p51: [
-    { id: 'return', label: 'Empty racks' },
-    { id: 'escort', label: '2 × 75 gal tanks', add: addP51Tanks },
-  ],
-  p38: [
+const loadouts: Partial<Record<AircraftId, () => Promise<Loadout[]>>> = {
+  il2: async () => {
+    const { addIl2Rockets } = await import('./ilyushin')
+    return [
+      { id: 'empty', label: 'Empty rails' },
+      { id: 'rockets', label: '4 RS-82 rockets', add: addIl2Rockets },
+    ]
+  },
+  bf110: async () => {
+    const { rackName } = await import('./bf110Stores')
+    return [
+      { id: 'study', label: 'Fighter-bomber · study' },
+      { id: 'fornebu', label: 'Fornebu · 9 April', hide: named(rackName) },
+    ]
+  },
+  p51: async () => {
+    const { addP51Tanks } = await import('./p51Tanks')
+    return [
+      { id: 'return', label: 'Empty racks' },
+      { id: 'escort', label: '2 × 75 gal tanks', add: addP51Tanks },
+    ]
+  },
+  p38: async () => [
     { id: 'escort', label: '2 × 150 gal tanks' },
     { id: 'empty', label: 'Empty racks', hide: named('150 US gal drop tank') },
   ],
-  f5a: [
+  f5a: async () => [
     { id: 'mixed', label: '2 bombs + 2 canisters' },
     { id: 'napalm', label: '2 napalm canisters', hide: named('Olive-drab bomb') },
     { id: 'bombs', label: '2 bombs', hide: named('Napalm canister') },
     { id: 'empty', label: 'Wingtip tanks only', hide: named('Napalm canister', 'Olive-drab bomb') },
   ],
-  f8e: [
+  f8e: async () => [
     { id: 'patrol', label: '4 Sidewinders' },
     { id: 'pair', label: '2 Sidewinders', hide: named('Lower AIM-9D Sidewinder') },
     { id: 'empty', label: 'Empty rails', hide: named('Lower AIM-9D Sidewinder', 'Upper AIM-9D Sidewinder') },
   ],
-  a1h: [
+  a1h: async () => [
     { id: 'strike', label: '6 bombs + 2 tanks' },
     { id: 'tanks', label: '2 fuel tanks', hide: named('500 lb GP bomb') },
     { id: 'bombs', label: '6 bombs', hide: named('Auxiliary fuel tank') },
     { id: 'empty', label: 'Empty racks', hide: named('500 lb GP bomb', 'Auxiliary fuel tank') },
   ],
-  ah1g: [
-    { id: 'mixed', label: '38 rockets + 2 gun pods' },
-    {
-      id: 'rockets',
-      label: '76 rockets · 4 pods',
-      hide: named('M18A1 · minigun pod'),
-      add: inboardLaunchers,
-    },
-    { id: 'empty', label: 'Turret only', hide: named('M18A1 · minigun pod', 'M159 · 19 tubes') },
-  ],
-  ch47a: [
-    { id: 'coral', label: '105 mm howitzer + ammunition' },
-    { id: 'supplies', label: 'Netted supplies', hide: named(coralLoad), add: supplyLoad },
-    { id: 'jeep', label: 'M151A1 utility truck', hide: named(coralLoad), add: jeepLoad },
-    { id: 'recovery', label: 'UH-1 recovery', hide: named(coralLoad), add: recoveryLoad },
-    { id: 'empty', label: 'Empty hook', hide: named(coralLoad) },
-  ],
-  uh1h: [
-    { id: 'slick', label: 'Slick · 2 door guns' },
-    { id: 'gunship', label: 'Gunship · M21 study', add: addHueyGunship },
-    {
-      id: 'bushranger',
-      label: 'Bushranger · twin M60s',
-      hide: named('Port M23 and M60D', 'Starboard M23 and M60D'),
-      add: [addHueyGunship, addTwinDoorGuns],
-    },
-  ],
-  mig21: [
+  ah1g: async () => {
+    const { inboardLaunchers } = await import('./ah1gStores')
+    return [
+      { id: 'mixed', label: '38 rockets + 2 gun pods' },
+      {
+        id: 'rockets',
+        label: '76 rockets · 4 pods',
+        hide: named('M18A1 · minigun pod'),
+        add: inboardLaunchers,
+      },
+      { id: 'empty', label: 'Turret only', hide: named('M18A1 · minigun pod', 'M159 · 19 tubes') },
+    ]
+  },
+  ch47a: async () => {
+    const { supplyLoad, jeepLoad, recoveryLoad, coralLoad } = await import('./ch47aCargo')
+    return [
+      { id: 'coral', label: '105 mm howitzer + ammunition' },
+      { id: 'supplies', label: 'Netted supplies', hide: named(coralLoad), add: supplyLoad },
+      { id: 'jeep', label: 'M151A1 utility truck', hide: named(coralLoad), add: jeepLoad },
+      { id: 'recovery', label: 'UH-1 recovery', hide: named(coralLoad), add: recoveryLoad },
+      { id: 'empty', label: 'Empty hook', hide: named(coralLoad) },
+    ]
+  },
+  uh1h: async () => {
+    const [
+      { addHueyGunship },
+      { addTwinDoorGuns },
+      { closedSliders, cabinGlazing, openDoors },
+      { transitCrew },
+    ] = await Promise.all([
+      import('./uh1hGunship'),
+      import('./uh1hTwins'),
+      import('./uh1hCargoDoors'),
+      import('./uh1hTransit'),
+    ])
+    return [
+      { id: 'slick', label: 'Slick · 2 door guns' },
+      { id: 'gunship', label: 'Gunship · M21 study', add: addHueyGunship },
+      {
+        id: 'bushranger',
+        label: 'Bushranger · twin M60s',
+        hide: named('Port M23 and M60D', 'Starboard M23 and M60D'),
+        add: [addHueyGunship, addTwinDoorGuns],
+      },
+      // A closed Huey is a transport configuration. The door guns and
+      // gunship feeds cross the openings, so this has its own lighting bake.
+      {
+        id: 'closed',
+        label: 'Closed cabin · unarmed transport',
+        hide: named(openDoors, 'Open door stations', 'Port M23 and M60D', 'Starboard M23 and M60D'),
+        add(group, root) {
+          closedSliders(group, root)
+          transitCrew(group)
+        },
+        active: cabinGlazing,
+      },
+    ]
+  },
+  mig21: async () => [
     { id: 'patrol', label: '2 R-3S + centre tank' },
     { id: 'missiles', label: '2 R-3S missiles', hide: named('PTB-490') },
     { id: 'tank', label: 'Centre tank only', hide: named('R-3S missile') },
     { id: 'empty', label: 'Empty rails', hide: named('R-3S missile', 'PTB-490') },
   ],
-  f105d: [
-    { id: 'full', label: '16 M117 bombs' },
-    {
-      id: 'range',
-      label: '6 M117s + 2 tanks',
-      hide: (part) =>
-        part.name === 'Port inner rack' ||
-        part.name === 'Starboard inner rack' ||
-        (part.name === 'M117 · 750 lb' && part.parent?.name.endsWith(' outer pylon') === true),
-      add: addF105Tanks,
-    },
-    { id: 'empty', label: 'Empty racks', hide: named('M117 · 750 lb') },
-  ],
-  f4: [
-    { id: 'release', label: '4 bombs falling' },
-    {
-      id: 'mounted',
-      label: '4 M117s on rack',
-      hide: named('M117 · released'),
-      add: mountedPhantomBombs,
-    },
-    { id: 'empty', label: 'Wing tanks only', hide: named('M117 · released') },
-  ],
-  stuka: [
-    { id: 'release', label: 'Bomb falling' },
-    {
-      id: 'mounted',
-      label: 'Bomb on cradle',
-      hide: named('Released bomb'),
-      add: mountedStukaBomb,
-    },
-    { id: 'empty', label: 'Empty rack', hide: named('Released bomb') },
-  ],
-}
-
-// A closed Huey is a transport configuration. The door guns and
-// gunship feeds cross the openings, so this has its own lighting bake.
-export const transport: Loadout = {
-  id: 'closed',
-  label: 'Closed cabin · unarmed transport',
-  hide: named(openDoors, 'Open door stations', 'Port M23 and M60D', 'Starboard M23 and M60D'),
-  add(group, root) {
-    closedSliders(group, root)
-    transitCrew(group)
+  f105d: async () => {
+    const { addF105Tanks } = await import('./f105dTanks')
+    return [
+      { id: 'full', label: '16 M117 bombs' },
+      {
+        id: 'range',
+        label: '6 M117s + 2 tanks',
+        hide: (part) =>
+          part.name === 'Port inner rack' ||
+          part.name === 'Starboard inner rack' ||
+          (part.name === 'M117 · 750 lb' && part.parent?.name.endsWith(' outer pylon') === true),
+        add: addF105Tanks,
+      },
+      { id: 'empty', label: 'Empty racks', hide: named('M117 · 750 lb') },
+    ]
   },
-  active: cabinGlazing,
+  f4: async () => {
+    const { mountedPhantomBombs } = await import('./phantomDetails')
+    return [
+      { id: 'release', label: '4 bombs falling' },
+      {
+        id: 'mounted',
+        label: '4 M117s on rack',
+        hide: named('M117 · released'),
+        add: mountedPhantomBombs,
+      },
+      { id: 'empty', label: 'Wing tanks only', hide: named('M117 · released') },
+    ]
+  },
+  stuka: async () => {
+    const { mountedStukaBomb } = await import('./stuka')
+    return [
+      { id: 'release', label: 'Bomb falling' },
+      {
+        id: 'mounted',
+        label: 'Bomb on cradle',
+        hide: named('Released bomb'),
+        add: mountedStukaBomb,
+      },
+      { id: 'empty', label: 'Empty rack', hide: named('Released bomb') },
+    ]
+  },
 }
 
-export function lightingFits(id: AircraftId) {
-  return id === 'uh1h' ? [...loadouts.uh1h!, transport] : loadouts[id]
+export async function lightingFits(id: AircraftId) {
+  return loadouts[id]?.()
 }
 
 export function lightingFile(id: AircraftId, fit: Loadout) {
   return id + '-' + fit.id + '.bin'
 }
 
-// Fetch one aircraft's lighting up front so changing its fit stays synchronous.
+// Keep only the mounted aircraft's patches. Fetch each on first use and
+// apply it synchronously with the corresponding geometry once it arrives.
 export async function loadLighting(
   { id, occlusion }: { id: AircraftId; occlusion: string },
-  read: (file: string) => Promise<Uint8Array>,
+  read: (file: string, signal?: AbortSignal) => Promise<Uint8Array>,
+  index = 0,
+  signal?: AbortSignal,
 ) {
-  const alternates =
-    lightingFits(id)
-      ?.slice(1)
-      .map((fit) => lightingFile(id, fit)) ?? []
-  const names = [occlusion, ...alternates]
-  const data = await Promise.all(names.map(async (name) => [name, await read(name)] as const))
-  const files = new Map(data)
-  return (name: string) => {
-    const bytes = files.get(name)
-    if (!bytes) throw new Error('Missing lighting for ' + name)
-    return bytes
+  const patches = new Map<string, Uint8Array>()
+  async function prepare(choices: Loadout[] | undefined, index: number, signal?: AbortSignal) {
+    if (!index || !choices) return
+    const name = lightingFile(id, choices[index])
+    if (!patches.has(name)) patches.set(name, await read(name, signal))
+  }
+  const [base, choices] = await Promise.all([
+    read(occlusion, signal),
+    lightingFits(id).then(async (fits) => {
+      await prepare(fits, index, signal)
+      return fits
+    }),
+  ])
+  return {
+    base,
+    choices,
+    prepare: (index: number, signal?: AbortSignal) => prepare(choices, index, signal),
+    patch(name: string) {
+      const bytes = patches.get(name)
+      if (!bytes) throw Error('Missing lighting for ' + name)
+      return bytes
+    },
   }
 }
 
@@ -221,10 +259,16 @@ export function prepareLoadouts(root: Group, choices: Loadout[]) {
 export function mountLoadouts(
   root: Group,
   id: AircraftId,
-  base: Uint8Array,
-  read: (file: string) => Uint8Array,
+  {
+    base,
+    choices,
+    patch,
+  }: {
+    base: Uint8Array
+    choices?: Loadout[]
+    patch: (name: string) => Uint8Array
+  },
 ) {
-  const choices = lightingFits(id)
   if (!choices) {
     applyOcclusion(root, base)
     return
@@ -237,7 +281,7 @@ export function mountLoadouts(
   live.set(base)
   applyOcclusion(root, live)
   return (index: number) => {
-    const delta = index === 0 ? undefined : inflateSync(read(lightingFile(id, choices[index])))
+    const delta = index === 0 ? undefined : inflateSync(patch(lightingFile(id, choices[index])))
     if (delta && delta.length !== live.length)
       throw Error('Rebuild loadout lighting with npm run model -- ' + id)
     let offset = 0

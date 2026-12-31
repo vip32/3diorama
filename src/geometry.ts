@@ -56,6 +56,15 @@ export function section(rows: number[][], x: number) {
   })
 }
 
+// Cosine spacing keeps a rolled leading edge and a sharp trailing edge.
+// Camber lifts the upper surface relative to the lower.
+export function foil(u: number, rows: number[][], at: number, face: number, camber = 0) {
+  const [front, back, mid, half] = section(rows, at)
+  const t = (1 - Math.cos(Math.PI * u)) / 2
+  const f = 1.48 * Math.sin(Math.PI * u) * (1 - 0.91 * t)
+  return [front + t * (back - front), mid - camber * half + face * half * (1 + face * camber) * f]
+}
+
 export const paint = (color: string, roughness = 0.54, metalness = 0.25) =>
   new T.MeshStandardMaterial({ color, roughness, metalness, side: T.DoubleSide })
 

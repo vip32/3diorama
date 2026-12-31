@@ -21,7 +21,7 @@ const z = Number(option('z', 0.06))
 const nodeName = option('node')
 const step = Number(option('step', nodeName ? 0.25 : 0.5))
 
-const root = model.build()
+const root = (await model.load()).build()
 root.updateMatrixWorld(true)
 const round = (v) => v.toArray().map((n) => +n.toFixed(3))
 const bounds = (object) => {
